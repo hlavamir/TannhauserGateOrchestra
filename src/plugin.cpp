@@ -42,13 +42,14 @@ class Param : public Parameter {         // a row of the table in params.h
             for (double v = d.lo; v <= d.hi; v++) if (text(d, v) == in) { n = toNorm(d, v); return true; }
             return false;
         }
+        if (in == "Off") { n = 0; return true; }
         if (in == "Centre" || in == "As set" || in == "Original") { n = toNorm(d, 0); return true; }
         const char* c = a; const bool left = *c == 'L', side = left || *c == 'R'; if (side) c++;
         char* e; double v = std::strtod(c, &e); if (e == c) return false; while (*e == ' ') e++;
         if (d.unit == uPct || d.unit == uBi || d.unit == uPan) v /= 100;
         if (left) v = -v;
         if (d.unit == uHz && *e == 'k') v *= 1000;
-        if (d.unit == uSec && *e == 'm') v /= 1000;
+        if ((d.unit == uSec || d.unit == uGlide) && *e == 'm') v /= 1000;
         if (d.unit == uRate && *e == 's' && v > 0) v = 1 / v;
         n = toNorm(d, v); return true;
     }
@@ -98,7 +99,7 @@ tresult PLUGIN_API Plugin::setActive(TBool state) {
         if (!eng) eng = std::make_unique<Orchestra>();
         eng->prepare(processSetup.sampleRate, 7); ear.prepare(processSetup.sampleRate); N = eng->N;       // same start every time, so exports repeat
         for (auto* b : {inL, inR, outL, outR}) std::fill(b, b + MAXBLOCK, 0.f);
-        src.prepare(processSetup.sampleRate, 11); done = 0; outside = pv[mSound].load() < .5; clicked[0] = clicked[1] = 0; clock = 0; std::fill(struck, struck + 128, INT64_MIN / 2); std::memset(striker, 0, sizeof striker);
+        src.prepare(processSetup.sampleRate, 11); done = 0; wheel = bent = 0; bend0 = bend1 = 1; outside = pv[mSound].load() < .5; clicked[0] = clicked[1] = 0; clock = 0; std::fill(struck, struck + 128, INT64_MIN / 2); std::memset(striker, 0, sizeof striker);
         entered.n = 0; since = 9; fill = 0; seen = 0; shrink = silence = 0; want.n = 0; hushed = false; rolling = false; std::memset(down, 0, sizeof down); std::memset(pedal, 0, sizeof pedal); std::memset(caught, 0, sizeof caught);
     }
     if (state) { midiSeen = viaKeys = false; foot = false; midiAge = 0; keyR.store(keyW.load()); onMain(this, midi::add); } else onMain(this, midi::remove);
@@ -106,12 +107,18 @@ tresult PLUGIN_API Plugin::setActive(TBool state) {
 }
 
 tresult PLUGIN_API Plugin::getMidiControllerAssignment(int32 bus, int16, CtrlNumber cc, ParamID& id) {
-    if (bus != 0 || cc != kCtrlSustainOnOff) return kResultFalse;
-    id = idOf(mSustain); return kResultTrue;
+    if (bus != 0 || (cc != kCtrlSustainOnOff && cc != kPitchBend)) return kResultFalse;
+    id = idOf(cc == kPitchBend ? mBend : mSustain); return kResultTrue;
 }
 
 // ---------------------------------------------------------------- audio
-void Plugin::inside() { if (fill > done) src.render(inL + done, inR + done, fill - done, sst); done = fill; }
+void Plugin::inside() { if (fill > done) src.render(inL + done, inR + done, fill - done, sst, done); done = fill; }
+void Plugin::play(int n, double vel, int at) { eng->glide(n, src.on(n, vel, sst), sst.glide, at); }
+// The wheel arrives in steps. The pitch follows within a few milliseconds, block by block, whatever the host's buffers look like.
+void Plugin::nextBend() {
+    const double to = wheel * range; bent = std::fabs(to - bent) < 1e-4 ? to : bent + (to - bent) * .35;
+    bend0 = bend1; bend1 = bent == 0 ? 1 : std::pow(2., bent / 12); src.bend(bend0, bend1, N);
+}
 
 void Plugin::event(const Event& e) {
     if (e.type == Event::kNoteOnEvent) note(e.noteOn.channel & 15, e.noteOn.pitch, e.noteOn.velocity > 0, e.noteOn.velocity);
@@ -123,7 +130,7 @@ void Plugin::note(int ch, int pitch, bool on, double vel) {
     inside();
     if (on) {      // the same key may arrive twice, through the host and directly: play it once
         const int8_t way = ch == KEYS; const int64_t now = clock + fill; const bool twin = striker[pitch] != way && now - struck[pitch] < .06 * processSetup.sampleRate;
-        if (!twin) { src.on(pitch, vel, sst); struck[pitch] = now; striker[pitch] = way; }
+        if (!twin) { play(pitch, vel, fill); struck[pitch] = now; striker[pitch] = way; }
     }
     if (on) { hushed = false; for (int n = 0; n < 128; n++) if (caught[n] && !held(n)) caught[n] = false; caught[pitch] = true; gone[pitch] = 0; if (keep) latch[0] = latch[1] = 0; }      // a new key replaces what was only latched
     bool& d = down[ch][pitch]; if (d && !on && (sustain || foot)) pedal[pitch] = true;
@@ -138,13 +145,14 @@ void Plugin::keys() {
     for (; r != w; r++) {
         const uint32_t m = keyBuf[r & 255].load(std::memory_order_relaxed); const int st = m >> 16 & 0xf0, a = m >> 8 & 127, b = m & 127;
         if (st == 0x90 || st == 0x80) note(KEYS, a, st == 0x90 && b > 0, b / 127.);
+        else if (st == 0xe0) turnWheel(((b << 7 | a) - 8192) / 8192.);
         else if (a == 64) { foot = b >= 64; letGo(); }
         else if (a == 120 || a == 123) { std::memset(down[KEYS], 0, sizeof down[KEYS]); foot = false; letGo(); std::memset(caught, 0, sizeof caught); }
     }
     keyR.store(r, std::memory_order_release);
 }
 void Plugin::keyIn(uint8_t s, uint8_t a, uint8_t b) {
-    const int k = s & 0xf0; if ((s & 15) == 9 || (k != 0x80 && k != 0x90 && k != 0xb0) || (k == 0xb0 && a != 64 && a != 120 && a != 123)) return;      // channel 10 is drum pads
+    const int k = s & 0xf0; if ((s & 15) == 9 || (k != 0x80 && k != 0x90 && k != 0xb0 && k != 0xe0) || (k == 0xb0 && a != 64 && a != 120 && a != 123)) return;      // channel 10 is drum pads
     const uint32_t w = keyW.load(std::memory_order_relaxed); if (w - keyR.load(std::memory_order_acquire) >= 256) return;
     keyBuf[w & 255].store((uint32_t)s << 16 | (uint32_t)a << 8 | b, std::memory_order_relaxed); keyW.store(w + 1, std::memory_order_release);
 }
@@ -153,6 +161,7 @@ void Plugin::keyIn(uint8_t s, uint8_t a, uint8_t b) {
 void Plugin::follow() {
     NoteList c; const uint64_t l0 = latch[0].load(std::memory_order_relaxed), l1 = latch[1].load(std::memory_order_relaxed);
     const bool midi = sst.sound != kExternal || source == kMidi || (source == kAuto && midiSeen.load(std::memory_order_relaxed));
+    eng->bend(midi || (l0 | l1) ? bend0 : 1, midi || (l0 | l1) ? bend1 : 1);      // listening hears the bent notes already
     // Latch. Letting go of everything keeps the chord. A key let go while others stay down is a change
     // of chord, so that note leaves after a moment; fingers lifted together never take that long.
     bool any = false; for (int n = 0; n < 128 && !any; n++) any = held(n);
@@ -189,7 +198,7 @@ void Plugin::refresh() {
         source = (int)pv[mSource].load(std::memory_order_relaxed); const bool s = pv[mSustain].load(std::memory_order_relaxed) > .5;
         if (sustain && !s) { sustain = false; letGo(); }
         sustain = s; keep = pv[mLatch].load(std::memory_order_relaxed) > .5;
-        toSource([&](int i) { return pv[i].load(std::memory_order_relaxed); }, sst); src.only(sst.sound);
+        toSource([&](int i) { return pv[i].load(std::memory_order_relaxed); }, sst); src.only(sst.sound); range = pv[mBendRange].load(std::memory_order_relaxed);
     }
     // recordings change hands
     if (!next) next = incoming.exchange(nullptr, std::memory_order_acquire);
@@ -201,7 +210,7 @@ void Plugin::block() {
     if (let.exchange(false)) unlatch();
     // keys clicked in the window play too, and replace a chord that is only latched
     if (sst.sound != kExternal && ((latch[0].load(std::memory_order_relaxed) & ~clicked[0]) || (latch[1].load(std::memory_order_relaxed) & ~clicked[1]))) unlatch();
-    for (int k = 0; k < 2; k++) { const uint64_t c = latch[k].load(std::memory_order_relaxed), fresh = c & ~clicked[k]; clicked[k] = c; if (fresh) for (int n = 0; n < 64; n++) if (fresh >> n & 1) src.on(k * 64 + n, .75, sst); }
+    for (int k = 0; k < 2; k++) { const uint64_t c = latch[k].load(std::memory_order_relaxed), fresh = c & ~clicked[k]; clicked[k] = c; if (fresh) for (int n = 0; n < 64; n++) if (fresh >> n & 1) play(k * 64 + n, .75, N); }
     src.release([this](int n) { return sounding(n); });
     if (sst.sound != kExternal) ; else if (source == kListen || (source == kAuto && !midiSeen.load(std::memory_order_relaxed))) ear.push(inL, inR, N);
     follow();
@@ -220,11 +229,15 @@ void Plugin::block() {
 }
 
 tresult PLUGIN_API Plugin::process(ProcessData& d) {
+    IParamValueQueue* wq = nullptr; int32 wn = 0, wk = 0;      // the pitch wheel's movements, on their exact samples
     if (auto* pc = d.inputParameterChanges) for (int32 i = 0, n = pc->getParameterCount(); i < n; i++) {
         auto* q = pc->getParameterData(i); if (!q) continue;
         const int ix = ixOf(q->getParameterId()); int32 at; ParamValue v; const int32 c = q->getPointCount();
+        if (ix == mBend) { wq = q; wn = c; }
         if (ix >= 0 && c > 0 && q->getPoint(c - 1, at, v) == kResultTrue) put(ix, toPlain(def(ix), v));
     }
+    const auto turned = [&](int32 until) { for (; wk < wn; wk++) { int32 at; ParamValue v; if (wq->getPoint(wk, at, v) != kResultTrue) continue; if (at > until) return; turnWheel(clampd(v * 2 - 1, -1, 1)); } };
+    if (d.numSamples <= 0) turned(INT32_MAX);
     if (d.numSamples <= 0 || d.numOutputs < 1 || !d.outputs[0].channelBuffers32) return kResultOk;
     float* oL = d.outputs[0].channelBuffers32[0]; float* oR = d.outputs[0].numChannels > 1 ? d.outputs[0].channelBuffers32[1] : nullptr; if (!oL) return kResultOk;
     d.outputs[0].silenceFlags = 0;
@@ -250,12 +263,14 @@ tresult PLUGIN_API Plugin::process(ProcessData& d) {
             got = true; if (ev.sampleOffset > i) break;
             event(ev); e++; got = false;
         }
+        if (wk < wn) turned(i);
         float l = iL ? iL[i] : 0, r = iR ? iR[i] : 0; if (!std::isfinite(l)) l = 0; if (!std::isfinite(r)) r = 0;      // the buffers may be shared: read before writing
         outside += ((sst.sound == kExternal ? 1 : 0) - outside) * .003; const float x = (float)(outside > .9999 ? 1 : outside < 1e-4 ? 0 : outside);
         inL[fill] = l * x; inR[fill] = r * x; oL[i] = outL[fill]; if (oR) oR[i] = outR[fill];
-        if (++fill == N) { inside(); fill = done = 0; clock += N; if (runs) eng->beat = at + i * per; block(); }      // the last sample: the first may still lie before a jump of the song
+        if (++fill == N) { inside(); fill = done = 0; clock += N; if (runs) eng->beat = at + i * per; block(); nextBend(); }      // the last sample: the first may still lie before a jump of the song
     }
     for (; e < ne; e++) if (got || d.inputEvents->getEvent(e, ev) == kResultOk) { got = false; event(ev); }
+    turned(INT32_MAX);
     return kResultOk;
 }
 
@@ -268,7 +283,7 @@ tresult PLUGIN_API Plugin::getState(IBStream* s) {
     if (!s) return kInvalidArgument;
     IBStreamer w(s, kLittleEndian); const std::string n = setupName(); const auto h = heldKeys();
     if (!w.writeInt32(MAGIC) || !w.writeInt32(VERSION) || !w.writeInt32(NPAR)) return kResultFalse;
-    for (int i = 0; i < NPAR; i++) if (!w.writeInt32((int32)idOf(i)) || !w.writeDouble(i == mSustain ? 0 : pv[i].load())) return kResultFalse;
+    for (int i = 0; i < NPAR; i++) if (!w.writeInt32((int32)idOf(i)) || !w.writeDouble(i == mSustain || i == mBend ? 0 : pv[i].load())) return kResultFalse;
     w.writeInt32((int32)n.size()); for (char c : n) w.writeInt8(c);
     w.writeInt32((int32)h.size()); for (int k : h) w.writeInt32(k);
     w.writeInt32(uiW); w.writeInt32(uiH);
@@ -329,7 +344,7 @@ std::string Plugin::storedName() { std::lock_guard<std::mutex> l(nameLock); retu
 std::string Plugin::restore() {
     Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; } if (!q.any) return "Nothing stored yet.";
     if (q.path != recording().path) loadSample(q.path, false);
-    std::vector<std::pair<int, double>> c; for (int i = 0; i < NPAR; i++) if (i != mBypass && i != mSource && i != mSustain && i != mLatch) c.push_back({i, q.v[i]});      // how you play it is not part of the sound
+    std::vector<std::pair<int, double>> c; for (int i = 0; i < NPAR; i++) if (i != mBypass && i != mSource && i != mSustain && i != mLatch && i != mBend) c.push_back({i, q.v[i]});      // how you play it is not part of the sound
     edit(c, true, q.name); return "Restored what you stored.";
 }
 

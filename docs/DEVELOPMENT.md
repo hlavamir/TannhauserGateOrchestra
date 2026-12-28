@@ -23,6 +23,7 @@ The plugin is then in `build/mac/Tannhauser Gate Orchestra.vst3`. Inside the win
 | `tests/clicks.sh` | Searches every setup for clicks (part of `run.sh`) |
 | `tests/fluid.sh` | Checks in every setup that chord changes, short gaps and returning notes stay fluid (part of `run.sh`) |
 | `tests/speed.sh` | Shows what needs the processor: engine, page and drawing (the engine part is in `run.sh`) |
+| `build/mac/host bend <plugin>` | Measures pitch bend and glide in the sound (part of `run.sh`) |
 | `build/mac/host old <plugin> <older plugin>` | Do songs saved with an older version open and sound the same |
 | `build/mac/host pictures <plugin> <prefix>` | Takes the pictures for the README |
 | `node tools/build_ui.js web build/web.html` | A version for the browser with the same interface and players, without the synth and sampler |
@@ -43,6 +44,9 @@ This raises the version, notes the change in `CHANGELOG.md`, runs the checks, bu
 - `src/engine.h` is the sound engine, a port of `ui/dsp.js`. Change both together; `tests/compare.sh` tells you if they drift apart.
 - `src/params.h` lists every parameter once. Saved projects depend on its order, so only add at the end of a list.
 - `src/source.h` is the synth and the sampler, `src/sample_mac.mm` reads audio files, `ui/source.js` is their tab. They write into the players' input buffer, exactly where sound from outside arrives. Notes start on their exact sample.
+- Pitch bend (`Plugin::nextBend`, `Orchestra::bend`): the wheel sets one pitch factor per block border. The synth and sampler follow it inside the block. The engine remembers it along the tape, so every grain can correct for how bent its piece of tape was: players with a long delay still bend at once. Bodies and note focus are tuned to the bent note. When the plugin listens for the chord it hears the bent notes already, so nothing is added.
+- Glide (`Source::on`): keys pressed within 80 ms are one group, and each new note starts at the nearest note of the group before that no other one took. The engine gets the same slide (`Orchestra::glide`), and each player follows it as late as it hears the sound.
+- `ui/chord.js` names chords from a list of intervals; `tests/chord.js` holds examples.
 - Recordings are saved as a path, not as sound: a set needs the file to stay where it is. Two minutes at most. On loading by hand the root note is detected (YIN); when a set opens nothing is changed.
 - The plugin does not connect to a keyboard directly unless asked to (Keyboard: Off), because its track already brings the notes. If a key arrives both ways within 60 ms it plays once.
 - `src/detect.h` hears chords when no MIDI arrives. `src/plugin.cpp` is the VST3 side, `src/view_mac.mm` the window.

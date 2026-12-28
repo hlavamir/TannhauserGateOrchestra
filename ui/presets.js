@@ -6,7 +6,8 @@ const BASE = { on: true, solo: false, level: .7, notes: 'all', octave: 0, body: 
 const MACROS = { alien: 0, motion: 0, swell: 0, distance: 0, room: 5, guard: .7, mix: 1, volume: .8, film: .8 };
 // The instrument inside. Belongs to the plugin only; choosing a setup leaves it alone.
 const SOUND = { sound: 'synth', wave: 'saw', wave2: 'square', pitch2: -12, detune: 12, blend: .35, sub: .25, noise: 0, synCut: 1800, synRes: .15, synEnv: 1.5, synA: .03, synD: 1.5, synS: .75, synR: .6, synVel: .5, synLevel: .8,
-  root: 60, tune: 0, start: 0, end: 1, loop: 1, loopAt: .3, smpCut: 18000, smpRes: 0, smpEnv: 0, smpA: .005, smpD: 1, smpS: 1, smpR: .4, smpVel: .5, smpLevel: .8 };
+  root: 60, tune: 0, start: 0, end: 1, loop: 1, loopAt: .3, smpCut: 18000, smpRes: 0, smpEnv: 0, smpA: .005, smpD: 1, smpS: 1, smpR: .4, smpVel: .5, smpLevel: .8,
+  glide: .01, bendRange: 2 };
 const mk = (macros, rows) => ({ macros: { ...MACROS, ...macros }, bypass: false, players: rows.map((r, i) => ({ ...BASE, lfoRate: [.05, .07, .09, .06, .12, .15, .11, .08][i], panRate: [.03, .05, .04, .035, .07, .09, .06, .045][i], release: r.notes === 'low' ? 2.5 : BASE.release, ...r })) }); // different LFO speeds, so nobody moves in lockstep
 const PRESETS = {
   'Full orchestra': mk({}, [

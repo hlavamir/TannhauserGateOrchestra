@@ -8,7 +8,7 @@
 namespace fo {
 
 enum Kind { kLin, kLog, kSwitch, kChoice, kStep };
-enum Unit { uPct, uHz, uSec, uMs, uOct, uRate, uPan, uBi, uTimes, uNone, uSemi, uNote, uCents };
+enum Unit { uPct, uHz, uSec, uMs, uOct, uRate, uPan, uBi, uTimes, uNone, uSemi, uNote, uCents, uGlide, uRange };
 struct Def { const char* key; const char* title; double lo, hi; Kind kind; Unit unit; };
 
 // Order and position are part of saved projects: only ever append.
@@ -26,7 +26,8 @@ inline constexpr Def MACRO[] = {
     {"root", "Sampler root note", 0, 127, kStep, uNote}, {"tune", "Sampler fine tune", -50, 50, kLin, uCents}, {"start", "Sampler start", 0, 1, kLin, uPct}, {"end", "Sampler end", 0, 1, kLin, uPct},
     {"loop", "Sampler loop", 0, 1, kSwitch, uNone}, {"loopAt", "Sampler loop from", 0, 1, kLin, uPct},
     {"smpCut", "Sampler cutoff", 40, 18000, kLog, uHz}, {"smpRes", "Sampler resonance", 0, 1, kLin, uPct}, {"smpEnv", "Sampler filter envelope", 0, 6, kLin, uOct}, {"smpA", "Sampler attack", .001, 10, kLog, uSec}, {"smpD", "Sampler decay", .01, 15, kLog, uSec},
-    {"smpS", "Sampler sustain", 0, 1, kLin, uPct}, {"smpR", "Sampler release", .01, 15, kLog, uSec}, {"smpVel", "Sampler velocity", 0, 1, kLin, uPct}, {"smpLevel", "Sampler level", 0, 1, kLin, uPct}};
+    {"smpS", "Sampler sustain", 0, 1, kLin, uPct}, {"smpR", "Sampler release", .01, 15, kLog, uSec}, {"smpVel", "Sampler velocity", 0, 1, kLin, uPct}, {"smpLevel", "Sampler level", 0, 1, kLin, uPct},
+    {"glide", "Synth glide", .01, 5, kLog, uGlide}, {"bend", "Pitch bend", -1, 1, kLin, uPct}, {"bendRange", "Pitch bend range", 0, 24, kStep, uRange}};
 static_assert(sizeof MACRO / sizeof(Def) < 100);      // player ids start at 100
 inline constexpr Def PLAYER[] = {
     {"on", "On", 0, 1, kSwitch, uNone}, {"solo", "Solo", 0, 1, kSwitch, uNone}, {"level", "Level", 0, 1, kLin, uPct},
@@ -40,7 +41,7 @@ inline constexpr Def PLAYER[] = {
     {"wanderTime", "Wander time", .1, 30, kLog, uSec}, {"wanderSync", "Wander sync", 0, 1, kSwitch, uNone}, {"wanderBeat", "Wander time synced", 0, NBEAT - 1, kChoice, uNone}, {"wanderChance", "Wander chance", 0, 1, kLin, uPct},
     {"release", "Release", .1, 10, kLog, uSec}};
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
-enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17 };      // first of each group
+enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange };      // first of each group
 enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21 };
 enum NotesFrom { kAuto, kMidi, kListen };
 constexpr int UI_W = 1040, UI_H = 860, UI_MIN_W = 728, UI_MAX_W = 2600;      // the window keeps this shape
@@ -55,6 +56,7 @@ inline const char* const CH_BODY[] = {"None", "Giant string", "Bowed metal", "Gl
 inline const char* const CH_BEAT[] = {"1/16", "1/8T", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1 bar", "2 bars", "4 bars", "8 bars"};      // T: triplet, D: dotted
 static_assert(sizeof CH_BEAT / sizeof *CH_BEAT == NBEAT);
 
+constexpr double NOGLIDE = .0105;      // the lowest position of the glide knob is off
 inline const Def& def(int ix) { return ix < NM ? MACRO[ix] : PLAYER[(ix - NM) % NQ]; }
 inline int playerOf(int ix) { return ix < NM ? -1 : (ix - NM) / NQ; }
 inline uint32_t idOf(int ix) { return ix < NM ? 1 + ix : 100 * (1 + (ix - NM) / NQ) + (ix - NM) % NQ; }
@@ -90,6 +92,8 @@ inline std::string text(const Def& d, double v) {
         case uPan: return std::fabs(v) < .02 ? "Centre" : f(v < 0 ? "L %.0f" : "R %.0f", std::fabs(v) * 100);
         case uBi: return std::fabs(v) < .01 ? "As set" : f("%+.0f%%", v * 100);
         case uTimes: return f("%.1fx", v);
+        case uGlide: return v < NOGLIDE ? "Off" : v < 1 ? f("%.0f ms", v * 1000) : f("%.1f s", v);
+        case uRange: return v == 0 ? "Off" : f("%.0f st", v);
         case uSemi: return v == 0 ? "Original" : f("%+.0f st", v);
         case uCents: return f("%.0f ct", std::fabs(v) < .5 ? 0 : v);
         case uNote: { static const char* const N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}; const int n = (int)std::lround(v); return N[n % 12] + std::to_string(n / 12 - 2); }      // named like Live does: middle C is C3
@@ -113,7 +117,7 @@ template <class F> void toSettings(F&& v, Settings& s) {
 template <class F> void toSource(F&& v, SourceSet& s) {
     int k = mSound; const auto n = [&] { return (double)v(k++); }; const auto shape = [&](Shape& q) { q.cut = n(); q.res = n(); q.env = n(); q.a = n(); q.d = n(); q.s = n(); q.r = n(); q.vel = n(); q.level = n(); };
     s.sound = (int)n(); s.wave = (int)n(); s.wave2 = (int)n(); s.pitch2 = (int)n(); s.detune = n(); s.mix = n(); s.sub = n(); s.noise = n(); shape(s.syn);
-    s.root = (int)n(); s.tune = n(); s.start = n(); s.end = n(); s.loop = n() > .5; s.loopAt = n(); shape(s.smp);
+    s.root = (int)n(); s.tune = n(); s.start = n(); s.end = n(); s.loop = n() > .5; s.loopAt = n(); shape(s.smp); s.glide = v(mGlide); if (s.glide < NOGLIDE) s.glide = 0;
 }
 
 }  // namespace fo

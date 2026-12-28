@@ -14,7 +14,7 @@ struct Sample { std::vector<float> l, r; double sr = 48000; };      // stereo, e
 struct Shape { double cut = 18000, res = 0, env = 0, a = .01, d = 1, s = 1, r = .4, vel = .5, level = .8; };      // filter, envelope, output
 struct SourceSet {
     int sound = kExternal, wave = kSaw, wave2 = kSquare, pitch2 = -12, root = 60;
-    double detune = 12, mix = .35, sub = .25, noise = 0, tune = 0, start = 0, end = 1, loopAt = .3; bool loop = true;
+    double detune = 12, mix = .35, sub = .25, noise = 0, tune = 0, start = 0, end = 1, loopAt = .3, glide = 0; bool loop = true;      // glide in seconds, 0 = off
     Shape syn, smp;
 };
 
@@ -22,7 +22,7 @@ class Source {
   public:
     static constexpr int NV = 32, POLY = 16, STEP = 16;      // voices in memory, voices sounding, samples between filter updates
     void prepare(double rate, uint32_t seed) {
-        sr = rate; rnd.s = seed; count = 0; for (auto& x : v) x = V(); swapping = false;
+        sr = rate; rnd.s = seed; count = 0; for (auto& x : v) x = V(); swapping = false; before.n = latest.n = 0; time = 0; struck = INT64_MIN / 2; bend(1, 1, 1);
         soft = 1 - std::exp(-1 / (.004 * sr)); quick = 1 / (.012 * sr);
     }
     const Sample* sample() const { return smp; }
@@ -34,23 +34,42 @@ class Source {
     }
     bool active() const { for (auto& x : v) if (x.note >= 0) return true; return false; }
     void only(int sound) { for (auto& x : v) if (x.note >= 0 && x.kind != sound) x.kill = true; }      // the other source was chosen
-    void on(int note, double vel, const SourceSet& st) {
-        if (st.sound == kExternal || (st.sound == kSampler && (!smp || swapping || smp->l.size() < 8))) return;
+    // The pitch wheel: how the pitch factor moves during the next n samples.
+    void bend(double from, double to, int n) { bent = from; bending = (to - from) / n; }
+    // Returns how many semitones away from its pitch the note starts, if it glides.
+    double on(int note, double vel, const SourceSet& st) {
+        if (st.sound == kExternal || (st.sound == kSampler && (!smp || swapping || smp->l.size() < 8))) return 0;
         V *b = nullptr, *old = nullptr; int n = 0;
         for (auto& x : v) { if (x.note < 0) { b = b ? b : &x; continue; } if (x.kill) continue; if (x.note == note && x.held) x.held = false; n++; if (!old || (x.held < old->held) || (x.held == old->held && x.born < old->born)) old = &x; }
         if (n >= POLY && old) old->kill = true;
         if (!b) { b = &v[0]; for (auto& x : v) if (x.fade * x.e < b->fade * b->e) b = &x; }
         *b = V(); b->note = note; b->held = true; b->kind = st.sound; b->vel = vel; b->born = ++count;
         if (st.sound == kSampler) b->pos = std::min(st.start, st.end) * (double)(smp->l.size() - 1); else { b->ph[0] = b->ph[1] = rnd(); b->ph[2] = b->ph[3] = rnd(); }
+        if (st.sound != kSynth) return 0;
+        b->away = cameFrom(note, (int)(b - v), b->born) - note; if (st.glide <= 0) b->away = 0;
+        if (b->away) { b->pitch = std::pow(2., b->away / 12); b->near = std::exp(-GLIDE / st.glide * STEP / sr); }
+        return b->away;
     }
     template <class F> void release(F&& still) { for (auto& x : v) if (x.note >= 0 && x.held && !still(x.note)) x.held = false; }
-    void render(float* L, float* R, int n, const SourceSet& st) { for (auto& x : v) if (x.note >= 0) { if (x.kind == kSynth) voice<true>(x, L, R, n, st, st.syn); else voice<false>(x, L, R, n, st, st.smp); } }
+    // at: how far into the current bend this piece begins
+    void render(float* L, float* R, int n, const SourceSet& st, int at = 0) { const double b = bent + bending * at; for (auto& x : v) if (x.note >= 0) { if (x.kind == kSynth) voice<true>(x, L, R, n, st, st.syn, b); else voice<false>(x, L, R, n, st, st.smp, b); } time += n; }
 
   private:
     struct V {
         int note = -1, kind = 0, tick = 0, stage = 0; bool held = false, kill = false, fresh = true; uint64_t born = 0; double vel = 0, e = 0, fade = 1, pos = 0, ph[4] = {}, low = 0;
         double g = 0, dg = 0, k2 = 1, m1 = 0, m2 = 0, sub = 0, noise = 0, amp = 0; Svf f[4];
+        double away = 0, near = 0, pitch = 1, dp = 0;      // glide: semitones still to go, what is left of them after one step, the same as a factor
     };
+    // Keys pressed within 80 ms belong together. Each new note comes from the nearest note of the group before that no other one came from.
+    struct Key { int note, voice; uint64_t born; bool used; }; struct Keys { int n = 0; Key k[POLY]; } before, latest; int64_t time = 0, struck = 0;
+    double cameFrom(int note, int voice, uint64_t born) {
+        if (time - struck > .08 * sr) { if (latest.n) before = latest; latest.n = 0; struck = time; }
+        if (latest.n < POLY) latest.k[latest.n++] = {note, voice, born, false};
+        Key* b = nullptr; double least = 1e9, from = note;
+        for (int i = 0; i < before.n; i++) { Key& k = before.k[i]; const V& x = v[k.voice]; const double p = k.note + (x.note == k.note && x.born == k.born ? x.away : 0), far = k.note == note ? -1 : std::fabs(p - note) + (k.used ? 1000 : 0); if (far < least) { least = far; b = &k; from = p; } }
+        if (b) b->used = true;
+        return from;
+    }
     static double sine(double p) {      // one turn = 1. Polynomial, closer than -80 dB to the real thing
         double x = p < .5 ? p : p - 1; x = x > .25 ? .5 - x : x < -.25 ? -.5 - x : x; const double y = x * TAU, q = y * y; return y * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72))));
     }
@@ -67,7 +86,7 @@ class Source {
         const int64_t i = (int64_t)pos, m = (int64_t)b.size() - 1; const double t = pos - (double)i; const auto x = [&](int64_t k) { return (double)b[(size_t)(k < 0 ? 0 : k > m ? m : k)]; };
         const double a = x(i - 1), c = x(i), d = x(i + 1), e = x(i + 2); return (float)(c + .5 * t * (d - a + t * (2 * a - 5 * c + 4 * d - e + t * (3 * (c - d) + e - a))));
     }
-    template <bool SYN> void voice(V& x, float* L, float* R, int n, const SourceSet& st, const Shape& q) {
+    template <bool SYN> void voice(V& x, float* L, float* R, int n, const SourceSet& st, const Shape& q, double wheel) {
         const double up = 1 / (std::max(.001, q.a) * sr), dc = 1 - std::exp(-3 / (q.d * sr)), rc = 1 - std::exp(-6.9 / (q.r * sr)), top = std::min(18000., sr * .45);
         const double hz = mtof(x.note), spread = std::pow(2., st.detune / 2400), hz2 = hz * std::pow(2., st.pitch2 / 12.), inc[4] = {hz / spread / sr, hz * spread / sr, hz2 * spread / sr, hz2 / spread / sr}, il = hz * .5 / sr;
         const double lv = q.level * (1 - q.vel + q.vel * x.vel), T[5] = {std::cos(st.mix * PI / 2), std::sin(st.mix * PI / 2), st.sub * 1.4, st.noise * .8, lv * lv * (SYN ? .17 : 1.)};
@@ -81,14 +100,17 @@ class Source {
             if (x.kill) x.fade -= quick;
             if ((!x.held && x.e < 3e-5) || x.fade <= 0) { x.note = -1; return; }
             if (x.tick-- == 0) {      // aim for where the filter should be one step from now
-                x.tick = STEP - 1; const double f = clampd(q.cut * std::pow(2., q.env * x.e + (x.note - 60) / 30.), 20, top), g = std::tan(PI * f / sr); if (x.g == 0) x.g = g; x.dg = (g - x.g) / STEP; x.k2 = .765 * (1 - q.res) + .07 * q.res;
+                x.tick = STEP - 1; const double f = clampd(q.cut * std::pow(2., q.env * x.e + (x.note + x.away - 60) / 30.), 20, top), g = std::tan(PI * f / sr); if (x.g == 0) x.g = g; x.dg = (g - x.g) / STEP; x.k2 = .765 * (1 - q.res) + .07 * q.res;
+                if (x.away) { x.away *= x.near; if (std::fabs(x.away) < 1e-3) x.away = 0; x.dp = (std::pow(2., x.away / 12) - x.pitch) / STEP; } else if (x.dp) { x.dp = 0; x.pitch = 1; }
             }
             x.g += x.dg; x.m1 += (T[0] - x.m1) * soft; x.m2 += (T[1] - x.m2) * soft; x.sub += (T[2] - x.sub) * soft; x.noise += (T[3] - x.noise) * soft; x.amp += (T[4] - x.amp) * soft;
+            const double turn = x.pitch * wheel; x.pitch += x.dp; wheel += bending;
             double l, r;
             if constexpr (SYN) {
-                l = wave(st.wave, x.ph[0], inc[0]) * x.m1 + wave(st.wave2, x.ph[2], inc[2]) * x.m2; r = wave(st.wave, x.ph[1], inc[1]) * x.m1 + wave(st.wave2, x.ph[3], inc[3]) * x.m2;
-                for (int k = 0; k < 4; k++) { x.ph[k] += inc[k]; if (x.ph[k] >= 1) x.ph[k] -= 1; }
-                const double s = sine(x.low) * x.sub; x.low += il; if (x.low >= 1) x.low -= 1; l += s; r += s;
+                const double in[4] = {std::min(.45, inc[0] * turn), std::min(.45, inc[1] * turn), std::min(.45, inc[2] * turn), std::min(.45, inc[3] * turn)};
+                l = wave(st.wave, x.ph[0], in[0]) * x.m1 + wave(st.wave2, x.ph[2], in[2]) * x.m2; r = wave(st.wave, x.ph[1], in[1]) * x.m1 + wave(st.wave2, x.ph[3], in[3]) * x.m2;
+                for (int k = 0; k < 4; k++) { x.ph[k] += in[k]; if (x.ph[k] >= 1) x.ph[k] -= 1; }
+                const double s = sine(x.low) * x.sub; x.low += il * turn; if (x.low >= 1) x.low -= 1; l += s; r += s;
                 if (x.noise > 1e-4) { l += (rnd() * 2 - 1) * x.noise; r += (rnd() * 2 - 1) * x.noise; }
             } else {
                 double p = x.pos, w = 1; if (st.loop && p >= b) p = ls + std::fmod(p - ls, std::max(1., round));      // the end was moved to before this point
@@ -97,7 +119,7 @@ class Source {
                 if (st.loop && xf > 1 && p > b - xf) {      // the end of the loop melts into its beginning
                     const double t = (p - (b - xf)) / xf, u = std::cos(t * PI / 2), z = std::sin(t * PI / 2), o = p - round; l = l * u + at(smp->l, o) * z; r = r * u + at(smp->r, o) * z;
                 }
-                p += rate; if (st.loop && p >= b) p -= std::max(1., round); x.pos = p;
+                p += rate * turn; if (st.loop && p >= b) p -= std::max(1., round); x.pos = p;
             }
             const double g = x.g, amp = x.e * x.fade * x.fade * (3 - 2 * x.fade) * x.amp; L[i] = (float)(L[i] + low(x.f, l, g, x.k2) * amp); R[i] = (float)(R[i] + low(x.f + 2, r, g, x.k2) * amp);
         }
@@ -106,7 +128,7 @@ class Source {
         for (int s = 0; s < 2; s++) { const double k = s ? k2 : 1.848, a1 = 1 / (1 + g * (g + k)), v3 = in - f[s].b, v1 = a1 * (f[s].a + g * v3), v2 = f[s].b + g * v1; f[s].a = 2 * v1 - f[s].a; f[s].b = 2 * v2 - f[s].b; in = v2; }
         return in;
     }
-    V v[NV]; double sr = 48000, soft = .005, quick = .003; Rng rnd; uint64_t count = 0; const Sample* smp = nullptr; bool swapping = false;
+    V v[NV]; double sr = 48000, soft = .005, quick = .003; Rng rnd; uint64_t count = 0; const Sample* smp = nullptr; bool swapping = false; double bent = 1, bending = 0;
 };
 
 // Which note is this recording? Looks at two places in it and only answers if both agree.

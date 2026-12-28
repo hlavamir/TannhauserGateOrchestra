@@ -3,6 +3,7 @@
 //   host midi <plugin.vst3>               plays a pretend Launchkey and Launch Control XL 3
 //   host wander <plugin.vst3>             when wandering players change notes, against a pretend song position
 //   host source <plugin.vst3>             its inputs, its synth and its sampler
+//   host bend <plugin.vst3>               pitch wheel and glide, in the synth and in the players
 //   host old <plugin.vst3> <older plugin.vst3>  do sets from an older version still open and sound the same
 //   host sourcewindow <plugin.vst3> <out-prefix>  the Sound source tab
 //   host pictures <plugin.vst3> <out-prefix>      pictures for the README
@@ -69,7 +70,7 @@ struct Synth {      // three detuned saws per note, like the prototype's test so
 static const std::vector<std::vector<int>> PROG = {{48, 55, 60, 63, 67}, {44, 51, 56, 60, 67}, {41, 53, 56, 60, 63}, {43, 50, 55, 58, 65}};
 
 struct Inst {
-    IPtr<PlugProvider> prov; IPtr<IComponent> comp; IPtr<IEditController> ctl; FUnknownPtr<IAudioProcessor> proc{nullptr}; Handler h; double sr = 0; int64 at = 0; ProcessContext* ctx = nullptr;
+    IPtr<PlugProvider> prov; IPtr<IComponent> comp; IPtr<IEditController> ctl; FUnknownPtr<IAudioProcessor> proc{nullptr}; Handler h; double sr = 0; int64 at = 0; ProcessContext* ctx = nullptr; std::vector<std::pair<int64, double>> wheel;      // the pitch wheel: sample, -1 to 1
     explicit Inst(VST3::Hosting::Module::Ptr m, bool fresh = false) {
         for (auto& c : m->getFactory().classInfos()) if (c.category() == kVstAudioEffectClass && c.subCategoriesString().find("Instrument") != std::string::npos) { prov = owned(new PlugProvider(m->getFactory(), c, true)); break; }
         prov->initialize(); comp = prov->getComponentPtr(); ctl = prov->getControllerPtr(); proc = FUnknownPtr<IAudioProcessor>(comp.get()); ctl->setComponentHandler(&h); if (!fresh) outside();
@@ -89,6 +90,7 @@ struct Inst {
         EventList ev; for (auto& x : notes) { Event e = {}; e.sampleOffset = x.at; e.type = x.on ? Event::kNoteOnEvent : Event::kNoteOffEvent; if (x.on) { e.noteOn.pitch = (int16)x.pitch; e.noteOn.velocity = .8f; e.noteOn.noteId = -1; } else { e.noteOff.pitch = (int16)x.pitch; e.noteOff.noteId = -1; } ev.addEvent(e); }
         ParameterChanges pc, po; for (auto& [id, v] : ps) { int32 i; if (auto* q = pc.addParameterData(id, i)) q->addPoint(0, v, i); }
         for (auto& [id, v] : h.queue) { int32 i; if (auto* q = pc.addParameterData(id, i)) q->addPoint(0, v, i); } h.queue.clear();
+        { int32 i; IParamValueQueue* q = nullptr; for (auto& [s, v] : wheel) if (s >= at && s < at + n) { if (!q) q = pc.addParameterData(idOf(mBend), i); q->addPoint((int32)(s - at), std::round((v + 1) / 2 * 16383) / 16383, i); } }
         ProcessData d; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = n; d.numInputs = d.numOutputs = 1; d.inputs = &in; d.outputs = &out; d.inputEvents = &ev; d.inputParameterChanges = &pc; d.outputParameterChanges = &po; d.processContext = ctx; proc->process(d); at += n;
     }
 };
@@ -116,7 +118,7 @@ static int render(VST3::Hosting::Module::Ptr m, int part) {
       CHECK(p.ctl->getParameterCount() == NPAR, "%d parameters", p.ctl->getParameterCount());
       bool ok = true; std::string bad; for (int i = 0; i < NPAR; i++) for (double n = 0; n <= 1; n += .05) { String128 s = {}; p.ctl->getParamStringByValue(idOf(i), n, s); ParamValue b = -1; if (p.ctl->getParamValueByString(idOf(i), s, b) != kResultOk) { ok = false; bad = def(i).key; continue; } String128 s2 = {}; p.ctl->getParamStringByValue(idOf(i), b, s2); if (std::char_traits<char16>::compare(s, s2, 20) && std::fabs(b - n) > .03) { ok = false; bad = def(i).key; } }
       CHECK(ok, "typed values read back as shown %s", bad.c_str());
-      FUnknownPtr<IMidiMapping> mm(p.ctl); ParamID id = 0; CHECK(mm && mm->getMidiControllerAssignment(0, 3, kCtrlSustainOnOff, id) == kResultOk && id == idOf(mSustain), "sustain pedal mapped"); }
+      FUnknownPtr<IMidiMapping> mm(p.ctl); ParamID id = 0; CHECK(mm && mm->getMidiControllerAssignment(0, 3, kCtrlSustainOnOff, id) == kResultOk && id == idOf(mSustain), "sustain pedal mapped"); CHECK(mm->getMidiControllerAssignment(0, 0, kPitchBend, id) == kResultOk && id == idOf(mBend), "pitch wheel mapped"); }
     if (part == 2) {
     std::map<double, Take> rates;
     for (double sr : {44100., 48000., 96000., 192000.}) { Inst p(m); p.go(sr); Take t = play(p, 24, {512}, true); CHECK(finite(t) && t.cpu < 60, "%6.0f Hz: level %.1f dB, cpu %.1f%% of a core, slowest 512-sample call %.2f ms of %.2f", sr, db(rms(t.l, t.l.size() / 4, t.l.size() / 2)), t.cpu, t.worst, 512 / sr * 1000); rates[sr] = t; }
@@ -130,8 +132,8 @@ static int render(VST3::Hosting::Module::Ptr m, int part) {
     }
     if (part == 1) {
     { Inst p(m); p.go(48000); setP(p, mBypass, 1); std::vector<float> L(48000 * 3), R, in; Synth s(48000); s.chord(PROG[0]); R = L; s.run(L.data(), R.data(), (int)L.size()); in = L; for (size_t i = 0; i < L.size(); i += 480) p.run(&L[i], &R[i], 480); const int lat = (int)p.proc->getLatencySamples(); double w = 0; for (size_t i = 96000; i < L.size(); i++) w = std::max(w, (double)std::fabs(L[i] - in[i - lat])); CHECK(w < 1e-4, "bypass returns the input, %d samples later as reported (largest error %.1e)", lat, w); }
-    { Inst a(m); a.go(48000); for (int i = 0; i < NPAR; i++) if (i != mSustain) setP(a, i, toPlain(def(i), std::fmod(i * .371, 1.))); std::vector<float> z(512), z2(512); a.run(z.data(), z2.data(), 512); MemoryStream s; CHECK(a.comp->getState(&s) == kResultOk, "state saved, %d bytes", (int)s.getSize());
-      Inst b(m); s.seek(0, IBStream::kIBSeekSet, nullptr); CHECK(b.comp->setState(&s) == kResultOk, "state loaded"); double w = 0; for (int i = 0; i < NPAR; i++) if (i != mSustain) w = std::max(w, std::fabs(a.ctl->getParamNormalized(idOf(i)) - b.ctl->getParamNormalized(idOf(i)))); CHECK(w < 1e-9, "every parameter restored (largest error %.1e)", w);
+    { Inst a(m); a.go(48000); for (int i = 0; i < NPAR; i++) if (i != mSustain && i != mBend) setP(a, i, toPlain(def(i), std::fmod(i * .371, 1.))); std::vector<float> z(512), z2(512); a.run(z.data(), z2.data(), 512); MemoryStream s; CHECK(a.comp->getState(&s) == kResultOk, "state saved, %d bytes", (int)s.getSize());
+      Inst b(m); s.seek(0, IBStream::kIBSeekSet, nullptr); CHECK(b.comp->setState(&s) == kResultOk, "state loaded"); double w = 0; for (int i = 0; i < NPAR; i++) if (i != mSustain && i != mBend) w = std::max(w, std::fabs(a.ctl->getParamNormalized(idOf(i)) - b.ctl->getParamNormalized(idOf(i)))); CHECK(w < 1e-9, "every parameter restored (largest error %.1e)", w);
       MemoryStream s2; b.comp->getState(&s2); CHECK(s.getSize() == s2.getSize() && !memcmp(s.getData(), s2.getData(), s.getSize()), "saving again gives the same file");
       { MemoryStream v1; int64 at = 0; s.seek(0, IBStream::kIBSeekSet, nullptr); std::vector<char> raw(s.getData(), s.getData() + s.getSize()); const int32 one = 1; memcpy(&raw[4], &one, 4); double orig = 1; for (int i = 0; i < NPAR; i++) if (i == mMix) memcpy(&raw[12 + i * 12 + 4], &orig, 8); v1.write(raw.data(), (int32)raw.size(), nullptr); v1.seek(0, IBStream::kIBSeekSet, &at); Inst c(m); c.comp->setState(&v1); CHECK(std::fabs(c.ctl->getParamNormalized(idOf(mMix)) - .5) < 1e-9, "projects from version 0.1 keep their mix"); }
       char junk[64] = "not a state"; MemoryStream j(junk, 64), cut(s.getData(), 900); CHECK(b.comp->setState(&j) != kResultOk && b.comp->setState(&cut) != kResultOk && std::fabs(b.ctl->getParamNormalized(idOf(3)) - a.ctl->getParamNormalized(idOf(3))) < 1e-9, "damaged states are refused and change nothing"); }
@@ -159,6 +161,7 @@ int ui(VST3::Hosting::Module::Ptr m, NSString* prefix);
 #include "host_midi.inc"
 #include "host_wander.inc"
 #include "host_source.inc"
+#include "host_bend.inc"
 
 int main(int argc, char** argv) {
     @autoreleasepool {
@@ -173,6 +176,7 @@ int main(int argc, char** argv) {
         if (std::string(argv[1]) == "sourcewindow") return sourceWindow(m, @(argv[3]));
         if (std::string(argv[1]) == "old") return oldTest(m, argv[3]);
         if (std::string(argv[1]) == "source") return sourceTest(m);
+        if (std::string(argv[1]) == "bend") return bendTest(m);
         if (std::string(argv[1]) == "devices") return devices(m);
         if (std::string(argv[1]) == "resize") return resize(m, @(argv[3]));
         if (std::string(argv[1]) == "latch") return latchTest(m);

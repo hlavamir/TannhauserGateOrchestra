@@ -58,7 +58,8 @@ button[aria-pressed=true],button[aria-selected=true]{color:var(--ink)}
 #keys .on.b{z-index:2}
 .foot{flex:none;height:36px;padding:0 25px;display:flex;gap:26px;align-items:center}
 .foot .seg button{padding:2px 0 1px}
-.foot .end{margin-left:auto;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+#chord{margin-left:auto;color:var(--gold);font-size:15px;font-weight:500;white-space:nowrap}
+.foot .end{white-space:nowrap;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
 .tabs{display:flex;gap:28px;border-bottom:1px solid var(--line2);padding-bottom:9px}
 .tabs button{font-size:14px;padding:3px 0}
 .tabs p{margin:auto 0 auto auto;color:var(--faint)}
@@ -86,6 +87,7 @@ button[aria-pressed=true],button[aria-selected=true]{color:var(--ink)}
 #latch,#xl{color:var(--faint)}#latch:hover,#xl:hover{color:var(--dim)}#latch[aria-pressed=true],#xl[aria-pressed=true]{color:var(--gold)}      /* off stays dark under the mouse, or a click would seem to do nothing */
 #grip{position:fixed;right:0;bottom:0;width:20px;height:20px;z-index:9;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,#e6dfce59 50%,#e6dfce59 56%,transparent 56%,transparent 68%,#e6dfce59 68%,#e6dfce59 74%,transparent 74%)}
 /* sound source */
+.bend{margin-left:auto;display:flex;align-items:center;gap:9px}.bend b{font-weight:400;color:var(--dim);order:-1}.bend .v{min-width:44px;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
 .src{padding-top:4px}.pick{display:flex;gap:24px;height:34px;align-items:center}.pick button{padding:4px 0;border-bottom:1px solid transparent}.pick button[aria-pressed=true]{color:var(--gold);border-bottom-color:var(--gold)}
 .line{display:grid;grid-template-columns:repeat(9,1fr);padding-top:14px;height:120px}.line+.line{border-top:1px solid var(--line)}
 .line .mk{align-content:start}.wave select{color:var(--ink);padding:0;font-size:12px;text-align:center;text-align-last:center;max-width:90px}.wi{width:52px;height:40px;display:block}
@@ -123,6 +125,7 @@ body.drop .stage{outline:1px dashed var(--gold);outline-offset:6px}
 <div class="kb"><div id="keys" aria-label="Keyboard"></div></div>
 <div class="foot">
 <!--@@FOOT@@-->
+  <span id="chord" title="The chord the players follow"></span>
   <span class="end" id="version"></span>
 </div>
 </div>

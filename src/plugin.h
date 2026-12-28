@@ -79,6 +79,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     std::atomic<Sample*> incoming{nullptr}, outgoing{nullptr};      // a new recording for the audio thread, and the one it no longer needs
     // audio side
     Source src; SourceSet sst; Sample* playing = nullptr; Sample* next = nullptr; int done = 0; double outside = 1; bool rolling = false; uint64_t clicked[2] = {}; int64_t clock = 0, struck[128]; int8_t striker[128];
+    double wheel = 0, range = 2, bent = 0, bend0 = 1, bend1 = 1;      // pitch bend: wheel from -1 to 1, range and bent in semitones, and the pitch factor at both ends of the block being filled
     std::unique_ptr<Orchestra> eng; Listener ear; Settings st; uint32_t seen = 0; int source = kAuto; bool sustain = false, foot = false, ready = false, keep = true, hushed = false;
     float inL[MAXBLOCK], inR[MAXBLOCK], outL[MAXBLOCK], outR[MAXBLOCK]; int fill = 0, N = 128;
     static constexpr int KEYS = 16; bool down[17][128], pedal[128];      // 16 channels from the host, then the keyboard
@@ -94,6 +95,9 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     void unlatch() { for (int n = 0; n < 128; n++) if (!held(n)) caught[n] = false; }
     void refresh();                                     // pick up what changed in the window, the host or the sampler
     void block();
+    void play(int n, double vel, int at);                // a note for the synth or sampler, at samples into the block
+    void turnWheel(double to) { wheel = std::fabs(to) < 5e-4 ? 0 : to; }      // its middle is not exactly in the middle
+    void nextBend();
     void keys();
     bool held(int n) const { bool h = pedal[n]; for (int k = 0; k <= KEYS && !h; k++) h = down[k][n]; return h; }
     void letGo() { if (!sustain && !foot) std::memset(pedal, 0, sizeof pedal); }

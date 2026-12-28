@@ -144,7 +144,7 @@ void refresh() {
     std::vector<std::unique_ptr<Source>> old, next; std::vector<Source*> fresh;
     {
         std::lock_guard<std::mutex> l(lock);
-        for (Plugin* p : plugins) { const auto was = connected.find(p); if (was != connected.end() && (!want.count(p) || want[p] != was->second)) p->keyIn(0xb0, 123, 0); }      // let go of notes held on the old keyboard
+        for (Plugin* p : plugins) { const auto was = connected.find(p); if (was != connected.end() && (!want.count(p) || want[p] != was->second)) p->keyIn(0xb0, 123, 0), p->keyIn(0xe0, 0, 64); }      // let go of notes held on the old keyboard
         connected = want; old.swap(sources); bool here = false;
         for (auto& [e, n] : have) {
             Kind k; if (!needed(n, k)) continue;

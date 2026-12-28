@@ -26,11 +26,15 @@ Choose a setup at the top right, play a chord and hold it. The players enter one
 
 The first tab, **Sound source**, decides what the players work with:
 
-- **Synth** is a small built-in synth with two waves, a sub and a filter. It is on from the start.
+- **Synth** is a small built-in synth with two waves, a sub and a filter. It is on from the start. With **Glide**, the notes of a new chord slide there from the nearest notes of the one before.
 - **Sampler** plays a recording of your own, up to two minutes long. Drop a file onto the window; its pitch is found for you.
 - **External** takes the sound of another track, for example a hardware synth. Choose that track as the sidechain input of the plugin. Your MIDI track still brings the notes.
 
-**Latch**, under the keys, keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
+The **pitch wheel** bends the sound and all players with it. **Pitch bend**, at the right of the same tab, sets how far. With External, set the same range as on your instrument, so that the players stay in tune with it.
+
+Under the keys you see the name of the chord the players follow.
+
+**Latch**, in the same row, keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
 
 ## Shape the players
 

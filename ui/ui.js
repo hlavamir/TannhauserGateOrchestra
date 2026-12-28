@@ -93,7 +93,9 @@ function buildAll() { buildTabs(); buildRows(); buildMacros(); showName(); $('#b
 
 // ---------- keyboard ----------
 const LO = 36, HI = 84, keyEl = {};
-function showChord(n) { chordNow = n; for (const k in keyEl) keyEl[k].classList.toggle('on', n.includes(+k)); }
+let chordT = 0;
+function showChord(n) { chordNow = n; for (const k in keyEl) keyEl[k].classList.toggle('on', n.includes(+k));
+  clearTimeout(chordT); chordT = setTimeout(() => { $('#chord').textContent = chordName(chordNow); }, 70); }      // fingers never land at the same instant: name the chord once it rests
 function buildKeys() {
   const K = $('#keys'), whites = []; for (let n = LO; n <= HI; n++) if (![1, 3, 6, 8, 10].includes(n % 12)) whites.push(n);
   const nn = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 1);

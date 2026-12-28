@@ -4,16 +4,18 @@ const noteName = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 
 const semi = v => v ? (v > 0 ? '+' : '−') + Math.abs(v) + ' st' : 'Original', cent = v => (Math.abs(v) < .5 ? '0' : (v < 0 ? '−' : '') + Math.round(Math.abs(v))) + ' ct', fine = x => x < .0995 ? (x * 1000).toFixed(x < .00995 ? 1 : 0) + ' ms' : sec(x);
 const D = (k, label, a, b, f, log, whole) => [k, label, a, b, SOUND[k], f, log, whole];
 const shape = p => [D(p + 'Cut', 'Cutoff', 40, 18000, hz, 1), D(p + 'Res', 'Resonance', 0, 1, pct), D(p + 'Env', 'Envelope', 0, 6, x => x.toFixed(1) + ' oct'), D(p + 'A', 'Attack', .001, 10, fine, 1), D(p + 'D', 'Decay', .01, 15, fine, 1), D(p + 'S', 'Sustain', 0, 1, pct), D(p + 'R', 'Release', .01, 15, fine, 1), D(p + 'Vel', 'Velocity', 0, 1, pct), D(p + 'Level', 'Level', 0, 1, pct)];
-const SYNTH = [D('pitch2', 'Pitch 2', -24, 24, semi, 0, 1), D('blend', 'Blend', 0, 1, pct), D('detune', 'Detune', 0, 50, cent), D('sub', 'Sub', 0, 1, pct), D('noise', 'Noise', 0, 1, pct)];
+const SYNTH = [D('pitch2', 'Pitch 2', -24, 24, semi, 0, 1), D('blend', 'Blend', 0, 1, pct), D('detune', 'Detune', 0, 50, cent), D('sub', 'Sub', 0, 1, pct), D('noise', 'Noise', 0, 1, pct), D('glide', 'Glide', .01, 5, v => v < .0105 ? 'Off' : fine(v), 1)];
+const BEND = D('bendRange', 'Pitch bend', 0, 24, v => v ? '±' + v + ' st' : 'Off', 0, 1);
 const SAMPLER = [D('root', 'Root note', 0, 127, noteName, 0, 1), D('tune', 'Fine tune', -50, 50, cent), D('start', 'Start', 0, 1, pct), D('end', 'End', 0, 1, pct)], LOOPAT = D('loopAt', 'Loop from', 0, 1, pct);
-const HELP = { pitch2: 'Pitch of wave 2 against wave 1.', blend: 'From only wave 1 to only wave 2.', detune: 'Spreads both waves apart, left against right.', sub: 'A sine one octave below.', root: 'The key that plays the recording at its own pitch.', loopAt: 'Where the loop begins. It always ends at End.', Cut: 'Low-pass filter. Higher notes open it a little.', Env: 'How far the envelope opens the filter.', Vel: 'How much softer a soft touch sounds.' };
+const HELP = { pitch2: 'Pitch of wave 2 against wave 1.', blend: 'From only wave 1 to only wave 2.', detune: 'Spreads both waves apart, left against right.', sub: 'A sine one octave below.', glide: 'How long notes take to slide from the chord before to the new one.', bendRange: 'How far the pitch wheel bends the sound and all players. With sound from outside, set the same range as on that instrument.', root: 'The key that plays the recording at its own pitch.', loopAt: 'Where the loop begins. It always ends at End.', Cut: 'Low-pass filter. Higher notes open it a little.', Env: 'How far the envelope opens the filter.', Vel: 'How much softer a soft touch sounds.' };
 let recording = { name: '', peaks: [] }, inBar = null, inNow = 0;
 const isOutside = () => S.macros.sound === 'external';
 
 function sourcePanel(R) {
   const M = S.macros, box = el('div', 'src'), bar = el('div', 'pick'); inBar = null; R.append(box); box.append(bar);
   for (const k in SOURCES) { const b = el('button', '', SOURCES[k]); b.setAttribute('aria-pressed', M.sound === k); b.onclick = () => { M.sound = k; buildRows(); showSource(); changed(); }; bar.append(b); }
-  const mk = d => { const o = knob(d, () => M[d[0]], v => { M[d[0]] = v; if (['start', 'end', 'loopAt'].includes(d[0])) painters.forEach(f => f()); }, '', 40, () => d[4]), w = el('div', 'mk'); o.k.setAttribute('aria-label', d[1]); w.title = HELP[d[0]] || HELP[d[0].replace(/^(syn|smp)/, '')] || ''; painters.push(o.draw); w.append(o.k, el('b', '', d[1]), o.out); return w; };
+  const mk = (d, size = 40) => { const o = knob(d, () => M[d[0]], v => { M[d[0]] = v; if (['start', 'end', 'loopAt'].includes(d[0])) painters.forEach(f => f()); }, '', size, () => d[4]), w = el('div', 'mk'); o.k.setAttribute('aria-label', d[1]); w.title = HELP[d[0]] || HELP[d[0].replace(/^(syn|smp)/, '')] || ''; painters.push(o.draw); w.append(o.k, el('b', '', d[1]), o.out); return w; };
+  { const w = mk(BEND, 26); w.className = 'bend'; bar.append(w); }      // for every source: the players bend too
   const line = (...a) => { const g = el('div', 'line'); g.append(...a); box.append(g); return g; };
   if (M.sound === 'external') {
     const t = el('div', 'ext'); t.append(el('p', '', 'The players get their sound from another track, for example your hardware synth.'));
@@ -22,12 +24,12 @@ function sourcePanel(R) {
   }
   if (M.sound === 'synth') {
     const pick = (k, label) => { const w = el('label', 'mk wave'), s = el('select'); for (const x in WAVE) s.append(new Option(WAVE[x], x)); s.value = M[k]; s.onchange = () => { M[k] = s.value; changed(); }; const c = waveIcon(() => M[k]); painters.push(c.draw); s.addEventListener('change', c.draw); w.append(c.k, el('b', '', label), s); return w; };
-    line(pick('wave', 'Wave 1'), pick('wave2', 'Wave 2'), ...SYNTH.map(mk)); line(...shape('syn').map(mk)); return;
+    line(pick('wave', 'Wave 1'), pick('wave2', 'Wave 2'), ...SYNTH.map(d => mk(d))); line(...shape('syn').map(d => mk(d))); return;
   }
   const load = el('button', 'load', recording.name ? 'Replace' : 'Load a recording'); load.onclick = () => post({ load: 1 });
   const w = el('div', 'well wave1'), c = el('canvas'), cap = el('div', 'cap'); cap.append(el('span', 'fn', recording.name ? (recording.missing ? 'Not found: ' : '') + recording.name : 'Drop an audio file here'), load); if (recording.missing) cap.firstChild.title = recording.path; w.append(c, cap); painters.push(() => drawRecording(c)); waveDrag(c);
   const lp = el('button', 'sync', M.loop ? 'Loop on' : 'Loop off'); lp.setAttribute('aria-pressed', !!M.loop); lp.onclick = () => { M.loop = M.loop ? 0 : 1; buildRows(); changed(); }; const lw = mk(LOOPAT); lw.classList.toggle('dimmed', !M.loop); lw.querySelector('b').replaceWith(lp); lp.title = HELP.loopAt;
-  line(w, ...SAMPLER.map(mk), lw).classList.add('smp'); line(...shape('smp').map(mk)); drawRecording(c);
+  line(w, ...SAMPLER.map(d => mk(d)), lw).classList.add('smp'); line(...shape('smp').map(d => mk(d))); drawRecording(c);
 }
 function waveIcon(get) {
   const k = el('canvas', 'wi'); const draw = () => { k.width = 52 * SHARP; k.height = 40 * SHARP; const g = k.getContext('2d'); g.scale(SHARP, SHARP); g.strokeStyle = '#e6dfce'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.beginPath(); const w = get(); for (let i = 0; i <= 88; i++) { const p = (i / 44) % 1, y = w === 'saw' ? 2 * p - 1 : w === 'square' ? (p < .5 ? 1 : -1) * .85 : w === 'tri' ? 1 - 4 * Math.abs((p + .25) % 1 - .5) : Math.sin(p * 2 * Math.PI); g[i ? 'lineTo' : 'moveTo'](4 + i / 2, 20 - y * 11); } g.stroke(); }; draw(); return { k, draw };
