@@ -30,7 +30,7 @@ The first tab, **Sound source**, decides what the players work with:
 - **Sampler** plays a recording of your own, up to two minutes long. Drop a file onto the window; its pitch is found for you.
 - **External** takes the sound of another track, for example a hardware synth. Choose that track as the sidechain input of the plugin. Your MIDI track still brings the notes.
 
-**Latch** keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
+**Latch**, under the keys, keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
 
 ## Shape the players
 
@@ -54,7 +54,7 @@ The knobs beside the picture change all players together:
 | Space guard | Eases players that crowd the same range |
 | Dry/Wet, Volume | The balance with the original sound, and the level |
 
-**Surprise me** makes up a new orchestra.
+**Surprise me** makes up a new orchestra. **Store** remembers everything as it is now, so you can try things and come back with **Restore**. What you stored is saved with your song.
 
 ## Launch Control XL 3
 

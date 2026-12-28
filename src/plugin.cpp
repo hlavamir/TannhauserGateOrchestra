@@ -260,6 +260,10 @@ tresult PLUGIN_API Plugin::process(ProcessData& d) {
 }
 
 // ---------------------------------------------------------------- state: parameter id and plain value, so later versions can add or widen parameters
+static void writeText(IBStreamer& w, const std::string& t) { w.writeInt32((int32)t.size()); for (char c : t) w.writeInt8(c); }
+static bool readText(IBStreamer& r, std::string& t, int32 most) { int32 n = 0; t.clear(); if (!r.readInt32(n) || n < 0 || n >= most) return false; for (int32 i = 0; i < n; i++) { int8 b = 0; if (!r.readInt8(b)) return false; t += (char)b; } return true; }
+static double within(const Def& d, double v) { return d.kind == kLin || d.kind == kLog ? clampd(v, d.lo, d.hi) : std::round(clampd(v, d.lo, d.hi)); }
+
 tresult PLUGIN_API Plugin::getState(IBStream* s) {
     if (!s) return kInvalidArgument;
     IBStreamer w(s, kLittleEndian); const std::string n = setupName(); const auto h = heldKeys();
@@ -269,7 +273,9 @@ tresult PLUGIN_API Plugin::getState(IBStream* s) {
     w.writeInt32((int32)h.size()); for (int k : h) w.writeInt32(k);
     w.writeInt32(uiW); w.writeInt32(uiH);
     const std::string k = keyboard(); w.writeInt32((int32)k.size()); for (char c : k) w.writeInt8(c);
-    w.writeInt32(wantPanel); const std::string f = recording().path; w.writeInt32((int32)f.size()); for (char c : f) w.writeInt8(c);
+    w.writeInt32(wantPanel); const std::string f = recording().path; writeText(w, f);
+    Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; }
+    w.writeInt32(q.any ? NPAR : 0); if (q.any) { for (int i = 0; i < NPAR; i++) w.writeInt32((int32)idOf(i)), w.writeDouble(q.v[i]); writeText(w, q.name); writeText(w, q.path); }
     return kResultOk;
 }
 
@@ -280,7 +286,7 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     std::vector<std::pair<int, double>> in; for (int32 i = 0; i < n; i++) { int32 id; double v; if (!r.readInt32(id) || !r.readDouble(v)) return kResultFalse; const int ix = ixOf((uint32)id); if (ver < 2 && ix == mMix && v >= 0) v = std::atan2(1., v) * 2 / PI;      // version 1 had "Original", which added dry sound to a full wet one
         if (ix >= 0) in.push_back({ix, v}); }
     for (int i = 0; i < NPAR; i++) put(i, factory(i));
-    for (auto& [ix, v] : in) { const Def& d = def(ix); if (std::isfinite(v)) put(ix, d.kind == kLin || d.kind == kLog ? clampd(v, d.lo, d.hi) : std::round(clampd(v, d.lo, d.hi))); }
+    for (auto& [ix, v] : in) if (std::isfinite(v)) put(ix, within(def(ix), v));
     for (int i = 0; i < NPAR; i++) setParamNormalized(idOf(i), toNorm(def(i), pv[i].load()));
     int32 len = 0; if (r.readInt32(len) && len >= 0 && len < 200) { std::string t(len, ' '); for (char& c : t) { int8 b = 0; r.readInt8(b); c = b; } if (t == "Future orchestra") t = "Full orchestra"; std::lock_guard<std::mutex> l(nameLock); name = t; }
     std::vector<int> h; int32 c = 0; if (r.readInt32(c) && c >= 0 && c <= 128) for (int32 i = 0; i < c; i++) { int32 k; if (r.readInt32(k)) h.push_back(k); }
@@ -290,6 +296,12 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     len = 0; if (r.readInt32(len) && len > 0 && len < 200) { std::string t(len, ' '); for (char& ch : t) { int8 b = 0; r.readInt8(b); ch = b; } int32 p = 1; const bool got = r.readInt32(p); { std::lock_guard<std::mutex> g(nameLock); kb = t; } if (got) wantPanel = p != 0; onMain(this, [](Plugin*) { midi::refresh(); }); }
     len = 0; std::string f; if (r.readInt32(len) && len > 0 && len < 4096) for (int32 i = 0; i < len; i++) { int8 b = 0; if (!r.readInt8(b)) { f.clear(); break; } f += (char)b; }
     if (f != recording().path) loadSample(f, false);
+    Stored q; int32 many = 0; if (r.readInt32(many) && many > 0 && many <= 4096) {      // sets from before 1.1 end here
+        for (int i = 0; i < NPAR; i++) q.v[i] = factory(i);
+        q.any = true; for (int32 i = 0; i < many && q.any; i++) { int32 id; double v; if (!r.readInt32(id) || !r.readDouble(v)) q.any = false; else if (const int ix = ixOf((uint32)id); ix >= 0 && std::isfinite(v)) q.v[ix] = within(def(ix), v); }
+        q.any = q.any && readText(r, q.name, 200) && readText(r, q.path, 4096);
+    }
+    { std::lock_guard<std::mutex> l(nameLock); kept = q; }
     return kResultOk;
 }
 
@@ -307,6 +319,18 @@ void Plugin::edit(const std::vector<std::pair<int, double>>& changes, bool bulk,
         if (!touching && !isOpen) endEdit(id); else if (!isOpen) open.push_back(ix);
     }
     if (bulk) { if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); setDirty(true); }
+}
+
+void Plugin::store() {
+    Stored q; q.any = true; for (int i = 0; i < NPAR; i++) q.v[i] = pv[i].load();
+    q.name = setupName(); q.path = recording().path; { std::lock_guard<std::mutex> l(nameLock); kept = q; } setDirty(true);
+}
+std::string Plugin::storedName() { std::lock_guard<std::mutex> l(nameLock); return kept.any ? kept.name.empty() ? "Setup" : kept.name : ""; }
+std::string Plugin::restore() {
+    Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; } if (!q.any) return "Nothing stored yet.";
+    if (q.path != recording().path) loadSample(q.path, false);
+    std::vector<std::pair<int, double>> c; for (int i = 0; i < NPAR; i++) if (i != mBypass && i != mSource && i != mSustain && i != mLatch) c.push_back({i, q.v[i]});      // how you play it is not part of the sound
+    edit(c, true, q.name); return "Restored what you stored.";
 }
 
 void Plugin::touch(bool d) { touching = d; if (d) return; for (int ix : open) endEdit(idOf(ix)); open.clear(); }

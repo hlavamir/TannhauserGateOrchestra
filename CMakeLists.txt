@@ -22,7 +22,7 @@ target_include_directories(sdk SYSTEM PUBLIC ${VST3SDK})
 target_link_libraries(sdk PUBLIC "-framework Cocoa")
 
 find_program(NODE node REQUIRED)
-file(GLOB UI_SRC ${CMAKE_SOURCE_DIR}/ui/*)
+file(GLOB UI_SRC CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
 set(UI ${CMAKE_BINARY_DIR}/ui.html)
 add_custom_command(OUTPUT ${UI}.stamp BYPRODUCTS ${UI} COMMAND ${NODE} ${CMAKE_SOURCE_DIR}/tools/build_ui.js plugin ${UI} ${CMAKE_SOURCE_DIR}/src/generated.h COMMAND ${CMAKE_COMMAND} -E touch ${UI}.stamp
   DEPENDS ${UI_SRC} ${CMAKE_SOURCE_DIR}/tools/build_ui.js ${CMAKE_SOURCE_DIR}/src/params.h)

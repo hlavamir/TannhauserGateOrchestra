@@ -42,7 +42,7 @@ constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def
 enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17 };      // first of each group
 enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21 };
 enum NotesFrom { kAuto, kMidi, kListen };
-constexpr int UI_W = 1040, UI_H = 824, UI_MIN_W = 728, UI_MAX_W = 2600;      // the window keeps this shape
+constexpr int UI_W = 1040, UI_H = 860, UI_MIN_W = 728, UI_MAX_W = 2600;      // the window keeps this shape
 inline int heightFor(int w) { return (int)std::lround((double)w * UI_H / UI_W); }
 
 inline const char* const CH_SOURCE[] = {"Auto", "MIDI", "Listening"};

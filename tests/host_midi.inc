@@ -39,7 +39,7 @@ int midiTest(VST3::Hosting::Module::Ptr m) {
 
 int devices(VST3::Hosting::Module::Ptr m) {
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory]; Inst p(m); p.go(48000); IPtr<IPlugView> v = owned(p.ctl->createView(ViewType::kEditor));
-    NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(60, 60, 1040, 824) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO]; w.releasedWhenClosed = NO; [w orderFrontRegardless]; v->attached((__bridge void*)w.contentView, kPlatformTypeNSView); spin(3);
+    NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(60, 60, UI_W, UI_H) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO]; w.releasedWhenClosed = NO; [w orderFrontRegardless]; v->attached((__bridge void*)w.contentView, kPlatformTypeNSView); spin(3);
     WKWebView* web = pageIn(w.contentView);
     __block bool done = false; [web evaluateJavaScript:@"'keyboard: '+$('#kbsel').selectedOptions[0].text+'\\nchoices: '+[...$('#kbsel').options].map(o=>o.text).join(', ')+'\\nLaunch Control: '+['not found','not used','connected','connected, another mode'][xlNow]" completionHandler:^(id x, NSError* e) { std::printf("%s\n", [[NSString stringWithFormat:@"%@", x ?: e] UTF8String]); done = true; }]; for (int i = 0; i < 400 && !done; i++) spin(.005);
     v->removed(); v = nullptr; [w close]; return 0;
@@ -64,7 +64,7 @@ static Pic small(NSWindow* w) {
 static double differs(const Pic& a, const Pic& b) { double s = 0; int n = 0; for (int y = 0; y < Pic::H; y++) for (int x = 0; x < Pic::W; x++) { if (x < 36 && y > 3 && y < 19) continue; s += std::fabs(a.v[y * Pic::W + x] - b.v[y * Pic::W + x]); n++; } return s / n; }      // without the visualizer, which moves
 int resize(VST3::Hosting::Module::Ptr m, NSString* prefix) {
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory]; Inst p(m); p.go(48000); IPtr<IPlugView> v = owned(p.ctl->createView(ViewType::kEditor));
-    Frame f; f.w = [[NSWindow alloc] initWithContentRect:NSMakeRect(1200, 300, 1040, 824) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]; f.w.releasedWhenClosed = NO; f.w.backgroundColor = NSColor.greenColor; [f.w orderFrontRegardless]; v->setFrame(&f); v->attached((__bridge void*)f.w.contentView, kPlatformTypeNSView); spin(3);
+    Frame f; f.w = [[NSWindow alloc] initWithContentRect:NSMakeRect(1200, 300, UI_W, UI_H) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]; f.w.releasedWhenClosed = NO; f.w.backgroundColor = NSColor.greenColor; [f.w orderFrontRegardless]; v->setFrame(&f); v->attached((__bridge void*)f.w.contentView, kPlatformTypeNSView); spin(3);
     const auto save = [&](NSString* n) { NSBitmapImageRep* r = screen(f.w); if (r) [[r representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithFormat:@"%@_%@.png", prefix, n] atomically:YES]; };
     const Pic still = small(f.w); if (!still.ok) { std::printf("The screen cannot be read here, nothing checked.\n"); return 3; }
     double c[3]; rgb(screen(f.w), .8, .55, c); CHECK(c[1] < 40 && std::fabs(c[1] - c[0]) < 8, "background is opaque and dark (%.0f %.0f %.0f), the window behind it is green", c[0], c[1], c[2]); save(@"still");
@@ -73,7 +73,7 @@ int resize(VST3::Hosting::Module::Ptr m, NSString* prefix) {
     double worst = 0; int seen = 0; bool kept = false; const auto look = [&] { const Pic q = small(f.w); if (!q.ok) return; const double d = differs(still, q); seen++; if (d > worst) worst = d; if (d > 4 && !kept) { kept = true; save(@"bad"); } };
     const auto host = [&](int w) { ViewRect r(0, 0, w, heightFor(w)); f.resizeView(v, &r); };
     for (int i = 0; i <= 70; i++) { host(1040 + (int)(420 * std::sin(i * .13))); spin(.006); look(); } const double moving = worst; worst = 0; host(1300); for (int i = 0; i < 45; i++) { spin(.012); look(); }
-    CHECK(moving < 4, "while the size changes the picture fills the window (difference at most %.1f, %d looks)", moving, seen); CHECK(worst < 4, "nothing jumps when it comes to rest (at most %.1f)", worst); spin(.5); CHECK(js(@"innerWidth+'x'+innerHeight") == "1300x1030", "then the page is laid out for the new size (%s)", got.c_str()); save(@"large");
+    CHECK(moving < 4, "while the size changes the picture fills the window (difference at most %.1f, %d looks)", moving, seen); CHECK(worst < 4, "nothing jumps when it comes to rest (at most %.1f)", worst); spin(.5); CHECK(js(@"innerWidth+'x'+innerHeight") == "1300x1075", "then the page is laid out for the new size (%s)", got.c_str()); save(@"large");
     // the handle in the corner, with a pretend mouse; positions in the page are nonsense on purpose
     method_setImplementation(class_getClassMethod([NSEvent class], @selector(mouseLocation)), (IMP)fakeLocation); fakeMouse = NSMakePoint(2000, 500); worst = 0;
     js(@"window.G=(k,x)=>{const g=document.querySelector('#grip');g.setPointerCapture=()=>{};g.dispatchEvent(new PointerEvent(k,{screenX:x,screenY:-x,pointerId:1,bubbles:true}))};G('pointerdown',5);0"); std::vector<int> ws; double off = 0;
@@ -90,7 +90,7 @@ int resize(VST3::Hosting::Module::Ptr m, NSString* prefix) {
 // Latch: what the players follow after the keys are let go.
 int latchTest(VST3::Hosting::Module::Ptr m) {
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory]; Inst p(m); p.go(48000); IPtr<IPlugView> v = owned(p.ctl->createView(ViewType::kEditor));
-    NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 760, 1040, 824) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]; w.releasedWhenClosed = NO; [w orderFrontRegardless]; v->attached((__bridge void*)w.contentView, kPlatformTypeNSView); WKWebView* web = pageIn(w.contentView);
+    NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 760, UI_W, UI_H) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]; w.releasedWhenClosed = NO; [w orderFrontRegardless]; v->attached((__bridge void*)w.contentView, kPlatformTypeNSView); WKWebView* web = pageIn(w.contentView);
     Synth syn(48000); std::vector<float> L(512), R(512); const auto run = [&](double s) { for (double t = 0; t < s; t += 512. / 48000) { syn.run(L.data(), R.data(), 512); p.run(L.data(), R.data(), 512); spin(.0045); } };      // about twice real speed
     static std::string got; const auto js = [&](NSString* s) { __block bool d = false; [web evaluateJavaScript:s completionHandler:^(id x, NSError* e) { got = [NSString stringWithFormat:@"%@", x ?: e].UTF8String; d = true; }]; for (int i = 0; i < 400 && !d; i++) spin(.004); return got; }; const auto chord = [&] { spin(.08); return js(@"chordNow.join()"); };
     const auto key = [](std::vector<uint8_t> b) { [NSNotificationCenter.defaultCenter postNotificationName:@"FOTestIn" object:nil userInfo:@{@"port": @"Launchkey MK4 61 MIDI Out", @"bytes": [NSData dataWithBytes:b.data() length:b.size()]}]; };

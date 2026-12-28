@@ -1,0 +1,7 @@
+  <label class="lbl" title="The players follow the notes you play on it">Keyboard <select id="kbsel"></select></label>
+  <button id="xl" hidden>Launch Control XL3</button>
+  <button id="latch" aria-pressed="true" title="The last chord stays until you play the next one. The synth and sampler keep sounding too">Latch</button>
+  <button id="release" hidden>Release</button>
+  <div class="seg" role="group" aria-label="Where the players get their notes from" id="src">
+    <span class="lbl">Notes from</span><button data-s="0" title="Your MIDI if any reaches the plugin, otherwise it listens to the sound">Auto</button><button data-s="1" title="Only the MIDI you send to this plugin">MIDI</button><button data-s="2" title="Works the chord out from the sound">Listening</button>
+  </div>

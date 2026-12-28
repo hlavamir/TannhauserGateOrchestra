@@ -1,7 +1,7 @@
 // Plugin host: the engine runs in C++. This file only passes parameter changes to it
 // and shows what it reports back.
 const post = m => window.webkit.messageHandlers.fo.postMessage(m);
-const { params: PAR, enums: ENUM } = window.FO;      // [player or -1, key] per parameter, in table order, straight from params.h
+const { params: PAR, enums: ENUM, version } = window.FO;      // [player or -1, key] per parameter, in table order, straight from params.h
 const obj = g => g < 0 ? S.macros : S.players[g];
 const readP = ([g, k]) => { const v = k === 'bypass' ? S.bypass : obj(g)[k]; return ENUM[k] ? Math.max(0, ENUM[k].indexOf(v)) : +v; };
 const writeP = ([g, k], v) => { const x = ENUM[k] ? ENUM[k][v] : k === 'on' || k === 'solo' ? v > .5 : v; if (k === 'bypass') S.bypass = v > .5; else obj(g)[k] = x; };
@@ -27,9 +27,12 @@ const showSource = () => { $('#src').hidden = !isOutside();      // with a sound
 $('#src').onclick = e => { if (e.target.dataset.s) { S.macros.source = ENUM.source[e.target.dataset.s]; showSource(); changed(); } };
 $('#latch').onclick = () => { S.macros.latch = latchNow > .5 ? 0 : 1; showSource(); changed(); flash(latchNow ? 'Latch on. The last chord stays until you play the next one or press Release.' : 'Latch off. Players stop following a note when you let go of it.'); };
 
+// ---------- store and restore: the plugin keeps the stored state, so it outlives the window and is saved with the set ----------
+const store = () => { post({ store: 1 }); flash('Stored. Restore brings this back.'); }, restore = () => post({ restore: 1 }); let keptNow = '';
+$('#version').textContent = 'Version ' + version;
+
 // ---------- hardware ----------
-const plainName = n => n.replace(/ MIDI( Out)?$/, ''), sub = $('.sub'); let devNow = '', xlNow = 0;
-sub.insertBefore($('#release'), sub.children[1]); sub.insertBefore($('#latch'), sub.children[2]); sub.insertBefore($('#xl'), sub.children[3]);
+const plainName = n => n.replace(/ MIDI( Out)?$/, ''); let devNow = '', xlNow = 0;
 $('#kbsel').onchange = e => post({ kb: e.target.value });
 $('#xl').onclick = () => { post({ xl: xlNow === 1 ? 1 : 0 }); flash(xlNow === 1 ? 'Launch Control connected. Use custom mode 4.' : 'Launch Control disconnected.'); };
 function showDevices(d) {
@@ -40,7 +43,7 @@ function showDevices(d) {
 }
 
 // Called about 30 times a second: r = per player [level, pan, lp, hp, width, distance, 8 energies, 8 guard dB],
-// s = player just touched on the Launch Control (or -1), n = notes in use, h = held keys, m = MIDI has arrived, q = input level, p = parameters changed by the host
+// s = player just touched on the Launch Control (or -1), n = notes in use, h = held keys, m = MIDI has arrived, q = input level, k = name of the stored setup, p = parameters changed by the host
 FO.tick = d => {
   if (d.s >= 0 && d.s !== sel) select(d.s);
   if (d.p && d.p.length) {
@@ -49,7 +52,7 @@ FO.tick = d => {
     if (redraw) { const was = dirty; buildAll(); dirty = was; } else { painters.forEach(f => f()); macroPainters.forEach(f => f()); }
     showSource();
   }
-  showDevices(d);
+  showDevices(d); if (d.k !== keptNow) canRestore(keptNow = d.k);
   if (d.name && d.name !== presetName && !dirty && performance.now() > nameT) {      // not while a choice made here is still on its way
     presetName = d.name; $('#preset').value = d.name; }
   if (d.r) rep = { quiet: d.q, players: Array.from({ length: 8 }, (_, i) => { const a = d.r.slice(i * 22, i * 22 + 22); return { lev: a[0], pan: a[1], lp: a[2], hp: a[3], w: a[4], dist: a[5], E: a.slice(6, 14), db: a.slice(14) }; }) };

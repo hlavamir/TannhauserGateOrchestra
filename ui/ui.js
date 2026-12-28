@@ -27,14 +27,14 @@ const FILM = .8;      // strength of the film look
 
 let S = copy(PRESETS['Full orchestra']), tab = 'Notes', sel = 0, hov = -1, rep = null, dirty = true, presetName = 'Full orchestra';
 let playing = false, chordNow = [], latched = new Set();
-// web.js or plugin.js provides: persist(), keyClick(note)
+// web.js or plugin.js provides: persist(), keyClick(note), store(), restore()
 const changed = () => { dirty = true; };
 const say = t => { $('#msg').textContent = t; };
 
 // ---------- one fixed layout, scaled to the window ----------
-let SCALE = 1, SHARP = 2;      // SHARP: canvas pixels per layout pixel
+const LW = 1040, LH = 860; let SCALE = 1, SHARP = 2;      // SHARP: canvas pixels per layout pixel
 function fit() {
-  SCALE = Math.min(innerWidth / 1040, innerHeight / 824); $('#app').style.transform = `translate(${Math.max(0, (innerWidth - 1040 * SCALE) / 2)}px,${Math.max(0, (innerHeight - 824 * SCALE) / 2)}px) scale(${SCALE})`;
+  SCALE = Math.min(innerWidth / LW, innerHeight / LH); $('#app').style.transform = `translate(${Math.max(0, (innerWidth - LW * SCALE) / 2)}px,${Math.max(0, (innerHeight - LH * SCALE) / 2)}px) scale(${SCALE})`;
   const s = Math.min(6, Math.max(1, Math.ceil((devicePixelRatio || 1) * SCALE))); if (s !== SHARP) { SHARP = s; painters.forEach(f => f()); macroPainters.forEach(f => f()); }
 }
 addEventListener('resize', fit);
@@ -104,8 +104,11 @@ function buildKeys() {
 }
 $('#bypass').onclick = () => { S.bypass = !S.bypass; $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); };
 for (const n in PRESETS) $('#preset').append(new Option(n, n)); { const o = new Option('Random', 'Random'); o.hidden = true; $('#preset').append(o); }
+$('#store').onclick = () => { if (dirty) { dirty = false; persist(); } store(); }; $('#restore').onclick = () => { if (dirty) { dirty = false; persist(); } restore(); };
+const canRestore = name => { const b = $('#restore'); b.disabled = !name; b.title = name ? `Back to what you stored (${name})` : 'Nothing stored yet'; }; canRestore('');
 $('#preset').onchange = e => { presetName = e.target.value; const old = S.macros; S = copy(PRESETS[presetName]); for (const k of ['volume', 'mix', ...Object.keys(SOUND)]) if (k in old) S.macros[k] = old[k]; buildAll(); };
-$('#rand').onclick = () => {
+const roll = () => { const n = 1 + Math.floor(Math.random() * 6), at = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; $('#pips').innerHTML = at.map(k => `<circle class="dot" cx="${5 + k % 3 * 3.5}" cy="${5 + Math.floor(k / 3) * 3.5}" r="1.15"/>`).join(''); }; roll();
+$('#rand').onclick = () => { roll();
   const r = (a, b) => a + Math.random() * (b - a), of = a => a[Math.floor(Math.random() * a.length)], seat = [[-1, 28, 280], [-1, 60, 700], [0, 90, 1600], [0, 180, 3000], [0, 300, 5000], [1, 450, 7000], [1, 800, 9000], [2, 2200, 13000]], side = Math.random() < .5 ? 1 : -1;
   S.players.forEach((p, i) => { const s = seat[i], wide = i === 3 || i === 7; Object.assign(p, copy(BASE), { solo: false, notes: i < 2 ? 'low' : of(['all', 'high', 'mid', 'wander', 'wander']), octave: s[0], body: of(['none', 'string', 'metal', 'glass', 'choir', 'breath', 'metal', 'glass']), amount: r(.4, 1), ring: r(.5, 6), tone: r(.2, .9),
     size: Math.exp(r(Math.log(40), Math.log(700))), density: r(1.5, 6), delay: r(0, .6), spray: r(.05, 1), reverse: Math.random() < .3 ? r(.2, 1) : 0, feedback: Math.random() < .4 ? r(.2, .6) : 0, hp: s[1] * r(.8, 1.3), lp: s[2] * r(.7, 1.4), res: r(0, .4), lfoRate: Math.exp(r(-3.2, -1)), lfoDepth: r(0, 1.3),

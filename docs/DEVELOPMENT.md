@@ -18,7 +18,7 @@ The plugin is then in `build/mac/Tannhauser Gate Orchestra.vst3`. Inside the win
 |---|---|
 | `tools/install.sh` | Builds, checks and copies the plugin to `~/Library/Audio/Plug-Ins/VST3` |
 | `tests/run.sh` | Steinberg's validator plus sound, state and listening checks, about 30 seconds |
-| `tests/window.sh` | Opens test windows for about a minute: drives the interface, resizes it while watching the screen, checks the latch and the Sound source tab |
+| `tests/window.sh` | Opens test windows for about a minute and a half: drives the interface, resizes it while watching the screen, checks the latch and the Sound source tab |
 | `tests/compare.sh` | Checks that the C++ engine gives the same samples as `ui/dsp.js` |
 | `tests/clicks.sh` | Searches every setup for clicks (part of `run.sh`) |
 | `build/mac/host old <plugin> <older plugin>` | Do songs saved with an older version open and sound the same |
@@ -45,7 +45,8 @@ This raises the version, notes the change in `CHANGELOG.md`, runs the checks, bu
 - The plugin does not connect to a keyboard directly unless asked to (Keyboard: Off), because its track already brings the notes. If a key arrives both ways within 60 ms it plays once.
 - `src/detect.h` hears chords when no MIDI arrives. `src/plugin.cpp` is the VST3 side, `src/view_mac.mm` the window.
 - `src/midi_mac.mm` connects a keyboard and a Launch Control XL 3 (custom mode 4) directly, without routing in the host.
-- The window is one fixed layout of 1040 x 824 that is scaled as a whole. While its size changes the finished picture is stretched; the page is laid out again once the size rests (`settle` in `src/view_mac.mm`).
+- Store and Restore keep one complete state inside the plugin (`Plugin::store`), recording included, but not Latch, Notes from, the pedal and Hear original only. It is the last part of the saved state; sets from before 1.1 end before it.
+- The window is one fixed layout of 1040 x 860 that is scaled as a whole. While its size changes the finished picture is stretched; the page is laid out again once the size rests (`settle` in `src/view_mac.mm`).
 - Wandering players (`Orchestra::roam`): free timing varies between half and one and a half times the set time; synced timing follows the host's song position, tempo and time signature, and keeps counting at the last tempo while the song stands still. `host wander` measures it in the sound.
 - Latch (on by default) keeps the last chord until the next one is played. A note let go while other keys stay down leaves after 0.2 seconds (`Plugin::follow`). The synth and sampler keep sounding with it (`Plugin::sounding`) until the next chord, "Release", latch off, or the song being stopped.
 - Page snapshots are no proof of what is on the screen: they paint a background even where the window shows through. `host resize` reads the real screen.

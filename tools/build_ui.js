@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), U = path.join(__dirname, '../u
 const [kind, out, gen] = process.argv.slice(2), web = kind === 'web';
 const once = (h, m, s) => { if (h.split(m).length !== 2) throw Error(`${m} must appear exactly once`); return h.split(m).join(s); };
 let h = rd('shell.html');
-h = once(h, '<!--@@HEADER@@-->\n', rd(web ? 'header-web.html' : 'header-plugin.html'));
+h = once(h, '<!--@@FOOT@@-->\n', rd(web ? 'foot-web.html' : 'foot-plugin.html'));
 h = once(h, '<!--@@WORKLET@@-->\n', web ? once(rd('worklet.html'), '//@@DSP@@', rd('dsp.js')) : '');
 h = once(h, '//@@SCRIPTS@@\n', [rd('presets.js'), web ? rd('detect.js') : '', rd('ui.js'), rd('film.js'), web ? '' : rd('source.js'), rd(web ? 'web.js' : 'plugin.js')].join('\n'));
 const put = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== s) fs.writeFileSync(f, s); };

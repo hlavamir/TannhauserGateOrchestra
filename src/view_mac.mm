@@ -72,7 +72,7 @@ class View : public Vst::EditorView {
             WKWebViewConfiguration* c = [WKWebViewConfiguration new]; c.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
             std::string t = "window.FO={enums:"; t += ENUMS_JSON; t += ",params:[";
             for (int i = 0; i < NPAR; i++) t += (i ? ",[" : "[") + std::to_string(playerOf(i)) + ",\"" + def(i).key + "\"]";
-            t += "]};";
+            t += "],version:\"" FO_VERSION "\"};";
             [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:@(t.c_str()) injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
             [c.userContentController addScriptMessageHandler:bridge name:@"fo"];
             page = NSMakeSize(rect.getWidth(), rect.getHeight()); const NSRect all = NSMakeRect(0, 0, page.width, page.height); CGColorRef dark = [NSColor colorWithSRGBRed:.047 green:.047 blue:.051 alpha:1].CGColor;
@@ -108,7 +108,7 @@ class View : public Vst::EditorView {
             for (int i = 0; i < NP * TELE; i++) { const float v = plug->tele(i); [r addObject:@(std::isfinite(v) ? v : 0.f)]; }
             const auto list = [](const std::vector<int>& v) { NSMutableArray* a = [NSMutableArray new]; for (int k : v) [a addObject:@(k)]; return a; };
             if (!names || ++ticks % 30 == 0) { NSMutableArray* a = [NSMutableArray new]; for (auto& n : midi::inputs()) [a addObject:@(n.c_str()) ?: @"?"]; names = a; }
-            NSMutableDictionary* d = [@{@"p": p, @"r": r, @"n": list(plug->notesNow()), @"h": list(plug->heldKeys()), @"m": @(plug->midiHere()), @"q": @(plug->inputLevel()), @"d": @(plug->direct()), @"l": @(plug->lingering()), @"ki": names, @"kb": @(plug->keyboard().c_str()) ?: @"", @"kc": @(midi::keyboardOf(plug).c_str()) ?: @"", @"x": @(midi::panel(plug)), @"name": @(plug->setupName().c_str()) ?: @"", @"s": @(plug->picked)} mutableCopy]; plug->picked = -1;
+            NSMutableDictionary* d = [@{@"p": p, @"r": r, @"n": list(plug->notesNow()), @"h": list(plug->heldKeys()), @"m": @(plug->midiHere()), @"q": @(plug->inputLevel()), @"d": @(plug->direct()), @"l": @(plug->lingering()), @"ki": names, @"kb": @(plug->keyboard().c_str()) ?: @"", @"kc": @(midi::keyboardOf(plug).c_str()) ?: @"", @"x": @(midi::panel(plug)), @"name": @(plug->setupName().c_str()) ?: @"", @"k": @(plug->storedName().c_str()) ?: @"Setup", @"s": @(plug->picked)} mutableCopy]; plug->picked = -1;
             if (const int k = plug->recordingVersion(); k != knownRec) { knownRec = k; const auto q = plug->recording(); NSMutableArray* a = [NSMutableArray new]; for (float x : q.peaks) [a addObject:@(std::round(x * 1000) / 1000)]; d[@"rec"] = @{@"name": @(q.name.c_str()) ?: @"?", @"path": @(q.path.c_str()) ?: @"?", @"seconds": @(q.seconds), @"missing": @(q.missing), @"peaks": a}; }
             if (news) { d[@"say"] = news; news = nil; }
             NSData* j = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil]; if (!j) return;
@@ -126,6 +126,8 @@ class View : public Vst::EditorView {
         }
         if (m[@"load"]) choose();
         if (m[@"touch"]) plug->touch([m[@"touch"] boolValue]);
+        if (m[@"store"]) plug->store();
+        if (m[@"restore"]) { const std::string s = plug->restore(); news = @(s.c_str()); }
         if (m[@"release"]) plug->letGoOfAll();
         if (m[@"held"]) { std::vector<int> k; for (double x : nums(m[@"held"])) k.push_back((int)x); plug->hold(k); }
         if ([m[@"kb"] isKindOfClass:[NSString class]]) plug->setKeyboard([m[@"kb"] UTF8String]);

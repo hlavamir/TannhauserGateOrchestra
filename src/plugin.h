@@ -44,6 +44,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     void turn(int ix, double plain);                    // a hardware control moved
     void settle(double now);                            // finish hardware gestures that have come to rest
     std::string keyboard(); void setKeyboard(const std::string& k);      // "auto", "off" or a MIDI input
+    void store(); std::string restore(); std::string storedName();      // one remembered state to come back to. restore() returns what to tell the user
     bool wantPanel = true;
     int picked = -1;                                    // player last touched on the Launch Control; the window selects it and sets this back
     void keyIn(uint8_t status, uint8_t a, uint8_t b);   // from the MIDI thread
@@ -73,6 +74,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     std::atomic<uint32_t> keyBuf[256], keyW{0}, keyR{0};      // keyboard to audio thread
     // interface side
     std::mutex nameLock; std::string name = "Full orchestra"; std::string kb = "off";      // the notes come from the track; a direct line to the keyboard as well would double them
+    struct Stored { bool any = false; double v[NPAR]; std::string name, path; } kept;      // under nameLock
     Recording rec; std::atomic<int> recVer{1}; bool touching = false; std::vector<int> open; std::vector<std::pair<int, double>> turning;
     std::atomic<Sample*> incoming{nullptr}, outgoing{nullptr};      // a new recording for the audio thread, and the one it no longer needs
     // audio side

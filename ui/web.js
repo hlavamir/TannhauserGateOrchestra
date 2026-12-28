@@ -9,6 +9,10 @@ addEventListener('blur', () => { if (held.size) { held.clear(); sendKeys(); } })
 function sendKeys() { const n = [...new Set([...latched, ...held])].sort((a, b) => a - b); if (source === 'keys' && n.length && !playing) start(); setChord(n, source === 'keys'); }
 function setChord(n, synth) { showChord(n); if (node) node.port.postMessage({ chord: n, synth: synth ? n : [] }); }
 
+let kept = null;
+function store() { kept = copy({ S, presetName }); canRestore(presetName); say('Stored. Restore brings this back.'); }
+function restore() { S = copy(kept.S); presetName = kept.presetName; buildAll(); say('Restored what you stored.'); }
+
 // ---------- transport ----------
 const PROG = [[48, 55, 60, 63, 67], [44, 51, 56, 60, 67], [41, 53, 56, 60, 63], [43, 50, 55, 58, 65]];
 // Some embedded viewers have no AudioWorklet. Run the same engine on the page itself there.
