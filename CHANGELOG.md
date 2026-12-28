@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.1 (2026-12-28)
+
+- The picture has clearer grid labels: smaller, all in the same form, and lined up with the grid.
+
 ## 1.0.0 (2026-12-28)
 
 First public version.
