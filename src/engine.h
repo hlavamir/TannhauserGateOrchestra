@@ -16,7 +16,7 @@
 
 namespace fo {
 
-constexpr int NP = 8, NB = 8, MAXBLOCK = 512, SLOTS = 6, PARTIALS = 6, MAXGRAINS = 20, MAXNOTES = 128;
+constexpr int NP = 8, NB = 8, MAXBLOCK = 512, SLOTS = 10, MOST = 5, PARTIALS = 6, MAXGRAINS = 32, OLD = 3, MAXNOTES = 128;      // MOST: notes of a chord one player takes
 constexpr double FADE = 1. / 8;                     // per block: notes, bodies and focus change over in about 20 ms
 constexpr double PI = 3.14159265358979323846, TAU = PI * 2;
 constexpr double BAND_HZ[NB] = {62, 125, 250, 500, 1000, 2000, 4000, 8000};
@@ -45,7 +45,7 @@ struct PlayerSet {
     int notes = kAll, octave = 0, body = kNone;
     double level = .7, amount = .6, ring = 1.5, tone = .5, size = 220, density = 4, delay = .1, spray = .15, reverse = 0, feedback = 0,
            hp = 40, lp = 6000, res = .1, lfoRate = .1, lfoDepth = .3, pan = 0, width = .4, panRate = .06, panDepth = 0, distance = .35,
-           swell = 1, entry = 0, drift = .2, wanderTime = 4, wanderChance = .75;
+           swell = 1, entry = 0, drift = .2, wanderTime = 4, wanderChance = .75, release = 4;
     bool wanderSync = false; int wanderBeat = BARS;
 };
 struct Settings {
@@ -70,7 +70,9 @@ struct Rng {                                       // mulberry32
     }
 };
 
-struct Svf { double a = 0, b = 0; };               // zero-delay state variable filter
+typedef double Two __attribute__((vector_size(16)));      // left and right, calculated at the same time
+struct Svf { double a = 0, b = 0; };               // zero-delay state variable filter, one channel
+struct Svf2 { Two a = {0, 0}, b = {0, 0}; };         // the same in stereo
 struct SvfC { double a1, a2, a3, k; };
 struct Grain { double pos, rate; int t, dur; double l, r; };
 
@@ -80,31 +82,33 @@ struct Slot {
     double y[PARTIALS * 2] = {}; std::vector<float> dl; int w = 0; double lp = 0, vib = 0;
 };
 
+struct Old { double x[32], hz, g; bool cut, brief; };      // a note the focus has left, and its gain
+
 struct Player {
     int i = 0;
     std::vector<float> bl, br;
     Grain grains[MAXGRAINS]; int ng = 0; double next = 0;
     float gl[MAXBLOCK], gr[MAXBLOCK], fbl[MAXBLOCK], fbr[MAXBLOCK], x[MAXBLOCK], ol[MAXBLOCK], oR[MAXBLOCK];
-    double fo[32], fo2[32], fx[4], focusHz, focusHz2, fm, f2;      // the note in focus, the one fading out, and their gains
+    double fo[32], fx[4], focusHz, fm; Old old[OLD];      // the note in focus and the ones it has left
     Slot slots[SLOTS];
     double x1, x2, hpx, hpy, agc, eIn, eOut, slowIn, nenv;
     int body;
-    Svf f[4], an[NB], eqL[NB], eqR[NB];
+    Svf2 hpf, lpf, eq[NB]; Svf an[NB];
     double E[NB], db[NB], tdb[NB];
     double bm[NB], bg, bodyDry, bodyWet, res, resG, lv, fb, mixv[5]; bool warm;      // last block's values, so that every change glides
-    double dl, dr, eF, lvlG, sw, wait, ph, pph, drift, wanderT, step, stepLen, level, on, hp, lp, pan, w, dist, g, amt, k;
-    int wander; NoteList notes;
+    double dl, dr, eF, lvlG, sw, wait, low, hold, rise, ph, pph, drift, wanderT, step, stepLen, level, on, hp, lp, pan, w, dist, g, amt, k;
+    int wander; bool moved; NoteList notes; int64_t from, begin; double gone;      // from, begin: tape position of the last change of notes and the one before; gone: how much of them left
 
     void reset(int idx, size_t len, int comb, Rng& rnd) {
         i = idx; bl.assign(len, 0); br.assign(len, 0); ng = 0; next = 0;
         for (auto* b : {gl, gr, fbl, fbr, x, ol, oR}) std::fill(b, b + MAXBLOCK, 0.f);
-        std::fill(fo, fo + 32, 0.); std::fill(fo2, fo2 + 32, 0.); std::fill(fx, fx + 4, 0.); focusHz = focusHz2 = fm = f2 = 0;
+        std::fill(fo, fo + 32, 0.); std::fill(fx, fx + 4, 0.); focusHz = fm = 0; for (auto& o : old) o = Old();
         std::fill(bm, bm + NB, 0.); bg = bodyWet = res = fb = 0; bodyDry = resG = 1; lv = -1; warm = false;
         for (auto& s : slots) { s = Slot(); s.dl.assign(comb, 0); s.vib = rnd() * TAU; }
         x1 = x2 = hpx = hpy = eIn = eOut = slowIn = nenv = 0; agc = 1; body = kNone;
-        for (auto& s : f) s = Svf();
-        for (int b = 0; b < NB; b++) { an[b] = eqL[b] = eqR[b] = Svf(); E[b] = db[b] = tdb[b] = 0; }
-        dl = dr = eF = sw = wait = wanderT = step = stepLen = level = on = pan = g = amt = 0; lvlG = 1;
+        hpf = lpf = Svf2();
+        for (int b = 0; b < NB; b++) { an[b] = Svf(); eq[b] = Svf2(); E[b] = db[b] = tdb[b] = 0; }
+        dl = dr = eF = sw = wait = hold = wanderT = step = stepLen = level = on = pan = g = amt = 0; lvlG = low = rise = 1; moved = false; from = begin = 0; gone = 0;
         ph = rnd(); pph = rnd(); drift = rnd() * TAU; wander = (int)(rnd() * 97);
         hp = 40; lp = 8000; w = .5; dist = .3; notes.n = 0;
         k = .6 + .8 * ((i * 5 + 3) % 8) / 7;       // how strongly this player follows the macros
@@ -172,22 +176,33 @@ class Orchestra {
         tape = (int64_t)len; mask = tape - 1; w = 0; comb = 4096 * scale;
         for (int i = 0; i < NP; i++) p[i].reset(i, len, comb, rnd);
         room.prepare(sr, scale);
-        notes.n = 0; inEnv = inSlow = 0; idle = true; quiet = 1; out = 1; dry = 0; wet = 1; peak = 0; dt = N / sr; beat = 0;
+        notes.n = 0; inEnv = inSlow = 0; idle = true; quiet = 1; out = 1; dry = 0; wet = 1; peak = 0; dt = N / sr; beat = 0; fast = ref = 0; lev = 1e-6; gap = true; rise = 0;
         for (int b = 0; b < NB; b++) { bandW[b] = svfc(BAND_HZ[b], 1.2); eqg[b] = std::tan(PI * std::min(BAND_HZ[b], sr * .45) / sr); }
         for (int i = 0; i <= 2048; i++) hann[i] = (float)(.5 - .5 * std::cos(TAU * i / 2048));
         slow = per(.002); rel = per(6e-5);
         look = N / 2; lw = 0; hot = look + 1; hold = 1; lsum = look; for (auto* b : {ll, lr}) std::fill(b, b + LOOK, 0.); for (auto* b : {need, held}) std::fill(b, b + LOOK, 1.);
     }
 
-    // New harmony: retune bodies, restart swells. Expects sorted notes without repeats.
-    // restart = false only takes notes away, without a new entrance.
-    void chord(const NoteList& s, const Settings& st, bool restart = true) {
+    // New harmony. Expects sorted notes without repeats. Every player looks only at its own notes:
+    //   the same as before: it plays on as if nothing had happened
+    //   new ones: it makes a new entrance (restart = false: without one)
+    //   gone ones: they are released, by also reading the tape from before the change for a while (see the grains)
+    //   back again during that release: the new sound rises from where the release has got to, over what still rings
+    // late: how many seconds ago the sound itself changed.
+    void chord(const NoteList& s, const Settings& st, bool restart = true, double late = 0) {
         if (s == notes) return;
-        notes = s; if (!s.n || !restart) return;
+        const bool off = notes.n > 0; notes = s;
         for (auto& q : p) {
-            const double e = st.players[q.i].entry;
-            q.wait = e * rnd() * .3 + e * .85 + std::max(0., st.swell) * q.k * 1.4;
-            if (idle) q.sw = 0;
+            const PlayerSet& set = st.players[q.i]; NoteList now; int left = 0, fresh = 0; const bool rung = q.hold > .03, anew = off ? idle : !rung;
+            if (q.notes.n) for (int i = 0; i < s.n; i++) if (s.v[i] == q.notes.v[0]) q.wander = i;      // a wanderer stays on its note if it can
+            pick(q, set.notes, now); if (!s.n) left = q.notes.n; else { for (int i = 0; i < q.notes.n; i++) left += !now.has(q.notes.v[i]); for (int i = 0; i < now.n; i++) fresh += !q.notes.has(now.v[i]); }
+            if (left || fresh) q.moved = false;
+            if (off && left && !gap) { q.begin = q.from; q.from = w - (int64_t)std::floor(late * sr); q.gone = (double)left / q.notes.n; q.hold = std::max(q.hold, q.sw); }
+            if (!s.n || !restart) continue;
+            const double share = anew ? 1 : (double)fresh / now.n, low = 1 - .65 * share, e = set.entry, wait = e * rnd() * .3 + e * .85 + std::max(0., st.swell) * q.k * 1.4;
+            if (share > 0) { q.low = q.wait > 0 ? std::min(q.low, low) : low; q.wait = wait; } else if (!off) q.wait = 0;
+            if (!off && rung) q.rise = std::min(q.rise, q.hold);
+            if (idle && !rung) q.sw = 0;
         }
     }
 
@@ -195,7 +210,7 @@ class Orchestra {
     void process(const float* inL, const float* inR, float* outL, float* outR, const Settings& st) {
         double e = 0; for (int i = 0; i < N; i++) e += (double)inL[i] * inL[i] + (double)inR[i] * inR[i];
         inEnv += (e / N - inEnv) * .05; inSlow += (e / N - inSlow) * .004;
-        quiet = inEnv < 1e-7 ? quiet + dt : 0; idle = quiet > 1.5;
+        quiet = inEnv < 1e-7 ? quiet + dt : 0; idle = quiet > 1.5; gaps(e / N);
         for (auto* b : {outL, outR, rl, rr}) std::fill(b, b + N, 0.f);
         bool anySolo = false; for (auto& q : st.players) anySolo |= q.solo && q.on;
         for (auto& q : p) player(q, st.players[q.i], st, anySolo, inL, inR, outL, outR);
@@ -213,6 +228,14 @@ class Orchestra {
     }
 
   private:
+    // The sound itself stops while the notes stay: bridge it like a change of notes, with what was there just before.
+    void gaps(double e) {
+        fast += (e - fast) * .2; ref += (e - ref) * (e > ref ? .05 : .01);
+        if (gap) { if (fast > lev * .1 && fast > 1e-7) { gap = false; rise = w - (int64_t)std::floor(.05 * sr); } else lev *= .998; return; }
+        if (fast > ref * .06 || ref < 1e-7) return;
+        gap = true; lev = ref; if (!notes.n) return;
+        for (auto& q : p) if ((double)(w - q.from) > .3 * sr) { q.begin = std::max(q.from, rise); q.from = w - (int64_t)std::floor(.2 * sr); q.gone = 1; q.hold = std::max(q.hold, q.sw); }
+    }
     // Sees peaks 1.3 ms before they arrive and turns down smoothly, so loud chords are not clipped.
     static constexpr int LOOK = 512; int look = 64, lw = 0, hot = 65; double hold = 1, lsum = 64, ll[LOOK], lr[LOOK], need[LOOK], held[LOOK];
     void limiter(double& l, double& r, bool off) {
@@ -222,7 +245,7 @@ class Orchestra {
         const double g = lsum / look; l = ll[(lw - look) & (LOOK - 1)] * g; r = lr[(lw - look) & (LOOK - 1)] * g; lw = (lw + 1) & (LOOK - 1);
     }
     double sr = 48000, rs = 1, dt = 0, inSlow = 0, quiet = 1, out = 1, dry = 0, wet = 1, slow = .002, rel = 6e-5, eqg[NB];
-    int64_t tape = 0, mask = 0, w = 0; int comb = 4096; bool idle = true;
+    int64_t tape = 0, mask = 0, w = 0; double fast = 0, ref = 0, lev = 1e-6; bool gap = true; int64_t rise = 0; int comb = 4096; bool idle = true;
     SvfC bandW[NB]; Rng rnd; Room room; float rl[MAXBLOCK], rr[MAXBLOCK], hann[2049];
 
     double per(double c) const { return rs == 1 ? c : 1 - std::pow(1 - c, 1 / rs); }   // per-sample smoother, same time at any rate
@@ -236,7 +259,7 @@ class Orchestra {
             const double len = BEATS[q.wanderBeat] * (q.wanderBeat >= BARS ? bar / 4 : 1), s = std::floor(beat / len + 1e-6);
             due = len == p.stepLen && s != p.step; p.step = s; p.stepLen = len;
         } else { p.stepLen = 0; p.wanderT = std::min(p.wanderT, q.wanderTime * 1.5) - dt; if (p.wanderT <= 0) { due = true; p.wanderT = q.wanderTime * (.5 + rnd()); } }
-        if (due && rnd() < q.wanderChance && notes.n > 1) p.wander = (p.wander % notes.n + 1 + (int)(rnd() * (notes.n - 1))) % notes.n;
+        if (due && rnd() < q.wanderChance && notes.n > 1) { p.wander = (p.wander % notes.n + 1 + (int)(rnd() * (notes.n - 1))) % notes.n; p.moved = true; }
     }
 
     void pick(Player& q, int mode, NoteList& o) const {
@@ -247,7 +270,7 @@ class Orchestra {
             case kLow: one(n.v[0]); break;
             case kMid: one(n.v[(n.n - 1) / 2]); break;
             case kWander: one(n.v[q.wander % n.n]); break;
-            default: { const int c = std::min(n.n, SLOTS - 1); o.n = c; for (int i = 0; i < c; i++) o.v[i] = n.v[n.n - c + i]; }
+            default: { const int c = std::min(n.n, MOST); o.n = c; for (int i = 0; i < c; i++) o.v[i] = n.v[n.n - c + i]; }
         }
     }
 
@@ -257,15 +280,17 @@ class Orchestra {
         const auto up = [&](double x, double a) { return a >= 0 ? x + (1 - x) * clampd(a * k, 0, 1) : x * (1 - clampd(-a * k, 0, 1)); };
         // --- tape ---
         const int64_t w0 = w; const double fb0 = p.fb, fbs = (clampd(q.feedback + std::max(0., m.alien) * .15 * k, 0, .85) - fb0) / N; p.fb += fbs * N; float *bl = p.bl.data(), *br = p.br.data();
-        for (int i = 0; i < N; i++) { const int64_t j = (w0 + i) & mask; const double fb = fb0 + fbs * i; bl[j] = (float)(sl[i] + std::tanh(p.fbl[i] * fb)); br[j] = (float)(srr[i] + std::tanh(p.fbr[i] * fb)); }
+        for (int i = 0; i < N; i++) { const int64_t j = (w0 + i) & mask; const double fb = fb0 + fbs * i; const bool echo = fb != 0; bl[j] = (float)(sl[i] + (echo ? std::tanh(p.fbl[i] * fb) : 0)); br[j] = (float)(srr[i] + (echo ? std::tanh(p.fbr[i] * fb) : 0)); }
         NoteList picked;
         if (!audible && p.on < 1e-4) {
-            p.level = 0; std::fill(p.E, p.E + NB, 0.); p.ng = 0; std::fill(p.fbl, p.fbl + N, 0.f); std::fill(p.fbr, p.fbr + N, 0.f);
+            p.level = p.hold = 0; std::fill(p.E, p.E + NB, 0.); p.ng = 0; std::fill(p.fbl, p.fbl + N, 0.f); std::fill(p.fbr, p.fbr + N, 0.f);
             pick(p, q.notes, picked); p.notes = picked; return;
         }
         // --- grains ---
         const double oct = std::pow(2., q.octave), sizeS = clampd(q.size / 1000 * std::pow(2., -m.alien * k * .8), .02, 1);
         const double over = q.density, spray = clampd(q.spray + m.alien * .35 * k, 0, 2), cents = 5 + std::max(0., m.alien) * 28 * k;
+        // Until the old chord is released: new sound waits for its entrance (p.sw), old sound fades by itself (p.hold), and the louder of both is the player's volume
+        const double S0 = std::max(p.sw, p.hold), newG = (S0 > 1e-6 ? p.sw / S0 : 1) * p.rise, oldG = S0 > 1e-6 ? p.gone * p.hold / S0 : 0;
         p.next -= N;
         while (p.next <= 0) {
             p.next += std::max(32., sizeS / over * sr * (.7 + .6 * rnd()));
@@ -276,8 +301,12 @@ class Orchestra {
                 double back = (q.delay + rnd() * spray) * sr + 4 + N;
                 if (!rev) back += std::max(0., rate - 1) * dur;
                 back = std::min(back, (double)tape - N - 8 - (rev ? (rate + 1) * dur : std::max(0., 1 - rate) * dur));
-                const double pan = (rnd() * 2 - 1) * .8;
-                p.grains[p.ng++] = {(double)(w0 + N) - back, rev ? -rate : rate, 0, (int)dur, std::sqrt(.5 * (1 - pan)) * 1.41, std::sqrt(.5 * (1 + pan)) * 1.41};
+                const double pan = (rnd() * 2 - 1) * .8, pos = (double)(w0 + N) - back, len = rate * dur; const bool isNew = pos + (rev ? -.5 : .5) * len > (double)p.from; const double v = isNew ? newG * 1.41 : 1.41;
+                p.grains[p.ng++] = {pos, rev ? -rate : rate, 0, (int)dur, std::sqrt(.5 * (1 - pan)) * v, std::sqrt(.5 * (1 + pan)) * v};
+                if (isNew && oldG > 1e-3 && p.ng < MAXGRAINS) {      // its twin from just before the change
+                    const double pan2 = (rnd() * 2 - 1) * .8, start = (double)p.from - 2 - rnd() * std::min(.4 * sr, std::max(0., (double)(p.from - p.begin) - len)) - (rev ? 0 : len);
+                    if (start - (rev ? len : 0) > (double)(w0 + N - tape) + dur + 8) p.grains[p.ng++] = {start, rev ? -rate : rate, 0, (int)dur, std::sqrt(.5 * (1 - pan2)) * 1.41 * oldG, std::sqrt(.5 * (1 + pan2)) * 1.41 * oldG};
+                }
             }
         }
         float *gl = p.gl, *gr = p.gr; std::fill(gl, gl + N, 0.f); std::fill(gr, gr + N, 0.f);
@@ -295,13 +324,13 @@ class Orchestra {
         std::copy(gl, gl + N, p.fbl); std::copy(gr, gr + N, p.fbr);
         // --- which notes does this player follow ---
         roam(p, q); pick(p, q.notes, picked); p.notes = picked; const NoteList& nl = p.notes;
-        focus(p, nl.n ? mtof(nl.v[0] + 12 * q.octave) : 0, q.notes != kAll && nl.n, gl, gr);
+        const double fall = std::exp(-6.9 * dt / q.release), slowly = std::exp((p.hold > 0 ? -.7 / q.release : -6.9 / .4) * dt); focus(p, slowly, nl.n ? mtof(nl.v[0] + 12 * q.octave) : 0, q.notes != kAll && nl.n, gl, gr);
         // --- body ---
         const double amtT = q.body == kNone ? 0 : up(q.amount, m.alien); p.amt += (amtT - p.amt) * .04;
         const bool swap = q.body != kNone && p.body != q.body;      // a new body: fade the old one out, change, fade in
         if (swap && (p.body == kNone || p.bg == 0)) { p.body = q.body; p.agc = 1; p.bg = 0; for (auto& s : p.slots) s.note = FREE; }
         else p.bg = clampd(p.bg + (swap ? -FADE : FADE), 0, 1);
-        if (p.amt > 1e-5 && p.body != kNone) bodyFx(p, q, nl, gl, gr);
+        if (p.amt > 1e-5 && p.body != kNone) bodyFx(p, q, nl, slowly, gl, gr);
         else { p.bodyDry = 1; p.bodyWet = 0; for (auto& s : p.slots) s.note = FREE; }
         // --- filters ---
         const double mo = m.motion >= 0 ? 1 + m.motion * 1.5 * k : 1 + m.motion, extra = std::max(0., m.motion) * .3 * k;
@@ -312,16 +341,14 @@ class Orchestra {
         const double lpS = std::pow(p.lp / lp0, .25), hpS = std::pow(p.hp / hp0, .25), lgs = (p.resG - lg0) / N; const int sub = N / 4;
         for (int part = 1; part <= 4; part++) {                     // four small steps per block, so sweeps stay smooth
           const double rs4 = res0 + (p.res - res0) * part / 4; const SvfC h = svfc(hp0 * std::pow(hpS, part), .707), l = svfc(lp0 * std::pow(lpS, part), .6 + rs4 * rs4 * 11);
-          for (int c = 0; c < 2; c++) {
-            float* x = c ? gr : gl; Svf &A = p.f[c], &B = p.f[2 + c]; double a = A.a, b = A.b, a2 = B.a, b2 = B.b;
-            for (int i = (part - 1) * sub; i < part * sub; i++) {
-                const double v0 = x[i]; double v3 = v0 - b, v1 = h.a1 * a + h.a2 * v3, v2 = b + h.a2 * a + h.a3 * v3;
-                a = 2 * v1 - a; b = 2 * v2 - b; const double hp = v0 - h.k * v1 - v2;
-                v3 = hp - b2; v1 = l.a1 * a2 + l.a2 * v3; v2 = b2 + l.a2 * a2 + l.a3 * v3;
-                a2 = 2 * v1 - a2; b2 = 2 * v2 - b2; x[i] = (float)(v2 * (lg0 + lgs * i));
-            }
-            A = {a, b}; B = {a2, b2};
+          Two a = p.hpf.a, b = p.hpf.b, a2 = p.lpf.a, b2 = p.lpf.b;
+          for (int i = (part - 1) * sub; i < part * sub; i++) {
+              const Two v0 = {gl[i], gr[i]}; Two v3 = v0 - b, v1 = h.a1 * a + h.a2 * v3, v2 = b + h.a2 * a + h.a3 * v3;
+              a = 2 * v1 - a; b = 2 * v2 - b; const Two hp = v0 - h.k * v1 - v2;
+              v3 = hp - b2; v1 = l.a1 * a2 + l.a2 * v3; v2 = b2 + l.a2 * a2 + l.a3 * v3;
+              a2 = 2 * v1 - a2; b2 = 2 * v2 - b2; v2 = v2 * (lg0 + lgs * i); gl[i] = (float)v2[0]; gr[i] = (float)v2[1];
           }
+          p.hpf = {a, b}; p.lpf = {a2, b2};
         }
         // --- auto level: a player that is filtered down to a thin slice still gets heard ---
         double ef = 0; for (int i = 0; i < N; i++) ef += (double)gl[i] * gl[i] + (double)gr[i] * gr[i];
@@ -329,20 +356,29 @@ class Orchestra {
         if (inEnv > 1e-6 && p.eF > 1e-10) { const double t = clampd(std::pow(inSlow / p.eF, .36), .5, 11); p.lvlG += (t - p.lvlG) * .006; }
         // --- swell ---
         const double att = std::max(.015, q.swell * std::pow(4., m.swell * k)); p.wait -= dt;
-        const double tgt = p.wait > 0 ? .22 : 1, rate = tgt > p.sw ? 1 - std::exp(-dt * 2.2 / att) : 1 - std::exp(-dt / .35);
-        p.sw += (tgt - p.sw) * rate; if (idle && p.wait > 0) p.sw = std::min(p.sw, .02);
+        p.rise = p.rise < .995 ? p.rise + (1 - p.rise) * (1 - std::exp(-dt * 2.2 / std::min(att, q.release * .4))) : 1;
+        const double tgt = p.wait > 0 ? p.low : 1, rate = tgt > p.sw ? 1 - std::exp(-dt * 2.2 / att) : 1 - std::exp(-dt / .35);
+        p.sw += (tgt - p.sw) * rate; if (idle && p.wait > 0 && p.hold < .03) p.sw = std::min(p.sw, .02);
+        p.hold = p.hold > 1e-3 ? p.hold * fall : 0;
         const double dr = clampd(q.drift * mo + extra, 0, .95), come = 1 - dr * (.5 + .5 * std::sin(p.drift) * std::cos(p.drift * .37 + p.i));
         p.lv = p.lv < 0 ? q.level : p.lv + (q.level - p.lv) * .12;
-        const double G = p.sw * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
+        const double G = std::max(p.sw, p.hold) * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
         // --- analysis and guard EQ ---
         for (int i = 0; i < N; i++) p.x[i] = (float)(((double)gl[i] + gr[i]) * .5);
+        double a[NB], d[NB], en[NB] = {}, A1[NB], A2[NB], A3[NB], K[NB]; for (int b = 0; b < NB; b++) { a[b] = p.an[b].a; d[b] = p.an[b].b; const SvfC& c = bandW[b]; A1[b] = c.a1; A2[b] = c.a2; A3[b] = c.a3; K[b] = c.k; }
+        for (int i = 0; i < N; i++) { const double x = p.x[i]; for (int b = 0; b < NB; b++) { const double v3 = x - d[b], v1 = A1[b] * a[b] + A2[b] * v3, v2 = d[b] + A2[b] * a[b] + A3[b] * v3; a[b] = 2 * v1 - a[b]; d[b] = 2 * v2 - d[b]; const double y = v1 * K[b]; en[b] += y * y; } }
+        Bell bells[NB]; int nb = 0;
         for (int b = 0; b < NB; b++) {
-            const SvfC& c = bandW[b]; Svf& S = p.an[b]; double a = S.a, d = S.b, en = 0;
-            for (int i = 0; i < N; i++) { const double v3 = p.x[i] - d, v1 = c.a1 * a + c.a2 * v3, v2 = d + c.a2 * a + c.a3 * v3; a = 2 * v1 - a; d = 2 * v2 - d; const double y = v1 * c.k; en += y * y; }
-            S = {a, d}; en = en / N * G * G * 2; p.E[b] += (en - p.E[b]) * (en > p.E[b] ? .035 : .012);
+            p.an[b] = {a[b], d[b]}; const double e = en[b] / N * G * G * 2; p.E[b] += (e - p.E[b]) * (e > p.E[b] ? .035 : .012);
             p.db[b] += (p.tdb[b] - p.db[b]) * .03;
-            if (p.db[b] < -.005) bell(p, b, gl, gr); else { p.eqL[b] = p.eqR[b] = Svf(); p.bm[b] = 0; }
+            if (p.db[b] < -.005) bells[nb++] = bell(p, b); else { p.eq[b] = Svf2(); p.bm[b] = 0; }
         }
+        if (nb) for (int i = 0; i < N; i++) {      // all bands in one go: they can overlap in the processor, one after the other they cannot
+            Two x = {gl[i], gr[i]};
+            for (int n = 0; n < nb; n++) { Bell& B = bells[n]; const Two v3 = x - B.d, v1 = B.a1 * B.a + B.a2 * v3, v2 = B.d + B.a2 * B.a + B.a3 * v3; B.a = 2 * v1 - B.a; B.d = 2 * v2 - B.d; x = x + (B.m0 + B.ms * i) * v1; }
+            gl[i] = (float)x[0]; gr[i] = (float)x[1];
+        }
+        for (int n = 0; n < nb; n++) p.eq[bells[n].b] = {bells[n].a, bells[n].d};
         // --- pan, width, distance ---
         const double panT = clampd(q.pan + plfo * clampd(q.panDepth * mo + extra, 0, 1), -1, 1); p.pan += (panT - p.pan) * .1;
         p.w += (q.width - p.w) * .1; const double distT = up(q.distance, m.distance); p.dist += (distT - p.dist) * .05;
@@ -358,25 +394,26 @@ class Orchestra {
         p.g = G; p.level += (std::sqrt(lev / N / 2) - p.level) * .12;
     }
 
-    void bell(Player& p, int b, float* gl, float* gr) {
-        const double g = eqg[b], A = std::pow(10., p.db[b] / 40), k = 1 / (1.1 * A), a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2, m1 = k * (A * A - 1), m0 = p.bm[b], ms = (m1 - m0) / N; p.bm[b] = m1;
-        for (int c = 0; c < 2; c++) {
-            float* x = c ? gr : gl; Svf& S = c ? p.eqR[b] : p.eqL[b]; double a = S.a, d = S.b;
-            for (int i = 0; i < N; i++) { const double v0 = x[i], v3 = v0 - d, v1 = a1 * a + a2 * v3, v2 = d + a2 * a + a3 * v3; a = 2 * v1 - a; d = 2 * v2 - d; x[i] = (float)(v0 + (m0 + ms * i) * v1); }
-            S = {a, d};
-        }
+    struct Bell { Two a, d; double a1, a2, a3, m0, ms; int b; };      // one band of the guard EQ, for one block
+    Bell bell(Player& p, int b) const {
+        const double g = eqg[b], A = std::pow(10., p.db[b] / 40), k = 1 / (1.1 * A), a1 = 1 / (1 + g * (g + k)), m1 = k * (A * A - 1), m0 = p.bm[b]; p.bm[b] = m1;
+        return {p.eq[b].a, p.eq[b].b, a1, g * a1, g * g * a1, m0, (m1 - m0) / N, b};
     }
 
-    // Pull one note's harmonics out of the full chord. A new note fades in while the old one fades out.
-    void focus(Player& p, double hz, bool want, float* gl, float* gr) {
+    // Pull one note's harmonics out of the full chord. A note it leaves is released; a wanderer's own moves are quicker.
+    void focus(Player& p, double fall, double hz, bool want, float* gl, float* gr) {
         const double m0 = p.fm, m1 = clampd(m0 + (want ? FADE : -FADE), 0, 1); p.fm = m1; if (!m0 && !m1) return;
-        if (!m0) { std::fill(p.fo, p.fo + 32, 0.); std::fill(p.fx, p.fx + 4, 0.); p.focusHz = hz; p.f2 = 0; }
-        else if (want && !p.f2 && std::fabs(hz / p.focusHz - 1) > .001) { std::copy(p.fo, p.fo + 32, p.fo2); std::fill(p.fo, p.fo + 32, 0.); p.focusHz2 = p.focusHz; p.focusHz = hz; p.f2 = 1; }
-        const double o0 = p.f2, o1 = std::max(0., o0 - FADE); p.f2 = o1;
+        if (!m0) { std::fill(p.fo, p.fo + 32, 0.); std::fill(p.fx, p.fx + 4, 0.); p.focusHz = hz; for (auto& o : p.old) o.g = 0; }
+        else if (want && std::fabs(hz / p.focusHz - 1) > .001) {
+            Old* b = &p.old[0]; for (auto& o : p.old) if (o.g < b->g) b = &o;
+            if (b->g > 0) b->cut = true;                            // all in use: end the quietest first
+            else { std::copy(p.fo, p.fo + 32, b->x); std::fill(p.fo, p.fo + 32, 0.); b->hz = p.focusHz; b->g = 1; b->cut = false; b->brief = p.moved; p.focusHz = hz; }
+        }
         float *L = p.x, *R = p.ol; std::copy(gl, gl + N, L); std::copy(gr, gr + N, R);
         for (int i = 0; i < N; i++) { const double d = 1 - m0 - (m1 - m0) * i / N; gl[i] = (float)(L[i] * d); gr[i] = (float)(R[i] * d); }
         harmonics(p.fo, p.fx, p.focusHz, m0, m1, L, R, gl, gr);
-        if (o0 > 0) harmonics(p.fo2, p.fx, p.focusHz2, m0 * o0, m1 * o1, L, R, gl, gr);
+        const double quick = std::min(fall, std::exp(-6.9 * dt / .4));
+        for (auto& o : p.old) if (o.g > 0) { const double g0 = o.g; o.g = o.cut ? std::max(0., g0 - FADE) : g0 > 2e-3 ? g0 * (o.brief ? quick : fall) : 0; harmonics(o.x, p.fx, o.hz, m0 * g0, m1 * o.g, L, R, gl, gr); }
         p.fx[0] = L[N - 1]; p.fx[1] = L[N - 2]; p.fx[2] = R[N - 1]; p.fx[3] = R[N - 2];
     }
     void harmonics(double* x, const double* s, double hz, double from, double to, const float* L, const float* R, float* gl, float* gr) {
@@ -398,7 +435,7 @@ class Orchestra {
         for (int h = 0; h < 8; h++) { double* o = x + h * 4; o[0] = l1[h]; o[1] = l2[h]; o[2] = r1[h]; o[3] = r2[h]; }
     }
 
-    void bodyFx(Player& p, const PlayerSet& q, const NoteList& nl, float* gl, float* gr) {
+    void bodyFx(Player& p, const PlayerSet& q, const NoteList& nl, double fall, float* gl, float* gr) {
         const Body& B = BODIES[p.body]; float *x = p.x, *ol = p.ol, *oR = p.oR; std::fill(ol, ol + N, 0.f); std::fill(oR, oR + N, 0.f);
         // exciter: mono grains plus breath noise that follows their level
         double ein = 0; const double hp = 1 - TAU * 35 / sr;
@@ -425,7 +462,7 @@ class Orchestra {
             if (s.note == FREE) continue;
             const double f0 = s.fade; s.fade = clampd(f0 + (s.dying ? -FADE : FADE), 0, 1); const double fs = (s.fade - f0) / N;
             s.vib += dt * TAU * (4.6 + p.i * .13); double lv = 0;
-            const double ex0 = s.ex; s.ex += (s.on - s.ex) * .02; const double dex = (s.ex - ex0) / N;
+            const double ex0 = s.ex; s.ex += (s.on - s.ex) * (s.on || p.moved ? .02 : 1 - fall); const double dex = (s.ex - ex0) / N;
             const double hz = mtof(s.note) * (1 + (B.vowel ? .0035 : .0008) * std::sin(s.vib));
             if (B.comb) {
                 const double per0 = clampd(sr / hz, 4, comb - 96), fb = std::pow(10., -3 * per0 / (ring * sr)), c0 = clampd(.12 + tone * .85, .1, .97), c = per(c0), pd1 = per0 - (1 - c) / c, pd0 = s.pd > 0 ? s.pd : pd1, pds = (pd1 - pd0) / N; s.pd = pd1;

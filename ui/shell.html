@@ -6,14 +6,14 @@
 <title>Tannhäuser Gate Orchestra</title>
 <style>
 /* One fixed layout of 1040 x 860, scaled as a whole to fit the window (fit() in ui.js) */
-:root{--keys:88px;--sw:676px;      /* key height, visualizer width */
+:root{--keys:88px;--sw:702px;      /* key height, visualizer width */
   --bg:#0c0c0d;--line:#e6dfce1c;--line2:#e6dfce3d;--ink:#e6dfce;--dim:#a39d90;--faint:#736e65;--gold:#d9a62b}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg)}
 #app{position:absolute;left:0;top:0;width:1040px;height:860px;transform-origin:0 0;overflow:hidden;display:flex;flex-direction:column}
 body{margin:0;overflow:hidden;color:var(--ink);font:13px/1.35 "Avenir Next",Avenir,"Helvetica Neue","Segoe UI",system-ui,sans-serif;letter-spacing:.015em}
-#panel{flex:1 0 auto;width:calc(var(--sw) + 340px);margin:0 auto;padding:34px 26px 12px}
+#panel{flex:1 0 auto;padding:23px 25px 12px}
 #paper{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg) 0 0/320px 320px}      /* carries the background: the plugin's web view does not paint the one of the page itself */
 button,select{font:inherit;letter-spacing:inherit;color:var(--dim);background:none;border:0;border-radius:0;padding:5px 0;cursor:pointer}
 button:hover,select:hover{color:var(--ink)}
@@ -56,7 +56,7 @@ button[aria-pressed=true],button[aria-selected=true]{color:var(--ink)}
 #keys .b{position:absolute;top:0;height:58%;background:#0d0d0c;border-radius:0 0 3px 3px;box-shadow:0 1px 3px #00000066;z-index:1}
 #keys .on,#keys .on:hover{background:linear-gradient(180deg,#b58820,#d9a62b);box-shadow:0 0 18px #ff7a1a4d}
 #keys .on.b{z-index:2}
-.foot{flex:none;height:36px;padding:0 38px;display:flex;gap:26px;align-items:center}
+.foot{flex:none;height:36px;padding:0 25px;display:flex;gap:26px;align-items:center}
 .foot .seg button{padding:2px 0 1px}
 .foot .end{margin-left:auto;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
 .tabs{display:flex;gap:28px;border-bottom:1px solid var(--line2);padding-bottom:9px}

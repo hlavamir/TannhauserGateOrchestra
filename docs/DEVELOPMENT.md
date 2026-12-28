@@ -17,10 +17,12 @@ The plugin is then in `build/mac/Tannhauser Gate Orchestra.vst3`. Inside the win
 | Command | Does |
 |---|---|
 | `tools/install.sh` | Builds, checks and copies the plugin to `~/Library/Audio/Plug-Ins/VST3` |
-| `tests/run.sh` | Steinberg's validator plus sound, state and listening checks, about 30 seconds |
-| `tests/window.sh` | Opens test windows for about a minute and a half: drives the interface, resizes it while watching the screen, checks the latch and the Sound source tab |
+| `tests/run.sh` | Steinberg's validator plus sound, state and listening checks, about 40 seconds |
+| `tests/window.sh` | Opens test windows for a good two minutes: drives the interface, resizes it while watching the screen, checks the latch and the Sound source tab, measures the window's processor use |
 | `tests/compare.sh` | Checks that the C++ engine gives the same samples as `ui/dsp.js` |
 | `tests/clicks.sh` | Searches every setup for clicks (part of `run.sh`) |
+| `tests/fluid.sh` | Checks in every setup that chord changes, short gaps and returning notes stay fluid (part of `run.sh`) |
+| `tests/speed.sh` | Shows what needs the processor: engine, page and drawing (the engine part is in `run.sh`) |
 | `build/mac/host old <plugin> <older plugin>` | Do songs saved with an older version open and sound the same |
 | `build/mac/host pictures <plugin> <prefix>` | Takes the pictures for the README |
 | `node tools/build_ui.js web build/web.html` | A version for the browser with the same interface and players, without the synth and sampler |
@@ -47,6 +49,8 @@ This raises the version, notes the change in `CHANGELOG.md`, runs the checks, bu
 - `src/midi_mac.mm` connects a keyboard and a Launch Control XL 3 (custom mode 4) directly, without routing in the host.
 - Store and Restore keep one complete state inside the plugin (`Plugin::store`), recording included, but not Latch, Notes from, the pedal and Hear original only. It is the last part of the saved state; sets from before 1.1 end before it.
 - The window is one fixed layout of 1040 x 860 that is scaled as a whole. While its size changes the finished picture is stretched; the page is laid out again once the size rests (`settle` in `src/view_mac.mm`).
+- Releases (`Orchestra::chord`): every player compares only its own notes. For notes that leave, each new grain gets a twin that reads the tape from just before the change (`from`), fading over the player's release. `gaps` does the same when the sound itself stops while the notes stay.
+- The window draws about 30 pictures a second, 60 while something is dragged, 12 in silence (`next` in `ui/ui.js`). It is the most expensive part of the plugin, and the cost is per picture.
 - Wandering players (`Orchestra::roam`): free timing varies between half and one and a half times the set time; synced timing follows the host's song position, tempo and time signature, and keeps counting at the last tempo while the song stands still. `host wander` measures it in the sound.
 - Latch (on by default) keeps the last chord until the next one is played. A note let go while other keys stay down leaves after 0.2 seconds (`Plugin::follow`). The synth and sampler keep sounding with it (`Plugin::sounding`) until the next chord, "Release", latch off, or the song being stopped.
 - Page snapshots are no proof of what is on the screen: they paint a background even where the window shows through. `host resize` reads the real screen.

@@ -37,7 +37,8 @@ inline constexpr Def PLAYER[] = {
     {"hp", "High-pass", 20, 8000, kLog, uHz}, {"lp", "Low-pass", 60, 18000, kLog, uHz}, {"res", "Resonance", 0, 1, kLin, uPct}, {"lfoRate", "LFO speed", .01, 8, kLog, uRate}, {"lfoDepth", "LFO depth", 0, 3, kLin, uOct},
     {"pan", "Position", -1, 1, kLin, uPan}, {"width", "Width", 0, 1, kLin, uPct}, {"distance", "Distance", 0, 1, kLin, uPct}, {"panRate", "Pan LFO speed", .01, 4, kLog, uRate}, {"panDepth", "Pan LFO depth", 0, 1, kLin, uPct},
     {"swell", "Swell", .01, 8, kLog, uSec}, {"entry", "Late entry", 0, 4, kLin, uSec}, {"drift", "Come and go", 0, 1, kLin, uPct},
-    {"wanderTime", "Wander time", .1, 30, kLog, uSec}, {"wanderSync", "Wander sync", 0, 1, kSwitch, uNone}, {"wanderBeat", "Wander time synced", 0, NBEAT - 1, kChoice, uNone}, {"wanderChance", "Wander chance", 0, 1, kLin, uPct}};
+    {"wanderTime", "Wander time", .1, 30, kLog, uSec}, {"wanderSync", "Wander sync", 0, 1, kSwitch, uNone}, {"wanderBeat", "Wander time synced", 0, NBEAT - 1, kChoice, uNone}, {"wanderChance", "Wander chance", 0, 1, kLin, uPct},
+    {"release", "Release", .1, 10, kLog, uSec}};
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
 enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17 };      // first of each group
 enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21 };
@@ -105,7 +106,7 @@ template <class F> void toSettings(F&& v, Settings& s) {
         p.on = n() > .5; p.solo = n() > .5; p.level = n(); p.notes = (int)n(); p.octave = (int)n(); p.body = (int)n(); p.amount = n(); p.ring = n(); p.tone = n();
         p.size = n(); p.density = n(); p.delay = n(); p.spray = n(); p.reverse = n(); p.feedback = n(); p.hp = n(); p.lp = n(); p.res = n(); p.lfoRate = n(); p.lfoDepth = n();
         p.pan = n(); p.width = n(); p.distance = n(); p.panRate = n(); p.panDepth = n(); p.swell = n(); p.entry = n(); p.drift = n();
-        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n();
+        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n();
     }
 }
 

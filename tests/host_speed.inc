@@ -1,0 +1,18 @@
+// How much of one processor core does the plugin need, and for what? The window lives in two helper processes
+// of the system: one runs the page, one draws it. Live's own CPU meter shows neither, only the sound.
+static double cpuOf(pid_t p) { rusage_info_v2 r; if (!p || proc_pid_rusage(p, RUSAGE_INFO_V2, (rusage_info_t*)&r)) return 0; static mach_timebase_info_data_t t; if (!t.denom) mach_timebase_info(&t); return (double)(r.ri_user_time + r.ri_system_time) * t.numer / t.denom * 1e-9; }
+int speedTest(VST3::Hosting::Module::Ptr m) {
+    [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory]; Inst p(m, true); p.go(48000); IPtr<IPlugView> v = owned(p.ctl->createView(ViewType::kEditor));
+    ViewRect r; v->getSize(&r); NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(60, 60, r.getWidth(), r.getHeight()) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    w.releasedWhenClosed = NO; w.level = NSFloatingWindowLevel; w.ignoresMouseEvents = YES; [w orderFrontRegardless]; v->attached((__bridge void*)w.contentView, kPlatformTypeNSView); WKWebView* web = pageIn(w.contentView); std::vector<float> L(512), R(512); double sound = 0;
+    const auto live = [&](double s, std::vector<Inst::N> ev) { sound = 0; const auto t0 = std::chrono::steady_clock::now(); int n = 0; for (double t = 0; t < s; t += 512. / 48000, n++) { std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f); const auto a = std::chrono::steady_clock::now(); p.run(L.data(), R.data(), 512, ev); const auto b = std::chrono::steady_clock::now(); sound += std::chrono::duration<double>(b - a).count(); ev.clear(); const double ahead = t + 512. / 48000 - std::chrono::duration<double>(b - t0).count(); if (ahead > .001) spin(ahead); } return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
+    const auto pid = [&](NSString* k) { @try { return (pid_t)[[web valueForKey:k] intValue]; } @catch (NSException*) { return (pid_t)0; } };
+    const auto js = [&](NSString* c) { __block double o = -1; __block bool done = false; [web evaluateJavaScript:c completionHandler:^(id x, NSError*) { o = [x isKindOfClass:[NSNumber class]] ? [x doubleValue] : -1; done = true; }]; for (int i = 0; i < 600 && !done; i++) spin(.005); return o; };
+    live(3, {}); const pid_t page = pid(@"_webProcessIdentifier"), gpu = pid(@"_gpuProcessIdentifier"); CHECK(page && gpu, "found the window's two helper processes"); js(@"window.fc=0;{const f=film;if(f)film=a=>{fc++;f(a)}}0");
+    double total = 0; const auto part = [&](const char* name, double secs, std::vector<Inst::N> ev) { const double a = cpuOf(page), b = cpuOf(gpu), c = cpuOf(getpid()), f0 = js(@"fc"), s = live(secs, ev), A = (cpuOf(page) - a) / s * 100, B = (cpuOf(gpu) - b) / s * 100, own = (cpuOf(getpid()) - c - sound) / s * 100; std::printf("      %-22s sound %4.1f%%   page %4.1f%%   drawing %4.1f%%   this process otherwise %4.1f%%   %3.0f pictures/s\n", name, sound / s * 100, A, B, own, (js(@"fc") - f0) / s); total = A + B; return sound / s * 100; };
+    std::printf("      Share of one processor core:\n");
+    const double snd = part("playing", 10, {{0, 45, true}, {0, 52, true}, {0, 59, true}, {0, 60, true}, {0, 64, true}}); const double win = total;
+    CHECK(snd < 20, "sound stays under 20%% of a core"); CHECK(win < 25, "the window stays under 25%% of a core");
+    setP(p, P("latch", -1), 0); live(12, {{0, 45, false}, {0, 52, false}, {0, 59, false}, {0, 60, false}, {0, 64, false}}); part("silent", 8, {}); CHECK(total < 15, "and under 15%% in silence");
+    v->removed(); v = nullptr; [w close]; std::printf("%d failed\n", fails); return fails;
+}

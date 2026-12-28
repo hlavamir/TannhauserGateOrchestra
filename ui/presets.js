@@ -2,12 +2,12 @@
 const NAMES = ['Floor', 'Low brass', 'Cellos', 'Voices', 'Metal', 'Glass', 'High strings', 'Air'];
 const BASE = { on: true, solo: false, level: .7, notes: 'all', octave: 0, body: 'none', amount: .6, ring: 1.5, tone: .5,
   size: 220, density: 4, delay: .1, spray: .15, reverse: 0, feedback: 0, hp: 40, lp: 6000, res: .1, lfoRate: .1, lfoDepth: .3,
-  pan: 0, width: .4, panRate: .06, panDepth: 0, distance: .35, swell: 1, entry: 0, drift: .2, wanderTime: 4, wanderSync: 0, wanderBeat: 8, wanderChance: .75 };
+  pan: 0, width: .4, panRate: .06, panDepth: 0, distance: .35, swell: 1, entry: 0, drift: .2, wanderTime: 4, wanderSync: 0, wanderBeat: 8, wanderChance: .75, release: 4 };
 const MACROS = { alien: 0, motion: 0, swell: 0, distance: 0, room: 5, guard: .7, mix: 1, volume: .8, film: .8 };
 // The instrument inside. Belongs to the plugin only; choosing a setup leaves it alone.
 const SOUND = { sound: 'synth', wave: 'saw', wave2: 'square', pitch2: -12, detune: 12, blend: .35, sub: .25, noise: 0, synCut: 1800, synRes: .15, synEnv: 1.5, synA: .03, synD: 1.5, synS: .75, synR: .6, synVel: .5, synLevel: .8,
   root: 60, tune: 0, start: 0, end: 1, loop: 1, loopAt: .3, smpCut: 18000, smpRes: 0, smpEnv: 0, smpA: .005, smpD: 1, smpS: 1, smpR: .4, smpVel: .5, smpLevel: .8 };
-const mk = (macros, rows) => ({ macros: { ...MACROS, ...macros }, bypass: false, players: rows.map((r, i) => ({ ...BASE, lfoRate: [.05, .07, .09, .06, .12, .15, .11, .08][i], panRate: [.03, .05, .04, .035, .07, .09, .06, .045][i], ...r })) }); // different LFO speeds, so nobody moves in lockstep
+const mk = (macros, rows) => ({ macros: { ...MACROS, ...macros }, bypass: false, players: rows.map((r, i) => ({ ...BASE, lfoRate: [.05, .07, .09, .06, .12, .15, .11, .08][i], panRate: [.03, .05, .04, .035, .07, .09, .06, .045][i], release: r.notes === 'low' ? 2.5 : BASE.release, ...r })) }); // different LFO speeds, so nobody moves in lockstep
 const PRESETS = {
   'Full orchestra': mk({}, [
     { notes: 'low', octave: -1, body: 'string', amount: .5, ring: 3, tone: .25, hp: 30, lp: 260, width: .1, distance: .1, swell: 1.6, size: 400, level: .74 },

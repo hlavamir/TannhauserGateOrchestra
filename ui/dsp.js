@@ -26,7 +26,7 @@ const BODIES = {
   choir:  { r: [1, 2, 3, 4, 5, 6],                g: [1, .8, .6, .5, .4, .3],   damp: .05, noise: .08, vowel: true },
   breath: { r: [1, 2, 3, 4, 5, 7],                g: [.8, 1, .8, .6, .5, .4],   damp: .04, noise: .9, short: true },
 };
-const SLOTS = 6, PARTIALS = 6, FREE = -99;      // FREE = no note in this slot
+const SLOTS = 10, MOST = 5, PARTIALS = 6, MAXGRAINS = 32, OLD = 3, FREE = -99;      // FREE = no note in this slot
 const FADE = 1 / 8;                   // per block: notes, bodies and focus change over in about 20 ms
 
 class Svf {                           // zero-delay state variable filter
@@ -84,7 +84,7 @@ class Player {
     this.fbl = new Float32Array(BLOCK); this.fbr = new Float32Array(BLOCK);
     this.x = new Float32Array(BLOCK); this.ol = new Float32Array(BLOCK); this.or = new Float32Array(BLOCK);
     // note focus: 8 harmonics, stereo
-    this.fo = new Float64Array(8 * 4); this.fo2 = new Float64Array(8 * 4); this.focusHz = 0; this.focusHz2 = 0; this.fm = 0; this.f2 = 0; this.fx = new Float64Array(4);      // the note in focus, the one fading out, and their gains
+    this.fo = new Float64Array(8 * 4); this.focusHz = 0; this.fm = 0; this.fx = new Float64Array(4); this.old = Array.from({ length: OLD }, () => ({ x: new Float64Array(8 * 4), hz: 0, g: 0, cut: false, brief: false }));      // the note in focus and the ones it has left
     // body
     this.slots = [];
     for (let s = 0; s < SLOTS; s++) this.slots.push({ note: FREE, dying: false, taken: false, on: 0, ex: 0, lvl: 0, fade: 0, pd: 0,      // note = the sounding note, octave included
@@ -98,7 +98,8 @@ class Player {
     this.eqL = []; this.eqR = []; for (let k = 0; k < NB; k++) { this.eqL.push(new Svf()); this.eqR.push(new Svf()); }
     this.E = new Float64Array(NB); this.db = new Float64Array(NB); this.tdb = new Float64Array(NB);
     this.dl = 0; this.dr = 0; this.eF = 0; this.lvlG = 1;
-    this.sw = 0; this.wait = 0; this.ph = Math.random(); this.pph = Math.random(); this.drift = Math.random() * TAU;
+    this.sw = 0; this.wait = 0; this.low = 1; this.hold = 0; this.moved = false; this.rise = 1; this.from = 0; this.begin = 0; this.gone = 0;      // tape position of the last change of notes and the one before; how much of them left
+    this.ph = Math.random(); this.pph = Math.random(); this.drift = Math.random() * TAU;
     this.wander = (Math.random() * 97) | 0; this.wanderT = 0; this.step = 0; this.stepLen = 0; this.level = 0; this.on = 0;
     this.hp = 40; this.lp = 8000; this.pan = 0; this.w = .5; this.dist = .3; this.g = 0; this.amt = 0;
     this.notes = [];
@@ -160,6 +161,7 @@ class Orchestra {
     this.bandW = BAND_HZ.map(f => this.svfc(f, 1.2));
     this.eqg = BAND_HZ.map(f => Math.tan(Math.PI * Math.min(f, sr * .45) / sr));
     this.beat = 0; this.bpm = 120; this.bar = 4;      // song position in quarter notes, tempo, quarter notes per bar. There is no host here, so it just runs at 120
+    this.fast = 0; this.ref = 0; this.lev = 1e-6; this.gap = true; this.rise = 0;
     this.setBlockRates();
   }
   setBlockRates() { this.dt = BLOCK / this.sr; }
@@ -167,18 +169,26 @@ class Orchestra {
   setState(s) { this.state = s; }
   synthChord(n) { this.synth.chord(n); }
 
-  // New harmony: retune bodies, restart swells.
+  // New harmony. Every player looks only at its own notes:
+  //   the same as before: it plays on as if nothing had happened
+  //   new ones: it makes a new entrance
+  //   gone ones: they are released, by also reading the tape from before the change for a while (see the grains)
+  //   back again during that release: the new sound rises from where the release has got to, over what still rings
   chord(notes) {
     const s = [...new Set(notes)].sort((a, b) => a - b);
-    if (s.join() === this.notes.join()) return;
-    const was = this.notes; this.notes = s;
-    if (!s.length) return;
+    if (s.join() === this.notes.join() || !this.state) return;
+    const off = this.notes.length > 0; this.notes = s;
     for (const p of this.p) {
-      const q = this.state && this.state.players[p.i];
-      const sw = this.state ? this.state.macros.swell : 0;
-      p.wait = q ? q.entry * Math.random() * 0.3 + q.entry * .85 + Math.max(0, sw) * p.k * 1.4 : 0;
-      if (this.idle) p.sw = 0;
-      p.fresh = true;
+      const q = this.state.players[p.i]; if (p.notes.length && s.includes(p.notes[0])) p.wander = s.indexOf(p.notes[0]);      // a wanderer stays on its note if it can
+      const now = this.pick(p, q.notes), left = s.length ? p.notes.filter(n => !now.includes(n)).length : p.notes.length, fresh = s.length ? now.filter(n => !p.notes.includes(n)).length : 0;
+      const rung = p.hold > .03, anew = off ? this.idle : !rung;
+      if (left || fresh) p.moved = false;
+      if (off && left && !this.gap) { p.begin = p.from; p.from = this.w; p.gone = left / p.notes.length; p.hold = Math.max(p.hold, p.sw); }
+      if (!s.length) continue;
+      const share = anew ? 1 : fresh / now.length, low = 1 - .65 * share, wait = q.entry * Math.random() * .3 + q.entry * .85 + Math.max(0, this.state.macros.swell) * p.k * 1.4;
+      if (share > 0) { p.low = p.wait > 0 ? Math.min(p.low, low) : low; p.wait = wait; } else if (!off) p.wait = 0;
+      if (!off && rung) p.rise = Math.min(p.rise, p.hold);
+      if (this.idle && !rung) p.sw = 0;
     }
   }
 
@@ -190,7 +200,7 @@ class Orchestra {
       const len = BEATS[q.wanderBeat] * (q.wanderBeat >= BARS ? this.bar / 4 : 1), s = Math.floor(this.beat / len + 1e-6);
       due = len === p.stepLen && s !== p.step; p.step = s; p.stepLen = len;
     } else { p.stepLen = 0; p.wanderT = Math.min(p.wanderT, q.wanderTime * 1.5) - this.dt; if (p.wanderT <= 0) { due = true; p.wanderT = q.wanderTime * (.5 + Math.random()); } }
-    if (due && Math.random() < q.wanderChance && n > 1) p.wander = (p.wander % n + 1 + Math.floor(Math.random() * (n - 1))) % n;
+    if (due && Math.random() < q.wanderChance && n > 1) { p.wander = (p.wander % n + 1 + Math.floor(Math.random() * (n - 1))) % n; p.moved = true; }
   }
 
   pick(p, mode) {
@@ -200,7 +210,7 @@ class Orchestra {
       case 'low': return [n[0]];
       case 'mid': return [n[Math.floor((n.length - 1) / 2)]];
       case 'wander': return [n[p.wander % n.length]];
-      default: return n.slice(-SLOTS + 1);
+      default: return n.slice(-MOST);
     }
   }
 
@@ -211,7 +221,7 @@ class Orchestra {
     this.synth.render(sl, srr, N);
     let e = 0; for (let i = 0; i < N; i++) e += sl[i] * sl[i] + srr[i] * srr[i];
     this.inEnv += (e / N - this.inEnv) * .05; this.inSlow += (e / N - this.inSlow) * .004;
-    this.quiet = this.inEnv < 1e-7 ? this.quiet + dt : 0; this.idle = this.quiet > 1.5;
+    this.quiet = this.inEnv < 1e-7 ? this.quiet + dt : 0; this.idle = this.quiet > 1.5; this.gaps(e / N);
     outL.fill(0); outR.fill(0); this.rl.fill(0); this.rr.fill(0);
     if (!st) return;
     const m = st.macros, anySolo = st.players.some(q => q.solo && q.on);
@@ -235,6 +245,15 @@ class Orchestra {
     this.w += N; this.beat += dt * this.bpm / 60;
   }
 
+  // The sound itself stops while the notes stay: bridge it like a change of notes, with what was there just before.
+  gaps(e) {
+    const sr = this.sr; this.fast += (e - this.fast) * .2; this.ref += (e - this.ref) * (e > this.ref ? .05 : .01);
+    if (this.gap) { if (this.fast > this.lev * .1 && this.fast > 1e-7) { this.gap = false; this.rise = this.w - Math.floor(.05 * sr); } else this.lev *= .998; return; }
+    if (this.fast > this.ref * .06 || this.ref < 1e-7) return;
+    this.gap = true; this.lev = this.ref; if (!this.notes.length) return;
+    for (const p of this.p) if (this.w - p.from > .3 * sr) { p.begin = Math.max(p.from, this.rise); p.from = this.w - Math.floor(.2 * sr); p.gone = 1; p.hold = Math.max(p.hold, p.sw); }
+  }
+
   player(p, q, m, anySolo, sl, srr, outL, outR) {
     const N = BLOCK, sr = this.sr, dt = this.dt, mask = this.mask, k = p.k;
     const audible = q.on && (!anySolo || q.solo) ? 1 : 0;
@@ -246,14 +265,16 @@ class Orchestra {
       const j = (w0 + i) & mask, fb = fb0 + fbs * i;
       bl[j] = sl[i] + Math.tanh(p.fbl[i] * fb); br[j] = srr[i] + Math.tanh(p.fbr[i] * fb);
     }
-    if (!audible && p.on < 1e-4) { p.level = 0; p.E.fill(0); p.grains.length = 0; p.fbl.fill(0); p.fbr.fill(0); p.notes = this.pick(p, q.notes); return; }
+    if (!audible && p.on < 1e-4) { p.level = p.hold = 0; p.E.fill(0); p.grains.length = 0; p.fbl.fill(0); p.fbr.fill(0); p.notes = this.pick(p, q.notes); return; }
     // --- grains ---
     const oct = Math.pow(2, q.octave), sizeS = clamp(q.size / 1000 * Math.pow(2, -m.alien * k * .8), .02, 1);
     const over = q.density, spray = clamp(q.spray + m.alien * .35 * k, 0, 2), cents = 5 + Math.max(0, m.alien) * 28 * k;
+    // Until the old chord is released: new sound waits for its entrance (p.sw), old sound fades by itself (p.hold), and the louder of both is the player's volume
+    const S0 = Math.max(p.sw, p.hold), newG = (S0 > 1e-6 ? p.sw / S0 : 1) * p.rise, oldG = S0 > 1e-6 ? p.gone * p.hold / S0 : 0, from = p.from;
     p.next -= N;
     while (p.next <= 0) {
       p.next += Math.max(32, sizeS / over * sr * (0.7 + 0.6 * Math.random()));
-      if (p.grains.length < 20) {
+      if (p.grains.length < MAXGRAINS) {
         const rate = oct * Math.pow(2, (Math.random() * 2 - 1) * cents / 1200);
         const rev = Math.random() < clamp(q.reverse + Math.max(0, m.alien) * .3 * k, 0, 1);
         let dur = sizeS * sr;
@@ -262,8 +283,12 @@ class Orchestra {
         let back = (q.delay + Math.random() * spray) * sr + 4 + N;
         if (!rev) back += Math.max(0, rate - 1) * dur;
         back = Math.min(back, this.len - N - 8 - (rev ? (rate + 1) * dur : Math.max(0, 1 - rate) * dur));
-        const pan = (Math.random() * 2 - 1) * .8;
-        p.grains.push({ pos: w0 + N - back, rate: rev ? -rate : rate, t: 0, dur, l: Math.sqrt(.5 * (1 - pan)) * 1.41, r: Math.sqrt(.5 * (1 + pan)) * 1.41 });
+        const pan = (Math.random() * 2 - 1) * .8, pos = w0 + N - back, len = rate * dur, isNew = pos + (rev ? -.5 : .5) * len > from, v = isNew ? newG * 1.41 : 1.41;
+        p.grains.push({ pos, rate: rev ? -rate : rate, t: 0, dur, l: Math.sqrt(.5 * (1 - pan)) * v, r: Math.sqrt(.5 * (1 + pan)) * v });
+        if (isNew && oldG > 1e-3 && p.grains.length < MAXGRAINS) {      // its twin from just before the change
+          const pan2 = (Math.random() * 2 - 1) * .8, start = from - 2 - Math.random() * Math.min(.4 * sr, Math.max(0, from - p.begin - len)) - (rev ? 0 : len);
+          if (start - (rev ? len : 0) > w0 + N - this.len + dur + 8) p.grains.push({ pos: start, rate: rev ? -rate : rate, t: 0, dur, l: Math.sqrt(.5 * (1 - pan2)) * 1.41 * oldG, r: Math.sqrt(.5 * (1 + pan2)) * 1.41 * oldG });
+        }
       }
     }
     const gl = p.gl, gr = p.gr; gl.fill(0); gr.fill(0);
@@ -282,13 +307,13 @@ class Orchestra {
     p.fbl.set(gl); p.fbr.set(gr);
     // --- which notes does this player follow ---
     this.roam(p, q); const notes = this.pick(p, q.notes); p.notes = notes;
-    this.focus(p, notes.length ? mtof(notes[0] + 12 * q.octave) : 0, q.notes !== 'all' && notes.length > 0, gl, gr);
+    const fall = Math.exp(-6.9 * dt / q.release), slowly = Math.exp((p.hold > 0 ? -.7 / q.release : -6.9 / .4) * dt); this.focus(p, slowly, notes.length ? mtof(notes[0] + 12 * q.octave) : 0, q.notes !== 'all' && notes.length > 0, gl, gr);
     // --- body ---
     const amtT = q.body === 'none' ? 0 : up(q.amount, m.alien); p.amt += (amtT - p.amt) * .04;
     const swap = q.body !== 'none' && p.body !== q.body;      // a new body: fade the old one out, change, fade in
     if (swap && (p.body === 'none' || p.bg === 0)) { p.body = q.body; p.agc = 1; p.bg = 0; for (const s of p.slots) s.note = FREE; }
     else p.bg = clamp(p.bg + (swap ? -FADE : FADE), 0, 1);
-    if (p.amt > 1e-5 && p.body !== 'none') this.bodyFx(p, q, notes, gl, gr);
+    if (p.amt > 1e-5 && p.body !== 'none') this.bodyFx(p, q, notes, slowly, gl, gr);
     else { p.bodyDry = 1; p.bodyWet = 0; for (const s of p.slots) s.note = FREE; }
     // --- filters ---
     const mo = m.motion >= 0 ? 1 + m.motion * 1.5 * k : 1 + m.motion, extra = Math.max(0, m.motion) * .3 * k;
@@ -318,12 +343,13 @@ class Orchestra {
     if (this.inEnv > 1e-6 && p.eF > 1e-10) { const t = clamp(Math.pow(this.inSlow / p.eF, .36), .5, 11); p.lvlG += (t - p.lvlG) * .006; }
     // --- swell ---
     const att = Math.max(.015, q.swell * Math.pow(4, m.swell * k));
-    p.wait -= dt;
-    const tgt = p.wait > 0 ? .22 : 1, rate = tgt > p.sw ? 1 - Math.exp(-dt * 2.2 / att) : 1 - Math.exp(-dt / .35);
-    p.sw += (tgt - p.sw) * rate; if (this.idle && p.wait > 0) p.sw = Math.min(p.sw, .02);
+    p.wait -= dt; p.rise = p.rise < .995 ? p.rise + (1 - p.rise) * (1 - Math.exp(-dt * 2.2 / Math.min(att, q.release * .4))) : 1;
+    const tgt = p.wait > 0 ? p.low : 1, rate = tgt > p.sw ? 1 - Math.exp(-dt * 2.2 / att) : 1 - Math.exp(-dt / .35);
+    p.sw += (tgt - p.sw) * rate; if (this.idle && p.wait > 0 && p.hold < .03) p.sw = Math.min(p.sw, .02);
+    p.hold = p.hold > 1e-3 ? p.hold * fall : 0;
     const dr = clamp(q.drift * mo + extra, 0, .95), come = 1 - dr * (.5 + .5 * Math.sin(p.drift) * Math.cos(p.drift * .37 + p.i));
     p.lv = p.lv < 0 ? q.level : p.lv + (q.level - p.lv) * .12;
-    const G = p.sw * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
+    const G = Math.max(p.sw, p.hold) * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
     // --- analysis and guard EQ ---
     let es = 0;
     for (let i = 0; i < N; i++) { p.x[i] = (gl[i] + gr[i]) * .5; const s = (gl[i] - gr[i]) * .5; es += p.x[i] * p.x[i] + s * s; }
@@ -359,15 +385,20 @@ class Orchestra {
     }
   }
 
-  // Pull one note's harmonics out of the full chord. A new note fades in while the old one fades out.
-  focus(p, hz, want, gl, gr) {
+  // Pull one note's harmonics out of the full chord. A note it leaves is released; a wanderer's own moves are quicker.
+  focus(p, fall, hz, want, gl, gr) {
     const N = BLOCK, m0 = p.fm, m1 = clamp(m0 + (want ? FADE : -FADE), 0, 1); p.fm = m1; if (!m0 && !m1) return;
-    if (!m0) { p.fo.fill(0); p.fx.fill(0); p.focusHz = hz; p.f2 = 0; }
-    else if (want && !p.f2 && Math.abs(hz / p.focusHz - 1) > .001) { p.fo2.set(p.fo); p.fo.fill(0); p.focusHz2 = p.focusHz; p.focusHz = hz; p.f2 = 1; }
-    const o0 = p.f2, o1 = Math.max(0, o0 - FADE), L = p.x, R = p.ol; p.f2 = o1; L.set(gl); R.set(gr);
+    if (!m0) { p.fo.fill(0); p.fx.fill(0); p.focusHz = hz; for (const o of p.old) o.g = 0; }
+    else if (want && Math.abs(hz / p.focusHz - 1) > .001) {
+      let b = p.old[0]; for (const o of p.old) if (o.g < b.g) b = o;
+      if (b.g > 0) b.cut = true;                            // all in use: end the quietest first
+      else { b.x.set(p.fo); p.fo.fill(0); b.hz = p.focusHz; b.g = 1; b.cut = false; b.brief = p.moved; p.focusHz = hz; }
+    }
+    const L = p.x, R = p.ol; L.set(gl); R.set(gr);
     for (let i = 0; i < N; i++) { const d = 1 - m0 - (m1 - m0) * i / N; gl[i] = L[i] * d; gr[i] = R[i] * d; }
     this.harmonics(p.fo, p.fx, p.focusHz, m0, m1, L, R, gl, gr);
-    if (o0 > 0) this.harmonics(p.fo2, p.fx, p.focusHz2, m0 * o0, m1 * o1, L, R, gl, gr);
+    const quick = Math.min(fall, Math.exp(-6.9 * this.dt / .4));
+    for (const o of p.old) if (o.g > 0) { const g0 = o.g; o.g = o.cut ? Math.max(0, g0 - FADE) : g0 > 2e-3 ? g0 * (o.brief ? quick : fall) : 0; this.harmonics(o.x, p.fx, o.hz, m0 * g0, m1 * o.g, L, R, gl, gr); }
     p.fx[0] = L[N - 1]; p.fx[1] = L[N - 2]; p.fx[2] = R[N - 1]; p.fx[3] = R[N - 2];
   }
   harmonics(x, s, hz, from, to, L, R, gl, gr) {
@@ -384,7 +415,7 @@ class Orchestra {
     }
   }
 
-  bodyFx(p, q, notes, gl, gr) {
+  bodyFx(p, q, notes, fall, gl, gr) {
     const N = BLOCK, sr = this.sr, B = BODIES[p.body], x = p.x, ol = p.ol, or = p.or; ol.fill(0); or.fill(0);
     // exciter: mono grains plus breath noise that follows their level
     let ein = 0; const hp = 1 - TAU * 35 / sr;
@@ -409,7 +440,7 @@ class Orchestra {
       if (s.note === FREE) continue;
       const f0 = s.fade; s.fade = clamp(f0 + (s.dying ? -FADE : FADE), 0, 1); const fs = (s.fade - f0) / N;
       s.vib += this.dt * TAU * (4.6 + p.i * .13); let lv = 0;
-      const ex0 = s.ex; s.ex += (s.on - s.ex) * .02; const dex = (s.ex - ex0) / N;
+      const ex0 = s.ex; s.ex += (s.on - s.ex) * (s.on || p.moved ? .02 : 1 - fall); const dex = (s.ex - ex0) / N;
       const hz = mtof(s.note) * (1 + (B.vowel ? .0035 : .0008) * Math.sin(s.vib));
       if (B.comb) {
         const per = clamp(sr / hz, 4, 4000), fb = Math.pow(10, -3 * per / (ring * sr)), c = clamp(.12 + tone * .85, .1, .97), pd1 = per - (1 - c) / c, pd0 = s.pd > 0 ? s.pd : pd1, pds = (pd1 - pd0) / N; s.pd = pd1;

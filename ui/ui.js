@@ -16,7 +16,7 @@ const TABS = {
   Grains: [['size', 'Size', 20, 1000, 220, x => Math.round(x) + ' ms', 1], ['density', 'Overlap', 1, 8, 4, x => x.toFixed(1) + '×'], ['delay', 'Delay', 0, 3, .1, sec], ['spray', 'Scatter', 0, 2, .15, sec], ['reverse', 'Reverse', 0, 1, 0, pct], ['feedback', 'Feedback', 0, .85, 0, pct]],
   Filter: [['hp', 'High-pass', 20, 8000, 40, hz, 1], ['lp', 'Low-pass', 60, 18000, 6000, hz, 1], ['res', 'Resonance', 0, 1, .1, pct], ['lfoRate', 'LFO speed', .01, 8, .1, rate, 1], ['lfoDepth', 'LFO depth', 0, 3, .3, x => x.toFixed(1) + ' oct']],
   Space: [['pan', 'Position', -1, 1, 0, panTxt], ['width', 'Width', 0, 1, .4, pct], ['distance', 'Distance', 0, 1, .35, pct], ['panRate', 'Pan LFO speed', .01, 4, .06, rate, 1], ['panDepth', 'Pan LFO depth', 0, 1, 0, pct]],
-  Timing: [['swell', 'Swell', .01, 8, 1, sec, 1], ['entry', 'Late entry', 0, 4, 0, sec], ['drift', 'Come and go', 0, 1, .2, pct]],
+  Timing: [['swell', 'Swell', .01, 8, 1, sec, 1], ['entry', 'Late entry', 0, 4, 0, sec], ['release', 'Release', .1, 10, 4, sec, 1], ['drift', 'Come and go', 0, 1, .2, pct]],
 };
 const EXTRA = {};      // tabs that are not about players: name -> function that fills the space below
 const WTIME = [['wanderTime', 'Wander time', .1, 30, 4, sec, 1], ['wanderBeat', 'Wander time', 0, 11, 8, v => BEAT[v], 0, 1]];      // free, synced
@@ -89,7 +89,7 @@ function buildRows() {
 function select(i) { sel = i; document.querySelectorAll('#rows .row:not(.head)').forEach((r, k) => r.classList.toggle('sel', k === i)); }
 function buildTabs() { const T = $('#tabs'); T.innerHTML = ''; for (const t of [...Object.keys(EXTRA), ...Object.keys(TABS)]) { const b = el('button', '', t); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.onclick = () => { tab = t; buildTabs(); buildRows(); }; T.append(b); } T.append(el('p', '', EXTRA[tab] ? 'Double-click a knob to reset it.' : 'Shift-drag a knob to move all players. Double-click to reset.')); }
 function buildMacros() { const M = $('#macros'); M.innerHTML = ''; macroPainters = []; for (const d of MAC) { if (!d) { M.append(el('div')); continue; } const o = knob(d, () => S.macros[d[0]], v => { S.macros[d[0]] = v; }, '', 50, () => d[4]); macroPainters.push(o.draw); o.k.setAttribute('aria-label', d[1]); const w = el('div', 'mk'); w.title = MAC_HELP[d[0]]; w.append(o.k, el('b', '', d[1]), o.out); M.append(w); } }
-function buildAll() { buildTabs(); buildRows(); buildMacros(); $('#preset').value = presetName; $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); }
+function buildAll() { buildTabs(); buildRows(); buildMacros(); showName(); $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); }
 
 // ---------- keyboard ----------
 const LO = 36, HI = 84, keyEl = {};
@@ -103,34 +103,50 @@ function buildKeys() {
     keyEl[n] = b; K.append(b); }
 }
 $('#bypass').onclick = () => { S.bypass = !S.bypass; $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); };
-for (const n in PRESETS) $('#preset').append(new Option(n, n)); { const o = new Option('Random', 'Random'); o.hidden = true; $('#preset').append(o); }
+for (const n in PRESETS) $('#preset').append(new Option(n, n));
+// After Surprise me the menu shows that name. It is not a setup to choose, so it is in the list only while it is true.
+const SURPRISE = 'Surprise', showName = () => { const s = $('#preset'); for (const o of [...s.options]) if (!PRESETS[o.value]) o.remove(); if (!PRESETS[presetName]) s.prepend(new Option(presetName === 'Random' ? SURPRISE : presetName, presetName)); s.value = presetName; };
 $('#store').onclick = () => { if (dirty) { dirty = false; persist(); } store(); }; $('#restore').onclick = () => { if (dirty) { dirty = false; persist(); } restore(); };
 const canRestore = name => { const b = $('#restore'); b.disabled = !name; b.title = name ? `Back to what you stored (${name})` : 'Nothing stored yet'; }; canRestore('');
-$('#preset').onchange = e => { presetName = e.target.value; const old = S.macros; S = copy(PRESETS[presetName]); for (const k of ['volume', 'mix', ...Object.keys(SOUND)]) if (k in old) S.macros[k] = old[k]; buildAll(); };
+$('#preset').onchange = e => { if (!PRESETS[e.target.value]) return; presetName = e.target.value; showName(); const old = S.macros; S = copy(PRESETS[presetName]); for (const k of ['volume', 'mix', ...Object.keys(SOUND)]) if (k in old) S.macros[k] = old[k]; buildAll(); };
 const roll = () => { const n = 1 + Math.floor(Math.random() * 6), at = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; $('#pips').innerHTML = at.map(k => `<circle class="dot" cx="${5 + k % 3 * 3.5}" cy="${5 + Math.floor(k / 3) * 3.5}" r="1.15"/>`).join(''); }; roll();
 $('#rand').onclick = () => { roll();
   const r = (a, b) => a + Math.random() * (b - a), of = a => a[Math.floor(Math.random() * a.length)], seat = [[-1, 28, 280], [-1, 60, 700], [0, 90, 1600], [0, 180, 3000], [0, 300, 5000], [1, 450, 7000], [1, 800, 9000], [2, 2200, 13000]], side = Math.random() < .5 ? 1 : -1;
   S.players.forEach((p, i) => { const s = seat[i], wide = i === 3 || i === 7; Object.assign(p, copy(BASE), { solo: false, notes: i < 2 ? 'low' : of(['all', 'high', 'mid', 'wander', 'wander']), octave: s[0], body: of(['none', 'string', 'metal', 'glass', 'choir', 'breath', 'metal', 'glass']), amount: r(.4, 1), ring: r(.5, 6), tone: r(.2, .9),
     size: Math.exp(r(Math.log(40), Math.log(700))), density: r(1.5, 6), delay: r(0, .6), spray: r(.05, 1), reverse: Math.random() < .3 ? r(.2, 1) : 0, feedback: Math.random() < .4 ? r(.2, .6) : 0, hp: s[1] * r(.8, 1.3), lp: s[2] * r(.7, 1.4), res: r(0, .4), lfoRate: Math.exp(r(-3.2, -1)), lfoDepth: r(0, 1.3),
-    pan: i === 0 || wide ? 0 : side * (i % 2 ? 1 : -1) * r(.25, .9), width: wide ? 1 : r(.1, .35), panDepth: i > 3 ? r(0, .3) : 0, panRate: Math.exp(r(-3.6, -1.6)), distance: wide ? r(.6, .9) : r(.1, .6), swell: Math.exp(r(-1.5, 1.4)), entry: i ? r(0, 2.2) : 0, drift: r(.1, .7), level: i > 5 ? .58 : .7, wanderTime: Math.exp(r(-.5, 2.2)), wanderSync: Math.random() < .4 ? 1 : 0, wanderBeat: of([2, 5, 7, 8, 9]), wanderChance: r(.5, 1) }); }); presetName = 'Random'; buildAll(); };
+    pan: i === 0 || wide ? 0 : side * (i % 2 ? 1 : -1) * r(.25, .9), width: wide ? 1 : r(.1, .35), panDepth: i > 3 ? r(0, .3) : 0, panRate: Math.exp(r(-3.6, -1.6)), distance: wide ? r(.6, .9) : r(.1, .6), swell: Math.exp(r(-1.5, 1.4)), entry: i ? r(0, 2.2) : 0, release: i < 2 ? r(1.5, 3) : r(2.5, 7), drift: r(.1, .7), level: i > 5 ? .58 : .7, wanderTime: Math.exp(r(-.5, 2.2)), wanderSync: Math.random() < .4 ? 1 : 0, wanderBeat: of([2, 5, 7, 8, 9]), wanderChance: r(.5, 1) }); }); presetName = SURPRISE; buildAll(); };
 
 // ---------- stage ----------
 const cv = $('#stage'), g = cv.getContext('2d'); let W = 0, H = 0; const F0 = 21, F1 = 18000, BZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000];
 const PX = 62, RT = 62, TOP = 30, BOT = 46, SPAN = () => H - TOP - BOT;      // room around the grid
 const fy = f => H - BOT - SPAN() * Math.log(f / F0) / Math.log(F1 / F0), yf = y => F0 * Math.pow(F1 / F0, (H - BOT - y) / SPAN()), px = x => PX + (W - PX - RT) * (x + 1) / 2, xp = x => (x - PX) / (W - PX - RT) * 2 - 1;
 const box = (i, live) => { const p = S.players[i], q = live && rep && playing ? rep.players[i] : null, c = px(q ? q.pan : p.pan), hw = 13 + p.width * (W - PX) * .3; return { c, l: c - hw, r: c + hw, t: fy(Math.max(q ? q.lp : p.lp, p.hp * 1.05)), b: fy(p.hp), hw }; };
-function frame() {
-  if (dirty) { dirty = false; persist(); }
-  const d = Math.min(4, (devicePixelRatio || 1) * SCALE), cw = cv.clientWidth, ch = cv.clientHeight, bw = Math.round(cw * d), bh = Math.round(ch * d); if (bw !== cv.width || bh !== cv.height) { cv.width = bw; cv.height = bh; } W = cw; H = ch;
-  const solo = S.players.some(p => p.solo && p.on), act = i => S.players[i].on && (!solo || S.players[i].solo); if (film) light(act);
-  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.font = FONT; g.textBaseline = 'middle';
+// The picture is the most expensive part of the whole plugin, so it is drawn only as often as it needs to be:
+// like film, about 30 times a second, faster while the mouse is used, slower when nothing sounds.
+let drawn = 0, step = 1, mouseT = 0, soundT = 0; for (const e of ['pointerdown', 'pointermove']) addEventListener(e, m => { if (m.buttons) mouseT = performance.now(); }, true);
+function next() {
+  const now = performance.now(); if (!rep || rep.players.some(p => p.lev > 1e-4) || dirty) soundT = now;
+  const fps = now - mouseT < 300 ? 60 : now - Math.max(soundT, mouseT) < 6000 ? 30 : 12;
+  setTimeout(() => requestAnimationFrame(frame), Math.max(0, 1000 / fps - (now - drawn) - 4));
+}
+const grid = document.createElement('canvas'), snap = v => Math.round(v) + .5;      // the grid never changes, so it is drawn once per window size
+function drawGrid(g, d) {
+  g.setTransform(d, 0, 0, d, 0, 0); g.textBaseline = 'middle';
   // measuring grid: one line per octave of A and per quarter of the stereo field, the outline and the centre a little clearer
-  const snap = v => Math.round(v) + .5, L = snap(px(-1)), R = snap(px(1)), T = snap(fy(OCTAVES[9])), U = snap(fy(OCTAVES[0])), M = snap(px(0));
+  const L = snap(px(-1)), R = snap(px(1)), T = snap(fy(OCTAVES[9])), U = snap(fy(OCTAVES[0])), M = snap(px(0));
   const lines = (a, l) => { g.strokeStyle = `rgba(230,223,206,${a})`; g.beginPath(); for (const [x, y, u, v] of l) { g.moveTo(x, y); g.lineTo(u, v); } g.stroke(); };
   g.lineWidth = 1; lines(.1, [...OCTAVES.slice(1, -1).map(f => [L, snap(fy(f)), R, snap(fy(f))]), ...[-.75, -.5, -.25, .25, .5, .75].map(x => [snap(px(x)), T, snap(px(x)), U])]);
   lines(.2, [[L, T, R, T], [L, U, R, U], [L, T, L, U], [R, T, R, U], [M, T, M, U]]);
   g.font = SMALL; g.fillStyle = 'rgba(230,223,206,.6)'; g.textAlign = 'right'; for (const f of OCTAVES) g.fillText(f, L - 10, snap(fy(f)));
-  const under = U + 16; g.fillText('Hz', L - 10, under); g.textAlign = 'left'; g.fillText('Left', L, under); g.textAlign = 'center'; g.fillText('Centre', M, under); g.textAlign = 'right'; g.fillText('Right', R, under); g.font = FONT;
+  const under = U + 16; g.fillText('Hz', L - 10, under); g.textAlign = 'left'; g.fillText('Left', L, under); g.textAlign = 'center'; g.fillText('Centre', M, under); g.textAlign = 'right'; g.fillText('Right', R, under);
+}
+function frame() {
+  { const now = performance.now(); step = Math.min(6, (now - drawn) * .06); drawn = now; }      // time since the last picture, in sixtieths of a second
+  if (dirty) { dirty = false; persist(); }
+  const d = Math.min(4, (devicePixelRatio || 1) * SCALE), cw = cv.clientWidth, ch = cv.clientHeight, bw = Math.round(cw * d), bh = Math.round(ch * d); if (bw !== cv.width || bh !== cv.height) { cv.width = bw; cv.height = bh; } W = cw; H = ch;
+  const solo = S.players.some(p => p.solo && p.on), act = i => S.players[i].on && (!solo || S.players[i].solo); if (film) light(act);
+  if (bw !== grid.width || bh !== grid.height) { grid.width = bw; grid.height = bh; drawGrid(grid.getContext('2d'), d); }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw, bh); g.drawImage(grid, 0, 0); g.setTransform(d, 0, 0, d, 0, 0); g.font = FONT; g.textBaseline = 'middle'; const U = snap(fy(OCTAVES[0]));
   const order = [...S.players.keys()].sort((a, b) => area(b) - area(a)); let worst = 0;
   if (!film) for (const i of order) { const B = box(i, true); g.globalAlpha = act(i) ? .1 + .6 * lim(loud(i), 0, 1) : .04; g.fillStyle = col(i); g.beginPath(); g.ellipse(B.c, (B.t + B.b) / 2, B.hw, Math.max(3, (B.b - B.t) / 2), 0, 0, 7); g.fill(); g.globalAlpha = 1; }
   for (const i of order) {
@@ -148,18 +164,19 @@ function frame() {
   tagPos = tags;
   { const i = hov >= 0 ? hov : sel, p = S.players[i]; g.textAlign = 'left'; g.fillStyle = '#e6dfce'; g.fillText(`${i + 1}  ${nameOf(p)},  ${hz(p.hp)} to ${hz(p.lp)}`, px(-1) + 10, U - 12); }
   if (worst > 1.5) { g.textAlign = 'right'; g.fillStyle = '#d9a62b'; g.fillText(`Space guard easing overlaps, up to ${worst.toFixed(0)} dB`, px(1) - 10, U - 12); }
-  if (rep) meters.forEach((m, i) => { m.style.transform = `scaleX(${lim((20 * Math.log10(rep.players[i].lev + 1e-6) + 60) / 42, 0, 1)})`; });
-  requestAnimationFrame(frame);
+  if (rep) meters.forEach((m, i) => { const v = lim(loud(i), 0, 1).toFixed(2); if (v !== m.v) { m.v = v; m.style.transform = `scaleX(${v})`; } });
+  next();
 }
 const FONT = '500 11.5px "Avenir Next","Helvetica Neue",system-ui,sans-serif', SMALL = FONT.replace('11.5', '9.5');
 const OCTAVES = [27.5, 55, 110, 220, 440, 880, 1760, 3520, 7040, 14080];      // the A of every octave
 const loud = i => rep ? (20 * Math.log10(rep.players[i].lev + 1e-6) + 60) / 42 : 0;
 let film = null, glow = Array.from({ length: 8 }, () => new Float32Array(8)), dim = new Float32Array(8);
 const lin = h => [1, 3, 5].map(k => Math.pow(parseInt(h.slice(k, k + 2), 16) / 255, 2.2)), LA = LIGHT.flatMap(x => lin(x[0])), LB = LIGHT.flatMap(x => lin(x[1]));
-function light(act) {
+const ease = a => 1 - Math.pow(1 - a, step);      // the same speed of change however often it is drawn
+function light(act) { const up = ease(.4), down = ease(.12);
   const P = [], Q = [], E0 = [], E1 = []; for (let i = 0; i < 8; i++) {
-    const p = S.players[i], B = box(i, true), q = rep && rep.players[i], v = glow[i]; dim[i] += ((act(i) ? 1 : 0) - dim[i]) * .15;
-    for (let b = 0; b < 8; b++) { const t = q ? lim((10 * Math.log10(q.E[b] + 1e-9) + 56) / 36, 0, 1.1) : 0; v[b] += (t - v[b]) * (t > v[b] ? .4 : .12); }
+    const p = S.players[i], B = box(i, true), q = rep && rep.players[i], v = glow[i]; dim[i] += ((act(i) ? 1 : 0) - dim[i]) * ease(.15);
+    for (let b = 0; b < 8; b++) { const t = q ? lim((10 * Math.log10(q.E[b] + 1e-9) + 56) / 36, 0, 1.1) : 0; v[b] += (t - v[b]) * (t > v[b] ? up : down); }
     P.push(B.c, B.hw * 1.06, B.t, B.b); E0.push(...v.slice(0, 4)); E1.push(...v.slice(4));
     Q.push(dim[i] * (1.15 - .45 * p.width), lim(q ? q.dist : p.distance, 0, 1), lim(p.spray * .42 + (4.5 - p.density) * .16 + (p.body === 'breath' ? .3 : 0), .06, .92), i * 3.7 + 1);
   }

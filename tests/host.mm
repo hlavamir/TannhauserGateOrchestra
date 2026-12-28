@@ -10,9 +10,12 @@
 //   host resize <plugin.vst3> <out-prefix>  resizes the window and watches the real screen
 //   host latch <plugin.vst3>              what the players follow after the keys are let go
 //   host ui <plugin.vst3> <out-prefix>    opens the window off screen, drives it, saves pictures
+//   host speed <plugin.vst3>              how much of a processor core the sound and the window need
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
+#include <libproc.h>
+#include <mach/mach_time.h>
 #include "../src/params.h"
 #include "../src/detect.h"
 #include "public.sdk/source/common/memorystream.h"
@@ -152,6 +155,7 @@ static void listen() {
 
 int ui(VST3::Hosting::Module::Ptr m, NSString* prefix);
 #include "host_ui.inc"
+#include "host_speed.inc"
 #include "host_midi.inc"
 #include "host_wander.inc"
 #include "host_source.inc"
@@ -172,6 +176,7 @@ int main(int argc, char** argv) {
         if (std::string(argv[1]) == "devices") return devices(m);
         if (std::string(argv[1]) == "resize") return resize(m, @(argv[3]));
         if (std::string(argv[1]) == "latch") return latchTest(m);
+        if (std::string(argv[1]) == "speed") return speedTest(m);
         const int part = argc > 3 ? atoi(argv[3]) : 0; if (part == 5) listen(); else render(m, part); std::printf("%d failed\n", fails); return fails;
     }
 }

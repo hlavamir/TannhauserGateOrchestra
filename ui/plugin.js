@@ -54,7 +54,7 @@ FO.tick = d => {
   }
   showDevices(d); if (d.k !== keptNow) canRestore(keptNow = d.k);
   if (d.name && d.name !== presetName && !dirty && performance.now() > nameT) {      // not while a choice made here is still on its way
-    presetName = d.name; $('#preset').value = d.name; }
+    presetName = d.name; showName(); }
   if (d.r) rep = { quiet: d.q, players: Array.from({ length: 8 }, (_, i) => { const a = d.r.slice(i * 22, i * 22 + 22); return { lev: a[0], pan: a[1], lp: a[2], hp: a[3], w: a[4], dist: a[5], E: a.slice(6, 14), db: a.slice(14) }; }) };
   if (d.rec) { recording = d.rec; if (tab === 'Sound source') { const was = dirty; buildRows(); dirty = was; } }
   if (d.say) flash(d.say);

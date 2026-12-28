@@ -40,6 +40,8 @@ The picture shows where every player sits, from left to right and from low to hi
 
 The tabs below set each player's notes, character, grains, filter, space and timing. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself.
 
+When you change chords, the old notes fade out under the new ones. **Release** in the Timing tab sets how long that takes for each player. A player whose note stays the same plays on, and a note that comes back while it is still fading rises again from there.
+
 ![The Character tab with the setup Glass choir](docs/character.jpg)
 
 The knobs beside the picture change all players together:
@@ -55,6 +57,10 @@ The knobs beside the picture change all players together:
 | Dry/Wet, Volume | The balance with the original sound, and the level |
 
 **Surprise me** makes up a new orchestra. **Store** remembers everything as it is now, so you can try things and come back with **Restore**. What you stored is saved with your song.
+
+## Processor use
+
+The open window needs more than the sound does, because the picture is drawn like film, about 30 times a second. Close it when you don't need it: the sound goes on, and the picture costs nothing.
 
 ## Launch Control XL 3
 

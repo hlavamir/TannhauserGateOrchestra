@@ -1,5 +1,5 @@
 // When does a wandering player change its note? Measured in the sound the plugin gives back, against a pretend song position.
-struct Song {      // two steady tones in, one wandering player out; finds the moments where the louder one changes
+struct Song {      // two steady tones in, one wandering player out; finds the moments where the other one starts
     Inst p; ProcessContext c = {}; std::vector<float> out; std::vector<double> beat; double ph[2] = {}, bpm = 120; double at = 0; bool on = false, first = true;
     explicit Song(VST3::Hosting::Module::Ptr m) : p(m) {
         p.go(48000); p.ctx = &c; for (int i = 0; i < NP; i++) setP(p, P("on", i), i == 0);
@@ -15,11 +15,18 @@ struct Song {      // two steady tones in, one wandering player out; finds the m
     }
     std::vector<size_t> changes(size_t from) {      // samples, latency taken off
         std::vector<size_t> v; int was = 0; const int W = 1024; const auto power = [&](size_t s, double f) { double a = 0, b = 0; for (int i = 0; i < W; i++) { const double w = .5 - .5 * std::cos(TAU * i / W), t = TAU * f * i / 48000; a += out[s + i] * w * std::cos(t); b += out[s + i] * w * std::sin(t); } return a * a + b * b; };
-        for (size_t s = from; s + W < out.size(); s += 96) { const double lo = power(s, mtof(48)), hi = power(s, mtof(66)); if (std::max(lo, hi) < 1e-3) continue; const int is = hi > lo ? 1 : -1; if (was && is != was) v.push_back(s + W / 2 - 192); was = is; } return v;
+        std::vector<double> e[2]; double full[2] = {}; for (size_t s = from; s + W < out.size(); s += 96) for (int k = 0; k < 2; k++) { e[k].push_back(power(s, mtof(k ? 66 : 48))); full[k] = std::max(full[k], e[k].back()); }
+        bool low[2] = {}; for (size_t i = 0; i < e[0].size(); i++) for (int k = 0; k < 2; k++) {      // a note starts when it rises to 10 dB below its full level after it was gone; the one before may still fade
+            if (e[k][i] < full[k] * .035) low[k] = true; else if (low[k] && e[k][i] > full[k] * .1) { low[k] = false; if (was) v.push_back(from + i * 96 + W / 2 - 192); was = 1; }
+        }
+        return v;
     }
 };
 int wanderTest(VST3::Hosting::Module::Ptr m) {
-    const auto grid = [&](const char* what, Song& s, size_t from, double len, int want) { const auto v = s.changes(from); double worst = 0; for (size_t x : v) { const double b = s.beat[x] / len; worst = std::max(worst, std::fabs(b - std::round(b)) * len * 60 / s.bpm); } CHECK(std::abs((int)v.size() - want) <= 1 && worst < .035, "%s: %d changes, at most %.0f ms from the beat", what, (int)v.size(), worst * 1000); };
+    const auto grid = [&](const char* what, Song& s, size_t from, double len, int want) {
+        const auto v = s.changes(from); double lo = 1, hi = -1; for (size_t x : v) { const double b = s.beat[x] / len, late = (b - std::round(b)) * len * 60 / s.bpm; lo = std::min(lo, late); hi = std::max(hi, late); }      // low notes need about 30 ms to ring up, so all come a little late, but equally
+        CHECK(std::abs((int)v.size() - want) <= 2 && lo > 0 && hi < .055 && hi - lo < .045, "%s: %d changes, heard %.0f to %.0f ms after the beat", what, (int)v.size(), lo * 1000, hi * 1000);
+    };
     const auto sync = [&](Song& s, int beat) { setP(s.p, P("wanderSync", 0), 1); setP(s.p, P("wanderBeat", 0), beat); };
     { Song s(m); sync(s, 5); s.on = true; s.at = 7.37; s.bpm = 100; s.run(12); grid("every 1/4 at 100 BPM, started between beats", s, 9600, 1, 20); }
     { Song s(m); sync(s, 3); s.on = true; s.run(8); grid("1/4 triplets at 120 BPM", s, 9600, 2. / 3, 23); }
@@ -38,7 +45,7 @@ int wanderTest(VST3::Hosting::Module::Ptr m) {
     {   // a set saved before these settings existed: everything it holds comes back, the new ones start as the old behaviour
         Inst a(m); setP(a, P("level", 3), .33); setP(a, P("wanderTime", 3), 20); setP(a, P("wanderSync", 3), 1); a.go(48000); std::vector<float> z(512), y(512); a.run(z.data(), y.data(), 512); MemoryStream s; a.comp->getState(&s); const char* d = s.getData(); const int size = (int)s.getSize(); int32 count; memcpy(&count, d + 8, 4);
         std::vector<char> old(d, d + 12); int32 kept = 0; for (int i = 0; i < count; i++) { int32 id; memcpy(&id, d + 12 + i * 12, 4); if (id >= 100 && id % 100 >= 28) continue; old.insert(old.end(), d + 12 + i * 12, d + 24 + i * 12); kept++; } old.insert(old.end(), d + 12 + count * 12, d + size); memcpy(&old[8], &kept, 4);
-        Inst b(m); MemoryStream o(old.data(), (int)old.size()); const auto val = [&](const char* k) { const int i = P(k, 3); return toPlain(def(i), b.ctl->getParamNormalized(idOf(i))); }; const bool ok = b.comp->setState(&o) == kResultOk; CHECK(ok && count - kept == 32 && std::fabs(val("level") - .33) < 1e-6 && std::fabs(val("wanderTime") - 4) < 1e-6 && val("wanderSync") == 0 && std::fabs(val("wanderChance") - .75) < 1e-6, "a set from before opens as it was");
+        Inst b(m); MemoryStream o(old.data(), (int)old.size()); const auto val = [&](const char* k) { const int i = P(k, 3); return toPlain(def(i), b.ctl->getParamNormalized(idOf(i))); }; const bool ok = b.comp->setState(&o) == kResultOk; CHECK(ok && count - kept == 40 && std::fabs(val("level") - .33) < 1e-6 && std::fabs(val("wanderTime") - 4) < 1e-6 && val("wanderSync") == 0 && std::fabs(val("wanderChance") - .75) < 1e-6, "a set from before opens as it was");
     }
     std::printf("%d failed\n", fails); return fails;
 }

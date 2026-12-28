@@ -179,7 +179,7 @@ void Plugin::follow() {
         restart = since > .8 && both * 2 < c.n + entered.n - both;
     }
     if (c.n && restart && !(c == eng->notes)) { entered = c; since = 0; }
-    eng->chord(c, st, restart);
+    eng->chord(c, st, restart, midi || (l0 | l1) ? 0 : .25);      // listening hears a change about a quarter of a second late
 }
 
 void Plugin::refresh() {
