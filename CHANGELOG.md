@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.2 (2026-12-28)
+
+- The picture's frequency grid follows the octaves of A: 27.5, 55, 110, 220, 440 Hz and so on.
+
 ## 1.0.1 (2026-12-28)
 
 - The picture has clearer grid labels: smaller, all in the same form, and lined up with the grid.
