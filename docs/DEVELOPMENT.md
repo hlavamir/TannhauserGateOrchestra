@@ -46,7 +46,7 @@ This raises the version, notes the change in `CHANGELOG.md`, runs the checks, bu
 - `src/source.h` is the synth and the sampler, `src/sample_mac.mm` reads audio files, `ui/source.js` is their tab. They write into the players' input buffer, exactly where sound from outside arrives. Notes start on their exact sample.
 - Pitch bend (`Plugin::nextBend`, `Orchestra::bend`): the wheel sets one pitch factor per block border. The synth and sampler follow it inside the block. The engine remembers it along the tape, so every grain can correct for how bent its piece of tape was: players with a long delay still bend at once. Bodies and note focus are tuned to the bent note. When the plugin listens for the chord it hears the bent notes already, so nothing is added.
 - Glide (`Source::on`): keys pressed within 80 ms are one group, and each new note starts at the nearest note of the group before that no other one took. The engine gets the same slide (`Orchestra::glide`), and each player follows it as late as it hears the sound.
-- `ui/chord.js` names chords from a list of intervals; `tests/chord.js` holds examples.
+- `ui/chord.js` names chords from a list of intervals and gives their Camelot code; `tests/chord.js` holds examples.
 - Recordings are saved as a path, not as sound: a set needs the file to stay where it is. Two minutes at most. On loading by hand the root note is detected (YIN); when a set opens nothing is changed.
 - The plugin does not connect to a keyboard directly unless asked to (Keyboard: Off), because its track already brings the notes. If a key arrives both ways within 60 ms it plays once.
 - `src/detect.h` hears chords when no MIDI arrives. `src/plugin.cpp` is the VST3 side, `src/view_mac.mm` the window.

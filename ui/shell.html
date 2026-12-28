@@ -56,9 +56,12 @@ button[aria-pressed=true],button[aria-selected=true]{color:var(--ink)}
 #keys .b{position:absolute;top:0;height:58%;background:#0d0d0c;border-radius:0 0 3px 3px;box-shadow:0 1px 3px #00000066;z-index:1}
 #keys .on,#keys .on:hover{background:linear-gradient(180deg,#b58820,#d9a62b);box-shadow:0 0 18px #ff7a1a4d}
 #keys .on.b{z-index:2}
-.foot{flex:none;height:36px;padding:0 25px;display:flex;gap:26px;align-items:center}
+.foot{flex:none;height:36px;padding:0 25px;display:flex;gap:20px;align-items:center}
+.foot>*{flex-shrink:0}
 .foot .seg button{padding:2px 0 1px}
-#chord{margin-left:auto;color:var(--gold);font-size:15px;font-weight:500;white-space:nowrap}
+#chord{margin-left:auto;flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--gold);font-size:15px;font-weight:500;white-space:nowrap}
+#camelot{margin-left:-11px;color:var(--dim);font-size:13px;white-space:nowrap}
+#camelot:empty{display:none}
 .foot .end{white-space:nowrap;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
 .tabs{display:flex;gap:28px;border-bottom:1px solid var(--line2);padding-bottom:9px}
 .tabs button{font-size:14px;padding:3px 0}
@@ -125,7 +128,7 @@ body.drop .stage{outline:1px dashed var(--gold);outline-offset:6px}
 <div class="kb"><div id="keys" aria-label="Keyboard"></div></div>
 <div class="foot">
 <!--@@FOOT@@-->
-  <span id="chord" title="The chord the players follow"></span>
+  <span id="chord" title="The chord the players follow"></span><span id="camelot" title="Its Camelot code: the place of this chord's major or minor key on the Camelot wheel"></span>
   <span class="end" id="version"></span>
 </div>
 </div>

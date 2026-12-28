@@ -32,7 +32,7 @@ The first tab, **Sound source**, decides what the players work with:
 
 The **pitch wheel** bends the sound and all players with it. **Pitch bend**, at the right of the same tab, sets how far. With External, set the same range as on your instrument, so that the players stay in tune with it.
 
-Under the keys you see the name of the chord the players follow.
+Under the keys you see the name of the chord the players follow and its Camelot code, for example Cm 5A. The code stands for the key that has this chord as its home. Chords that are neither major nor minor, such as sus4, have none.
 
 **Latch**, in the same row, keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
 
