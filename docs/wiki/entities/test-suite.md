@@ -1,0 +1,49 @@
+---
+title: "Test suite"
+type: entity
+created: 2026-12-28
+modified: 2026-12-28
+schema_version: "1.4.0"
+history:
+  - "2026-12-28 20:46 hlavamir"
+---
+
+# Test suite
+
+> The checks measure the sound itself: pitch, loudness, clicks and timing, in a small host that loads the finished plugin.
+
+Commands are in [DEVELOPMENT.md](../../DEVELOPMENT.md#commands). This page says what they are for.
+
+## What is checked
+
+| Check | Question |
+|---|---|
+| Steinberg's validator | Does it follow the rules of VST3? 47 tests |
+| `host render` | Levels, tuning, silence, state, odd buffer sizes, listening |
+| `host midi` | Pedal, latch, direct keyboard, controller |
+| `host source` | Synth and sampler, saved recordings |
+| `host bend` | Pitch bend and glide, measured in cents |
+| `host wander` | Does a wandering player move on the beat, and in the right order? |
+| `clicks` and `fluid` | Are there clicks? Do chord changes and short gaps stay continuous? |
+| `compare` | Do the C++ and the JavaScript engine give the same samples? |
+| `host old` | Do songs from an older version open and sound the same? |
+| `window.sh` | Does every control reach the plugin, does everything fit, does resizing stay clean? |
+| `speed` | What needs the processor? |
+
+## How it works
+
+`host` is a small program that loads the built plugin as a music program would. It plays notes, moves parameters, reads the state back and measures the result. For the window it opens a real one and presses its controls with JavaScript.
+
+## Things learned
+
+- **Clicks** show up as jumps in the third difference of the signal, far above their quiet surroundings. A very short attack makes a small corner too, so click tests use a softer one.
+- **Test tones must not share overtones.** A detector that decides which of four notes is playing gets confused when one is the octave or twelfth of another.
+- **Snapshots of a web page are no proof** of what is on the screen: they paint a background even where the window shows through. The resize test reads the real screen.
+- **"It fits" needs the longest values.** The window test tries every chord name and the longest entries in each column, and checks that no neighbour is squeezed.
+- Tests use a pretend keyboard and controller, never the real MIDI ports, so nothing reaches other programs.
+
+Measuring doesn't replace listening. Whether a release or a pattern feels right is decided by ear.
+
+## In the code
+
+[tests/host.mm](../../../tests/host.mm) and the `.inc` files beside it, [tests/run.sh](../../../tests/run.sh), [tests/window.sh](../../../tests/window.sh).

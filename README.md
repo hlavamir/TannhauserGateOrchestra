@@ -89,7 +89,7 @@ Hold a button longer than 0.6 seconds and it only works while you hold it.
 - The plugin delays the sound by 4 ms, which your music software makes up for.
 - There is no Windows or Audio Unit version.
 
-What changed from version to version is in the [change log](CHANGELOG.md). To build it yourself, see the [developer notes](docs/DEVELOPMENT.md).
+What changed from version to version is in the [change log](CHANGELOG.md). How it works inside is explained in the [wiki](docs/index.md). To build it yourself, see the [developer notes](docs/DEVELOPMENT.md).
 
 ## Licence
 
