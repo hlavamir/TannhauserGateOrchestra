@@ -1,5 +1,9 @@
 # Changes
 
+## 1.3.0 (2026-12-28)
+
+- Glide for the synth: notes slide from the chord before to the new one. The pitch wheel bends the sound and all players with it, with an adjustable range. The name of the chord you play is shown under the keys.
+
 ## 1.2.0 (2026-12-28)
 
 - Chord changes are fluid: old notes fade out under the new ones (new Release knob in the Timing tab), players whose note stays the same play on, and short gaps are bridged. The sound engine needs about 40% less processor time and the window about a third less, or two thirds less in silence. Narrower margins and a slightly larger picture. The menu no longer offers "Random", which was only the name for Surprise me.
