@@ -1,5 +1,9 @@
 # Changes
 
+## 1.5.0 (2026-12-28)
+
+- The Camelot code of the chord is shown beside its name, for example Cm 5A. Long chord names no longer squeeze the row under the keys.
+
 ## 1.4.0 (2026-12-28)
 
 - Patterns for wandering players, like an arpeggiator: Up, Down, Up Down, Down Up, Converge, Diverge, Played, and Random as before. Choose them in the Notes tab.
