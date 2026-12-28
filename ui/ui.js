@@ -1,0 +1,186 @@
+const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const lim = (x, a, b) => Math.min(b, Math.max(a, x)), copy = x => JSON.parse(JSON.stringify(x));
+const TONE = ['#e8503a', '#ec7a3c', '#dda93a', '#b6b35a', '#3fae9a', '#4a9fd0', '#8583ea', '#dc9ccb'];      // labels and meters
+const LIGHT = [['#ff2410', '#c21030'], ['#ff5a18', '#d0102a'], ['#ffb020', '#ff5a28'], ['#c8c048', '#128878'], ['#10b89a', '#e0d060'], ['#1890f0', '#70e8d8'], ['#4a48f0', '#f080d0'], ['#ffa8e0', '#5a78ff']];
+const col = i => TONE[i];
+const hz = f => f >= 1000 ? (f / 1000).toFixed(f < 9950 ? 1 : 0) + ' kHz' : Math.round(f) + ' Hz';
+const pct = x => Math.round(x * 100) + '%', sec = x => x < 1 ? Math.round(x * 1000) + ' ms' : x.toFixed(1) + ' s', rate = x => x < 1 ? (1 / x).toFixed(x > .1 ? 1 : 0) + ' s' : x.toFixed(1) + ' Hz';
+const panTxt = x => Math.abs(x) < .02 ? 'Centre' : (x < 0 ? 'L ' : 'R ') + Math.round(Math.abs(x) * 100), bi = x => Math.abs(x) < .01 ? 'As set' : (x > 0 ? '+' : '−') + Math.round(Math.abs(x) * 100) + '%';
+const NOTES = { all: 'All notes', high: 'Highest', low: 'Lowest', mid: 'Middle', wander: 'Wandering' };
+const BODY = { none: 'None', string: 'Giant string', metal: 'Bowed metal', glass: 'Glass', choir: 'Choir', breath: 'Breath' };
+const BEAT = ['1/16', '1/8T', '1/8', '1/4T', '1/8D', '1/4', '1/4D', '1/2', '1 bar', '2 bars', '4 bars', '8 bars'];      // T: triplet, D: dotted
+// key, label, min, max, default, format, logarithmic?, whole steps?
+const TABS = {
+  Notes: [['notes', 'Follows', NOTES], ['octave', 'Octave', 'step'], ['wanderTime', 'Wander time', 'time'], ['wanderSync', 'Sync', 'sync'], ['wanderChance', 'Chance', 0, 1, .75, pct]],
+  Character: [['body', 'Resonant body', BODY], ['amount', 'Amount', 0, 1, .6, pct], ['ring', 'Ring', .1, 10, 1.5, sec, 1], ['tone', 'Brightness', 0, 1, .5, pct]],
+  Grains: [['size', 'Size', 20, 1000, 220, x => Math.round(x) + ' ms', 1], ['density', 'Overlap', 1, 8, 4, x => x.toFixed(1) + '×'], ['delay', 'Delay', 0, 3, .1, sec], ['spray', 'Scatter', 0, 2, .15, sec], ['reverse', 'Reverse', 0, 1, 0, pct], ['feedback', 'Feedback', 0, .85, 0, pct]],
+  Filter: [['hp', 'High-pass', 20, 8000, 40, hz, 1], ['lp', 'Low-pass', 60, 18000, 6000, hz, 1], ['res', 'Resonance', 0, 1, .1, pct], ['lfoRate', 'LFO speed', .01, 8, .1, rate, 1], ['lfoDepth', 'LFO depth', 0, 3, .3, x => x.toFixed(1) + ' oct']],
+  Space: [['pan', 'Position', -1, 1, 0, panTxt], ['width', 'Width', 0, 1, .4, pct], ['distance', 'Distance', 0, 1, .35, pct], ['panRate', 'Pan LFO speed', .01, 4, .06, rate, 1], ['panDepth', 'Pan LFO depth', 0, 1, 0, pct]],
+  Timing: [['swell', 'Swell', .01, 8, 1, sec, 1], ['entry', 'Late entry', 0, 4, 0, sec], ['drift', 'Come and go', 0, 1, .2, pct]],
+};
+const EXTRA = {};      // tabs that are not about players: name -> function that fills the space below
+const WTIME = [['wanderTime', 'Wander time', .1, 30, 4, sec, 1], ['wanderBeat', 'Wander time', 0, 11, 8, v => BEAT[v], 0, 1]];      // free, synced
+const MAC = [['alien', 'Alien', -1, 1, 0, bi], ['motion', 'Motion', -1, 1, 0, bi], ['swell', 'Swell', -1, 1, 0, bi], ['distance', 'Distance', -1, 1, 0, bi],
+  ['room', 'Room length', 1, 15, 5, sec, 1], ['guard', 'Space guard', 0, 1, .7, pct], ['mix', 'Dry/Wet', 0, 1, 1, pct], null, ['volume', 'Volume', 0, 1, .8, pct]];
+const MAC_HELP = { alien: 'From recognisable instrument to unknown one. Moves all players, each by a different amount.', motion: 'Scales every LFO and how much players come and go.', swell: 'Makes all entries slower or faster.', distance: 'Moves the whole orchestra closer or further away.', room: 'How long the shared room rings.', guard: 'Turns players down only where they collide in pitch range and stereo position.', mix: 'From only the original sound (0%) to only the orchestra (100%).', volume: 'Output volume.' };
+const FILM = .8;      // strength of the film look
+
+let S = copy(PRESETS['Full orchestra']), tab = 'Notes', sel = 0, hov = -1, rep = null, dirty = true, presetName = 'Full orchestra';
+let playing = false, chordNow = [], latched = new Set();
+// web.js or plugin.js provides: persist(), keyClick(note)
+const changed = () => { dirty = true; };
+const say = t => { $('#msg').textContent = t; };
+
+// ---------- one fixed layout, scaled to the window ----------
+let SCALE = 1, SHARP = 2;      // SHARP: canvas pixels per layout pixel
+function fit() {
+  SCALE = Math.min(innerWidth / 1040, innerHeight / 824); $('#app').style.transform = `translate(${Math.max(0, (innerWidth - 1040 * SCALE) / 2)}px,${Math.max(0, (innerHeight - 824 * SCALE) / 2)}px) scale(${SCALE})`;
+  const s = Math.min(6, Math.max(1, Math.ceil((devicePixelRatio || 1) * SCALE))); if (s !== SHARP) { SHARP = s; painters.forEach(f => f()); macroPainters.forEach(f => f()); }
+}
+addEventListener('resize', fit);
+
+// ---------- knobs ----------
+function knob(def, get, set, color, size, reset) {
+  const [key, label, a, b, , fmt, log, whole] = def, k = el('canvas', 'k'), px = 2; k.style.width = k.style.height = size + 'px';
+  k.tabIndex = 0; k.setAttribute('role', 'slider'); k.setAttribute('aria-valuemin', a); k.setAttribute('aria-valuemax', b);
+  const out = el('span', 'v'), to = v => log ? Math.log(v / a) / Math.log(b / a) : (v - a) / (b - a), from = n => { const v = log ? a * Math.pow(b / a, n) : a + n * (b - a); return whole ? Math.round(v) : v; };
+  const draw = () => {
+    const v = get(), n = lim(to(v), 0, 1), g = k.getContext('2d'), c = size, r = size * px / 2 - 4, A = .75 * Math.PI, W = 1.5 * Math.PI, z = a < 0 ? .5 : 0;
+    if (k.width !== size * SHARP) k.width = k.height = size * SHARP;
+    g.setTransform(SHARP / px, 0, 0, SHARP / px, 0, 0); g.clearRect(0, 0, 999, 999); g.lineCap = 'butt'; const R = r + 1;
+    g.strokeStyle = '#e6dfce38'; g.lineWidth = 1.6; g.beginPath(); g.arc(c, c, R, A, A + W); g.stroke();
+    g.strokeStyle = '#e6dfce'; g.lineWidth = size > 40 ? 3.4 : 3; g.beginPath(); g.arc(c, c, R, A + W * Math.min(z, n), A + W * Math.max(z, n) + .001); g.stroke();
+    const t = A + W * n; g.lineWidth = size > 40 ? 3.4 : 3; g.beginPath(); g.moveTo(c + Math.cos(t) * R * .28, c + Math.sin(t) * R * .28); g.lineTo(c + Math.cos(t) * R * .74, c + Math.sin(t) * R * .74); g.stroke();
+    out.textContent = fmt(v); k.setAttribute('aria-valuenow', +v.toFixed(3)); k.setAttribute('aria-valuetext', fmt(v));
+  };
+  const put = (n, all) => { set(from(lim(n, 0, 1)), all); draw(); changed(); };
+  k.onpointerdown = e => { k.setPointerCapture(e.pointerId); let y = e.clientY, n = to(get()); k.onpointermove = m => { n = lim(n + (y - m.clientY) / (m.altKey ? 700 : 170), 0, 1); y = m.clientY; put(n, m.shiftKey); }; k.onpointerup = k.onpointercancel = () => { k.onpointermove = null; }; };
+  k.ondblclick = e => { set(reset(), e.shiftKey); draw(); changed(); };
+  k.onkeydown = e => { const d = { ArrowUp: .02, ArrowRight: .02, ArrowDown: -.02, ArrowLeft: -.02, PageUp: .1, PageDown: -.1 }[e.key]; if (d) { e.preventDefault(); put(to(get()) + (whole ? Math.sign(d) * Math.max(Math.abs(d), 1 / (b - a)) : d), e.shiftKey); } };
+  draw(); return { k, out, draw };
+}
+
+// ---------- rows ----------
+const nameOf = p => ({ all: 'All', high: 'High', low: 'Low', mid: 'Middle', wander: 'Wandering' })[p.notes] + ' ' + (p.body === 'none' ? 'plain' : ({ string: 'string', metal: 'metal', glass: 'glass', choir: 'choir', breath: 'breath' })[p.body]) + (p.octave ? ` ${p.octave > 0 ? '+' : '−'}${Math.abs(p.octave)} oct` : '');
+let meters = [], painters = [], macroPainters = [];
+function buildRows() {
+  const R = $('#rows'); R.innerHTML = ''; meters = []; painters = []; if (EXTRA[tab]) return EXTRA[tab](R);
+  const h = el('div', 'row head'); h.append(el('span'), el('span', '', 'Player'), el('span'), el('span', '', 'Level')); const hc = el('div', 'ctl ' + tab.toLowerCase()); TABS[tab].forEach(d => hc.append(el('span', '', d[1]))); h.append(hc); R.append(h);
+  S.players.forEach((p, i) => {
+    const r = el('div', 'row' + (i === sel ? ' sel' : '') + (p.on ? '' : ' off')); r.onpointerdown = () => select(i);
+    const no = el('span', 'no', i + 1); no.style.color = col(i); const nm = el('span', 'nm', nameOf(p));
+    const os = el('div', 'os'), on = el('button', 'onb'), so = el('button', 'solo', 'Solo');
+    on.setAttribute('aria-pressed', p.on); on.setAttribute('aria-label', `Player ${i + 1} on`); const flip = () => { p.on = !p.on; on.setAttribute('aria-pressed', p.on); r.classList.toggle('off', !p.on); changed(); }; for (const b of [on, no, nm]) { b.title = 'Switch this player on or off'; b.onclick = flip; }      // number and name work like the button
+    so.setAttribute('aria-pressed', p.solo); so.onclick = () => { p.solo = !p.solo; so.setAttribute('aria-pressed', p.solo); changed(); }; os.append(on, so);
+    const mkKnob = d => { const o = knob(d, () => p[d[0]], (v, all) => { if (all) { const dv = d[6] ? v / p[d[0]] : v - p[d[0]]; S.players.forEach(q => q[d[0]] = lim(d[6] ? q[d[0]] * dv : q[d[0]] + dv, d[2], d[3])); painters.forEach(f => f()); } else p[d[0]] = v; }, col(i), 26, () => (PRESETS[presetName] || PRESETS['Full orchestra']).players[i][d[0]]); o.k.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); painters.push(o.draw); const w = el('div', 'kn'); w.append(o.k, o.out); return w; };
+    const lv = el('div', 'lv'), mt = el('div', 'mt'), bar = el('i'); bar.style.background = col(i); mt.append(bar); meters.push(bar); lv.append(mkKnob(['level', 'Level', 0, 1, .7, pct]), mt);
+    const c = el('div', 'ctl ' + tab.toLowerCase()), roams = [], roam = () => roams.forEach(x => { x.style.visibility = p.notes === 'wander' ? '' : 'hidden'; });      // only a wandering player shows how it wanders
+    for (const d of TABS[tab]) {
+      if (typeof d[2] === 'object') { const s = el('select'); s.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); for (const k in d[2]) s.append(new Option(d[2][k], k)); s.value = p[d[0]]; s.onchange = () => { p[d[0]] = s.value; nm.textContent = nameOf(p); roam(); changed(); }; c.append(s); }
+      else if (d[2] === 'time') { const w = el('div'), k = WTIME.map(mkKnob); w.title = 'How long this player stays on a note before it may move on'; w.append(...k); w.show = () => k.forEach((x, j) => { x.hidden = j !== +p.wanderSync; }); w.show(); roams.push(w); c.append(w); }
+      else if (d[2] === 'sync') { const b = el('button', 'sync'), f = () => { b.textContent = p.wanderSync ? 'Synced' : 'Free'; b.setAttribute('aria-pressed', !!p.wanderSync); }; b.setAttribute('aria-label', `Player ${i + 1} wander time follows the tempo`); b.title = 'Free: seconds, a little different each time. Synced: note lengths, exactly on the beat'; b.onclick = () => { p.wanderSync = p.wanderSync ? 0 : 1; f(); roams[0].show(); changed(); }; f(); roams.push(b); c.append(b); }
+      else if (d[2] === 'step') { const w = el('div', 'step'), a = el('button', '', '−'), b = el('button', '', '+'), t = el('span'); const f = () => { t.textContent = p.octave ? (p.octave > 0 ? '+' : '−') + Math.abs(p.octave) + ' oct' : 'Original'; nm.textContent = nameOf(p); }; a.setAttribute('aria-label', `Player ${i + 1} octave down`); b.setAttribute('aria-label', `Player ${i + 1} octave up`); a.onclick = () => { p.octave = Math.max(-2, p.octave - 1); f(); changed(); }; b.onclick = () => { p.octave = Math.min(2, p.octave + 1); f(); changed(); }; f(); w.append(a, t, b); c.append(w); }
+      else { const w = mkKnob(d); if (d[0] === 'wanderChance') { w.title = 'How likely this player is to move to another note each time'; roams.push(w); } c.append(w); }
+    }
+    roam();
+    r.append(no, nm, os, lv, c); R.append(r);
+  });
+}
+function select(i) { sel = i; document.querySelectorAll('#rows .row:not(.head)').forEach((r, k) => r.classList.toggle('sel', k === i)); }
+function buildTabs() { const T = $('#tabs'); T.innerHTML = ''; for (const t of [...Object.keys(EXTRA), ...Object.keys(TABS)]) { const b = el('button', '', t); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.onclick = () => { tab = t; buildTabs(); buildRows(); }; T.append(b); } T.append(el('p', '', EXTRA[tab] ? 'Double-click a knob to reset it.' : 'Shift-drag a knob to move all players. Double-click to reset.')); }
+function buildMacros() { const M = $('#macros'); M.innerHTML = ''; macroPainters = []; for (const d of MAC) { if (!d) { M.append(el('div')); continue; } const o = knob(d, () => S.macros[d[0]], v => { S.macros[d[0]] = v; }, '', 50, () => d[4]); macroPainters.push(o.draw); o.k.setAttribute('aria-label', d[1]); const w = el('div', 'mk'); w.title = MAC_HELP[d[0]]; w.append(o.k, el('b', '', d[1]), o.out); M.append(w); } }
+function buildAll() { buildTabs(); buildRows(); buildMacros(); $('#preset').value = presetName; $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); }
+
+// ---------- keyboard ----------
+const LO = 36, HI = 84, keyEl = {};
+function showChord(n) { chordNow = n; for (const k in keyEl) keyEl[k].classList.toggle('on', n.includes(+k)); }
+function buildKeys() {
+  const K = $('#keys'), whites = []; for (let n = LO; n <= HI; n++) if (![1, 3, 6, 8, 10].includes(n % 12)) whites.push(n);
+  const nn = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 1);
+  for (let n = LO; n <= HI; n++) { const bl = [1, 3, 6, 8, 10].includes(n % 12), b = el('button', bl ? 'b' : 'w'); b.setAttribute('aria-label', nn(n)); b.tabIndex = -1;
+    if (bl) { const i = whites.indexOf(n - 1); b.style.left = (i + 1 - .3) * 100 / whites.length + '%'; b.style.width = 60 / whites.length + '%'; }
+    b.onclick = () => keyClick(n);
+    keyEl[n] = b; K.append(b); }
+}
+$('#bypass').onclick = () => { S.bypass = !S.bypass; $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); };
+for (const n in PRESETS) $('#preset').append(new Option(n, n)); { const o = new Option('Random', 'Random'); o.hidden = true; $('#preset').append(o); }
+$('#preset').onchange = e => { presetName = e.target.value; const old = S.macros; S = copy(PRESETS[presetName]); for (const k of ['volume', 'mix', ...Object.keys(SOUND)]) if (k in old) S.macros[k] = old[k]; buildAll(); };
+$('#rand').onclick = () => {
+  const r = (a, b) => a + Math.random() * (b - a), of = a => a[Math.floor(Math.random() * a.length)], seat = [[-1, 28, 280], [-1, 60, 700], [0, 90, 1600], [0, 180, 3000], [0, 300, 5000], [1, 450, 7000], [1, 800, 9000], [2, 2200, 13000]], side = Math.random() < .5 ? 1 : -1;
+  S.players.forEach((p, i) => { const s = seat[i], wide = i === 3 || i === 7; Object.assign(p, copy(BASE), { solo: false, notes: i < 2 ? 'low' : of(['all', 'high', 'mid', 'wander', 'wander']), octave: s[0], body: of(['none', 'string', 'metal', 'glass', 'choir', 'breath', 'metal', 'glass']), amount: r(.4, 1), ring: r(.5, 6), tone: r(.2, .9),
+    size: Math.exp(r(Math.log(40), Math.log(700))), density: r(1.5, 6), delay: r(0, .6), spray: r(.05, 1), reverse: Math.random() < .3 ? r(.2, 1) : 0, feedback: Math.random() < .4 ? r(.2, .6) : 0, hp: s[1] * r(.8, 1.3), lp: s[2] * r(.7, 1.4), res: r(0, .4), lfoRate: Math.exp(r(-3.2, -1)), lfoDepth: r(0, 1.3),
+    pan: i === 0 || wide ? 0 : side * (i % 2 ? 1 : -1) * r(.25, .9), width: wide ? 1 : r(.1, .35), panDepth: i > 3 ? r(0, .3) : 0, panRate: Math.exp(r(-3.6, -1.6)), distance: wide ? r(.6, .9) : r(.1, .6), swell: Math.exp(r(-1.5, 1.4)), entry: i ? r(0, 2.2) : 0, drift: r(.1, .7), level: i > 5 ? .58 : .7, wanderTime: Math.exp(r(-.5, 2.2)), wanderSync: Math.random() < .4 ? 1 : 0, wanderBeat: of([2, 5, 7, 8, 9]), wanderChance: r(.5, 1) }); }); presetName = 'Random'; buildAll(); };
+
+// ---------- stage ----------
+const cv = $('#stage'), g = cv.getContext('2d'); let W = 0, H = 0; const F0 = 24, F1 = 18000, BZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000];
+const PX = 88, RT = 54, TOP = 24, BOT = 42, SPAN = () => H - TOP - BOT;      // room around the grid
+const fy = f => H - BOT - SPAN() * Math.log(f / F0) / Math.log(F1 / F0), yf = y => F0 * Math.pow(F1 / F0, (H - BOT - y) / SPAN()), px = x => PX + (W - PX - RT) * (x + 1) / 2, xp = x => (x - PX) / (W - PX - RT) * 2 - 1;
+const box = (i, live) => { const p = S.players[i], q = live && rep && playing ? rep.players[i] : null, c = px(q ? q.pan : p.pan), hw = 13 + p.width * (W - PX) * .3; return { c, l: c - hw, r: c + hw, t: fy(Math.max(q ? q.lp : p.lp, p.hp * 1.05)), b: fy(p.hp), hw }; };
+function frame() {
+  if (dirty) { dirty = false; persist(); }
+  const d = Math.min(4, (devicePixelRatio || 1) * SCALE), cw = cv.clientWidth, ch = cv.clientHeight, bw = Math.round(cw * d), bh = Math.round(ch * d); if (bw !== cv.width || bh !== cv.height) { cv.width = bw; cv.height = bh; } W = cw; H = ch;
+  const solo = S.players.some(p => p.solo && p.on), act = i => S.players[i].on && (!solo || S.players[i].solo); if (film) light(act);
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.font = FONT; g.textBaseline = 'middle';
+  // measuring grid: one line per octave and per quarter of the stereo field
+  g.lineWidth = 1; g.strokeStyle = 'rgba(230,223,206,.13)'; g.fillStyle = 'rgba(230,223,206,.62)'; g.textAlign = 'right';
+  const snap = v => Math.round(v) + .5; g.beginPath();
+  for (const [f, s] of [[31, '31 Hz'], [62, '62'], [125, '125'], [250, '250'], [500, '500'], [1000, '1 kHz'], [2000, '2'], [4000, '4'], [8000, '8'], [16000, '16']]) { const y = snap(fy(f)); g.moveTo(px(-1), y); g.lineTo(px(1), y); g.fillText(s, PX - 28, y); }
+  for (let x = -1; x <= 1; x += .25) { g.moveTo(snap(px(x)), fy(16000)); g.lineTo(snap(px(x)), fy(31)); } g.stroke();
+  g.textAlign = 'center'; g.fillText('Left', px(-1), H - 21); g.fillText('Centre', px(0), H - 21); g.fillText('Right', px(1), H - 21);
+  const order = [...S.players.keys()].sort((a, b) => area(b) - area(a)); let worst = 0;
+  if (!film) for (const i of order) { const B = box(i, true); g.globalAlpha = act(i) ? .1 + .6 * lim(loud(i), 0, 1) : .04; g.fillStyle = col(i); g.beginPath(); g.ellipse(B.c, (B.t + B.b) / 2, B.hw, Math.max(3, (B.b - B.t) / 2), 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+  for (const i of order) {
+    const B = box(i, true), q = rep && rep.players[i], on = act(i), hot = i === sel || i === hov;
+    // extent marks: high-pass and low-pass ends
+    g.strokeStyle = `rgba(230,223,206,${on ? hot ? .95 : .42 : .14})`; g.lineWidth = 1; g.beginPath(); const c = snap(B.c); for (const y of [B.t, B.b]) { g.moveTo(c - 6, snap(y)); g.lineTo(c + 6, snap(y)); }
+    if (hot) { const k = 9, l = snap(B.l), r = snap(B.r), a = snap(B.t), b = snap(B.b); for (const [x, y, sx, sy] of [[l, a, 1, 1], [r, a, -1, 1], [l, b, 1, -1], [r, b, -1, -1]]) { g.moveTo(x + k * sx, y); g.lineTo(x, y); g.lineTo(x, y + k * sy); } } g.stroke();
+    // hatch at the side of a player where the space guard is easing it
+    if (q && on && playing) BZ.forEach((f, b) => { const cut = -q.db[b]; if (cut < 1.5 || q.E[b] < 1e-6) return; worst = Math.max(worst, cut); const y1 = Math.max(B.t, fy(f * 1.41)), y2 = Math.min(B.b, fy(f / 1.41)); if (y2 - y1 < 3) return; g.save(); g.beginPath(); g.rect(B.l, y1, 9, y2 - y1); g.clip(); g.strokeStyle = `rgba(217,166,43,${lim(cut / 6, .3, 1)})`; g.beginPath(); for (let y = y1 - 9; y < y2 + 9; y += 4) { g.moveTo(B.l, y + 9); g.lineTo(B.l + 9, y); } g.stroke(); g.restore(); });
+  }
+  // numbers, nudged apart so they stay readable
+  const tags = order.map(i => { const B = box(i, true); return { i, x: B.c, y: lim(B.t + 17, 16, H - BOT - 16), a: act(i) }; }).sort((a, b) => a.y - b.y);
+  for (let a = 0; a < tags.length; a++) for (let b = 0; b < a; b++) if (Math.abs(tags[a].x - tags[b].x) < 22 && Math.abs(tags[a].y - tags[b].y) < 22) tags[a].y = tags[b].y + 23;
+  for (const t of tags) { const hot = t.i === sel || t.i === hov; g.globalAlpha = t.a ? 1 : .35; g.fillStyle = hot ? '#e6dfce' : 'rgba(12,12,12,.62)'; g.strokeStyle = 'rgba(230,223,206,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(t.x, t.y, 9.5, 0, 7); g.fill(); g.stroke(); g.fillStyle = hot ? '#111' : '#e6dfce'; g.textAlign = 'center'; g.fillText(t.i + 1, t.x, t.y + .5); g.globalAlpha = 1; }
+  tagPos = tags;
+  { const i = hov >= 0 ? hov : sel, p = S.players[i]; g.textAlign = 'left'; g.fillStyle = '#e6dfce'; g.fillText(`${i + 1}  ${nameOf(p)},  ${hz(p.hp)} to ${hz(p.lp)}`, px(-1) + 10, fy(31) - 12); }
+  if (worst > 1.5) { g.textAlign = 'right'; g.fillStyle = '#d9a62b'; g.fillText(`Space guard easing overlaps, up to ${worst.toFixed(0)} dB`, px(1) - 10, fy(31) - 12); }
+  if (rep) meters.forEach((m, i) => { m.style.transform = `scaleX(${lim((20 * Math.log10(rep.players[i].lev + 1e-6) + 60) / 42, 0, 1)})`; });
+  requestAnimationFrame(frame);
+}
+const FONT = '500 11.5px "Avenir Next","Helvetica Neue",system-ui,sans-serif';
+const loud = i => rep ? (20 * Math.log10(rep.players[i].lev + 1e-6) + 60) / 42 : 0;
+let film = null, glow = Array.from({ length: 8 }, () => new Float32Array(8)), dim = new Float32Array(8);
+const lin = h => [1, 3, 5].map(k => Math.pow(parseInt(h.slice(k, k + 2), 16) / 255, 2.2)), LA = LIGHT.flatMap(x => lin(x[0])), LB = LIGHT.flatMap(x => lin(x[1]));
+function light(act) {
+  const P = [], Q = [], E0 = [], E1 = []; for (let i = 0; i < 8; i++) {
+    const p = S.players[i], B = box(i, true), q = rep && rep.players[i], v = glow[i]; dim[i] += ((act(i) ? 1 : 0) - dim[i]) * .15;
+    for (let b = 0; b < 8; b++) { const t = q ? lim((10 * Math.log10(q.E[b] + 1e-9) + 56) / 36, 0, 1.1) : 0; v[b] += (t - v[b]) * (t > v[b] ? .4 : .12); }
+    P.push(B.c, B.hw * 1.06, B.t, B.b); E0.push(...v.slice(0, 4)); E1.push(...v.slice(4));
+    Q.push(dim[i] * (1.15 - .45 * p.width), lim(q ? q.dist : p.distance, 0, 1), lim(p.spray * .42 + (4.5 - p.density) * .16 + (p.body === 'breath' ? .3 : 0), .06, .92), i * 3.7 + 1);
+  }
+  const oct = Math.log(F1 / F0) / Math.log(2) / SPAN();     // octaves per pixel
+  film({ W, H, dpr: Math.min((devicePixelRatio || 1) * SCALE, 3), t: performance.now() / 1000, film: FILM, room: S.macros.room, map: [Math.log2(F0 / 62) + oct * (H - BOT), -oct], P, Q, E0, E1, A: LA, B: LB });
+}
+function boot() {
+  const n = document.createElement('canvas'); n.width = n.height = 320; const c = n.getContext('2d'), d = c.createImageData(320, 320); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() + Math.random() - 1; d.data[i] = d.data[i + 1] = d.data[i + 2] = v > 0 ? 235 : 0; d.data[i + 3] = Math.abs(v) * 10; } c.putImageData(d, 0, 0); $('#paper').style.backgroundImage = `url(${n.toDataURL()})`;
+  try { film = makeFilm($('#light')); } catch (e) { console.warn('Film view unavailable:', e.message); }
+  buildKeys(); fit(); buildAll(); requestAnimationFrame(frame);
+}
+let tagPos = [];
+const area = i => { const p = S.players[i]; return (13 + p.width * 300) * Math.log(Math.max(1.05, p.lp / p.hp)); };
+function hit(x, y) {
+  const t = tagPos.find(t => Math.hypot(t.x - x, t.y - y) < 11); if (t) return { i: t.i, m: 'move' };
+  const inside = i => { const b = box(i, true); return x > b.l - 6 && x < b.r + 6 && y > b.t - 6 && y < b.b + 6; };
+  const i = inside(sel) ? sel : [...S.players.keys()].filter(inside).sort((a, b) => area(a) - area(b))[0]; if (i == null) return null;
+  const b = box(i, true); return { i, m: Math.abs(y - b.t) < 7 ? 'top' : Math.abs(y - b.b) < 7 ? 'bottom' : Math.abs(x - b.l) < 7 || Math.abs(x - b.r) < 7 ? 'side' : 'move' };
+}
+const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / SCALE, (e.clientY - r.top) / SCALE]; };
+cv.onpointerdown = e => { const [x, y] = pos(e), h = hit(x, y); if (!h) return; select(h.i); cv.setPointerCapture(e.pointerId); const p = S.players[h.i], s = copy(p), f0 = yf(y);
+  cv.onpointermove = m => { const [X, Y] = pos(m), k = yf(Y) / f0;
+    if (h.m === 'move') { p.pan = lim(s.pan + xp(X) - xp(x), -1, 1); const kk = lim(k, Math.max(20 / s.hp, 60 / s.lp), Math.min(8000 / s.hp, 18000 / s.lp)); p.hp = s.hp * kk; p.lp = s.lp * kk; }
+    else if (h.m === 'top') p.lp = lim(s.lp * k, Math.max(60, p.hp * 1.1), 18000); else if (h.m === 'bottom') p.hp = lim(s.hp * k, 20, Math.min(8000, p.lp / 1.1)); else p.width = lim((Math.abs(X - box(h.i, true).c) - 13) / ((W - PX) * .3), 0, 1);
+    painters.forEach(f => f()); changed(); };
+  cv.onpointerup = cv.onpointercancel = () => { cv.onpointermove = hover; }; };
+const hover = e => { const h = hit(...pos(e)); hov = h ? h.i : -1; cv.style.cursor = !h ? 'default' : { move: 'grab', side: 'ew-resize', top: 'ns-resize', bottom: 'ns-resize' }[h.m]; };
+cv.onpointermove = hover;
+

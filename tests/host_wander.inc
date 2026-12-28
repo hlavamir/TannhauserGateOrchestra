@@ -1,0 +1,44 @@
+// When does a wandering player change its note? Measured in the sound the plugin gives back, against a pretend song position.
+struct Song {      // two steady tones in, one wandering player out; finds the moments where the louder one changes
+    Inst p; ProcessContext c = {}; std::vector<float> out; std::vector<double> beat; double ph[2] = {}, bpm = 120; double at = 0; bool on = false, first = true;
+    explicit Song(VST3::Hosting::Module::Ptr m) : p(m) {
+        p.go(48000); p.ctx = &c; for (int i = 0; i < NP; i++) setP(p, P("on", i), i == 0);
+        for (auto [k, v] : std::vector<std::pair<const char*, double>>{{"notes", kWander}, {"octave", 0}, {"body", 0}, {"level", 1}, {"size", 40}, {"density", 4}, {"delay", 0}, {"spray", 0}, {"reverse", 0}, {"feedback", 0}, {"hp", 20}, {"lp", 18000}, {"res", 0}, {"lfoDepth", 0}, {"panDepth", 0}, {"pan", 0}, {"distance", 0}, {"swell", .01}, {"entry", 0}, {"drift", 0}, {"wanderChance", 1}}) setP(p, P(k, 0), v);
+        setP(p, mRoom, 1); setP(p, mGuard, 0);
+    }
+    void run(double secs) {
+        std::vector<float> L(441), R(441); for (int n = (int)(secs * 48000 / 441); n > 0; n--) {
+            for (int i = 0; i < 441; i++) { double x = 0; for (int k = 0; k < 2; k++) { ph[k] += mtof(k ? 66 : 48) / 48000; x += std::sin(TAU * ph[k]) * .15; } L[i] = R[i] = (float)x; beat.push_back(at + i * bpm / 60 / 48000); }
+            c.state = ProcessContext::kTempoValid | ProcessContext::kTimeSigValid | ProcessContext::kProjectTimeMusicValid | (on ? ProcessContext::kPlaying : 0); c.tempo = bpm; c.projectTimeMusic = at;
+            std::vector<Inst::N> ev; if (first) ev = {{0, 48, true}, {0, 66, true}}; first = false; p.run(L.data(), R.data(), 441, ev); out.insert(out.end(), L.begin(), L.end()); if (on) at += 441 * bpm / 60 / 48000;
+        }
+    }
+    std::vector<size_t> changes(size_t from) {      // samples, latency taken off
+        std::vector<size_t> v; int was = 0; const int W = 1024; const auto power = [&](size_t s, double f) { double a = 0, b = 0; for (int i = 0; i < W; i++) { const double w = .5 - .5 * std::cos(TAU * i / W), t = TAU * f * i / 48000; a += out[s + i] * w * std::cos(t); b += out[s + i] * w * std::sin(t); } return a * a + b * b; };
+        for (size_t s = from; s + W < out.size(); s += 96) { const double lo = power(s, mtof(48)), hi = power(s, mtof(66)); if (std::max(lo, hi) < 1e-3) continue; const int is = hi > lo ? 1 : -1; if (was && is != was) v.push_back(s + W / 2 - 192); was = is; } return v;
+    }
+};
+int wanderTest(VST3::Hosting::Module::Ptr m) {
+    const auto grid = [&](const char* what, Song& s, size_t from, double len, int want) { const auto v = s.changes(from); double worst = 0; for (size_t x : v) { const double b = s.beat[x] / len; worst = std::max(worst, std::fabs(b - std::round(b)) * len * 60 / s.bpm); } CHECK(std::abs((int)v.size() - want) <= 1 && worst < .035, "%s: %d changes, at most %.0f ms from the beat", what, (int)v.size(), worst * 1000); };
+    const auto sync = [&](Song& s, int beat) { setP(s.p, P("wanderSync", 0), 1); setP(s.p, P("wanderBeat", 0), beat); };
+    { Song s(m); sync(s, 5); s.on = true; s.at = 7.37; s.bpm = 100; s.run(12); grid("every 1/4 at 100 BPM, started between beats", s, 9600, 1, 20); }
+    { Song s(m); sync(s, 3); s.on = true; s.run(8); grid("1/4 triplets at 120 BPM", s, 9600, 2. / 3, 23); }
+    { Song s(m); sync(s, 0); s.on = true; s.run(6); grid("1/16 at 120 BPM", s, 9600, .25, 47); }
+    { Song s(m); sync(s, 8); s.c.timeSigNumerator = 3; s.c.timeSigDenominator = 4; s.on = true; s.run(12); grid("every bar in 3/4", s, 9600, 3, 8); }
+    { Song s(m); s.c.timeSigNumerator = 4; s.c.timeSigDenominator = 4; sync(s, 5); s.on = true; s.run(4); const size_t a = s.out.size(); s.bpm = 75; s.run(8); grid("after a tempo change to 75 BPM", s, a + 4800, 1, 10); for (int i = 0; i < 4; i++) { s.at = 2; s.run(1.6); } grid("while the song loops", s, a + 4800, 1, 17); }
+    { Song s(m); sync(s, 5); s.run(8); const auto v = s.changes(9600); double lo = 9, hi = 0; for (size_t i = 1; i < v.size(); i++) { const double d = (v[i] - v[i - 1]) / 48000.; lo = std::min(lo, d); hi = std::max(hi, d); } CHECK(v.size() >= 14 && lo > .46 && hi < .54, "song stopped: keeps going at the tempo (%d changes, %.2f to %.2f s apart)", (int)v.size(), lo, hi); }
+    // free: the engine itself, over a long time
+    const auto free = [&](double time, double chance, double secs, double& lo, double& hi, bool& other) {
+        auto o = std::make_unique<Orchestra>(); o->prepare(48000, 7); Settings st; for (auto& q : st.players) q.on = false; auto& q = st.players[0]; q.on = true; q.notes = kWander; q.wanderTime = time; q.wanderChance = chance; NoteList c; c.n = 4; for (int i = 0; i < 4; i++) c.v[i] = 48 + i * 4; o->chord(c, st); static float z[MAXBLOCK], a[MAXBLOCK], b[MAXBLOCK];
+        int n = 0, was = -1; double last = -1; lo = 1e9; hi = 0; other = true; for (int k = 0; k < secs * 375; k++) { o->process(z, z, a, b, st); const int x = o->p[0].notes.v[0]; if (was >= 0 && x != was) { const double t = k / 375.; if (last >= 0) { lo = std::min(lo, t - last); hi = std::max(hi, t - last); } last = t; n++; } was = x; } return n;
+    };
+    double lo, hi; bool ot; int n = free(1, 1, 300, lo, hi, ot); CHECK(n > 275 && n < 325 && lo > .49 && hi < 1.51, "free, 1 s, 100%%: %d changes in 300 s, %.2f to %.2f s apart, always another note", n, lo, hi);
+    n = free(1, .25, 600, lo, hi, ot); CHECK(n > 115 && n < 185, "free, 1 s, 25%%: %d changes in 600 s", n); n = free(4, .75, 1200, lo, hi, ot); CHECK(n > 190 && n < 260, "as it was before, 4 s and 75%%: %d changes in 1200 s", n); n = free(.1, 0, 60, lo, hi, ot); CHECK(n == 0, "0%%: never moves");
+    { auto o = std::make_unique<Orchestra>(); o->prepare(48000, 7); Settings st; auto& q = st.players[0]; q.notes = kWander; q.wanderTime = 30; q.wanderChance = 1; NoteList c; c.n = 2; c.v[0] = 48; c.v[1] = 60; o->chord(c, st); static float z[MAXBLOCK], a[MAXBLOCK], b[MAXBLOCK]; for (int k = 0; k < 750; k++) o->process(z, z, a, b, st); q.wanderTime = .5; const int x = o->p[0].notes.v[0]; int k = 0; while (k < 3000 && o->p[0].notes.v[0] == x) { o->process(z, z, a, b, st); k++; } CHECK(k / 375. < .76, "turning the time down works at once, not after the old wait (%.2f s)", k / 375.); }
+    {   // a set saved before these settings existed: everything it holds comes back, the new ones start as the old behaviour
+        Inst a(m); setP(a, P("level", 3), .33); setP(a, P("wanderTime", 3), 20); setP(a, P("wanderSync", 3), 1); a.go(48000); std::vector<float> z(512), y(512); a.run(z.data(), y.data(), 512); MemoryStream s; a.comp->getState(&s); const char* d = s.getData(); const int size = (int)s.getSize(); int32 count; memcpy(&count, d + 8, 4);
+        std::vector<char> old(d, d + 12); int32 kept = 0; for (int i = 0; i < count; i++) { int32 id; memcpy(&id, d + 12 + i * 12, 4); if (id >= 100 && id % 100 >= 28) continue; old.insert(old.end(), d + 12 + i * 12, d + 24 + i * 12); kept++; } old.insert(old.end(), d + 12 + count * 12, d + size); memcpy(&old[8], &kept, 4);
+        Inst b(m); MemoryStream o(old.data(), (int)old.size()); const auto val = [&](const char* k) { const int i = P(k, 3); return toPlain(def(i), b.ctl->getParamNormalized(idOf(i))); }; const bool ok = b.comp->setState(&o) == kResultOk; CHECK(ok && count - kept == 32 && std::fabs(val("level") - .33) < 1e-6 && std::fabs(val("wanderTime") - 4) < 1e-6 && val("wanderSync") == 0 && std::fabs(val("wanderChance") - .75) < 1e-6, "a set from before opens as it was");
+    }
+    std::printf("%d failed\n", fails); return fails;
+}

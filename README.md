@@ -1,0 +1,84 @@
+# Tannhäuser Gate Orchestra
+
+A free VST3 instrument for macOS that turns one sound into an orchestra from the future. You play a chord, and eight virtual players each take a part of it, shift it, scatter it into grains, make it ring like glass or metal, and place it somewhere in a wide, slowly moving space.
+
+![The plugin window with the built-in synth](docs/source.jpg)
+
+**[Download the latest version](https://github.com/hlavamir/TannhauserGateOrchestra/releases/latest)** (macOS 11 or later, Apple silicon and Intel)
+
+## Install
+
+1. Download the zip from the link above and open it.
+2. Move `Tannhauser Gate Orchestra.vst3` into `~/Library/Audio/Plug-Ins/VST3`. In Finder, choose Go > Go to Folder and paste that path. Create the VST3 folder if it is missing.
+3. The plugin is not signed with a paid Apple developer account, so macOS blocks it after a download. To allow it, paste this line into Terminal:
+
+   ```sh
+   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Tannhauser Gate Orchestra.vst3"
+   ```
+
+4. Restart your music software and put the plugin on a MIDI track.
+
+It was made for and tried in Ableton Live 12. Other VST3 hosts should work, but nobody has tested them yet.
+
+## Play
+
+Choose a setup at the top right, play a chord and hold it. The players enter one after another.
+
+The first tab, **Sound source**, decides what the players work with:
+
+- **Synth** is a small built-in synth with two waves, a sub and a filter. It is on from the start.
+- **Sampler** plays a recording of your own, up to two minutes long. Drop a file onto the window; its pitch is found for you.
+- **External** takes the sound of another track, for example a hardware synth. Choose that track as the sidechain input of the plugin. Your MIDI track still brings the notes.
+
+**Latch** keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
+
+## Shape the players
+
+The picture shows where every player sits, from left to right and from low to high. Drag a player to move it. Click its number or name in the list to switch it on or off.
+
+![The Notes tab](docs/notes.jpg)
+
+The tabs below set each player's notes, character, grains, filter, space and timing. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself.
+
+![The Character tab with the setup Glass choir](docs/character.jpg)
+
+The knobs beside the picture change all players together:
+
+| Knob | Does |
+|---|---|
+| Alien | Takes the sound further away from the original |
+| Motion | How much everything moves |
+| Swell | How slowly the players enter |
+| Distance | How far away they are |
+| Room length | How long the room rings |
+| Space guard | Eases players that crowd the same range |
+| Dry/Wet, Volume | The balance with the original sound, and the level |
+
+**Surprise me** makes up a new orchestra.
+
+## Launch Control XL 3
+
+A Novation Launch Control XL 3 in custom mode 4 (factory layout) connects by itself, with no MIDI mapping in your music software.
+
+| Control | CC | Does |
+|---|---|---|
+| Top encoders | 13-20 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
+| Middle encoders | 21-28 | Move players 1-8 up and down |
+| Bottom encoders | 29-36 | Stereo width of players 1-8 |
+| Faders | 5-12 | Level of players 1-8 |
+| Upper buttons | 37-44 | Solo players 1-8 |
+| Lower buttons | 45-52 | Players 1-8 on or off |
+
+Hold a button longer than 0.6 seconds and it only works while you hold it.
+
+## Good to know
+
+- Your settings are saved with your song. Recordings are not: the song remembers where the file is, so leave it there.
+- The plugin delays the sound by 4 ms, which your music software makes up for.
+- There is no Windows or Audio Unit version.
+
+What changed from version to version is in the [change log](CHANGELOG.md). To build it yourself, see the [developer notes](docs/DEVELOPMENT.md).
+
+## Licence
+
+[MIT](LICENSE). The plugin contains parts of Steinberg's VST 3 SDK, see [third-party software](THIRD-PARTY.md). VST is a registered trademark of Steinberg Media Technologies GmbH. This project is not connected with Steinberg, Ableton or Novation.

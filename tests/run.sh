@@ -1,0 +1,8 @@
+#!/bin/sh
+# Builds the plugin and runs every check except the window test (tests/window.sh). About 20 seconds.
+cd "$(dirname "$0")/.." && [ -f build/mac/build.ninja ] || cmake -S . -B build/mac -G Ninja || exit 1
+ninja -C build/mac plugin validator host || exit 1
+B="build/mac/Tannhauser Gate Orchestra.vst3"; O=build/out; mkdir -p $O; rc=0
+build/mac/validator "$B" > $O/0 2>&1 & a=$!; for i in 1 2 3 4 5; do build/mac/host render "$B" $i > $O/$i 2>&1 & eval "p$i=$!"; done; build/mac/host midi "$B" > $O/6 2>&1 & p6=$!; build/mac/host wander "$B" > $O/8 2>&1 & p8=$!; build/mac/host source "$B" > $O/9 2>&1 & p9=$!; tests/clicks.sh > $O/7 2>&1 & p7=$!
+wait $a || rc=1; for i in 1 2 3 4 5 6 7 8 9; do eval "wait \$p$i" || rc=1; done
+grep Result $O/0; cat $O/1 $O/2 $O/3 $O/4 $O/5 $O/6 $O/8 $O/9 $O/7; [ $rc = 0 ] && echo "ALL GOOD" || echo "SOMETHING FAILED"; exit $rc

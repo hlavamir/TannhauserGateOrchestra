@@ -1,0 +1,56 @@
+cmake_minimum_required(VERSION 3.20)
+set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+file(STRINGS VERSION VERSION_TEXT)
+project(TannhauserGateOrchestra VERSION ${VERSION_TEXT} LANGUAGES C CXX OBJCXX)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -DRELEASE=1")
+set(CMAKE_OBJCXX_FLAGS_RELEASE "-O3 -DNDEBUG -DRELEASE=1")
+set(VST3SDK ${CMAKE_SOURCE_DIR}/../vst3sdk CACHE PATH "Steinberg VST3 SDK")
+set(P ${VST3SDK}/public.sdk/source)
+
+file(GLOB BASE ${VST3SDK}/base/source/*.cpp ${VST3SDK}/base/thread/source/*.cpp ${VST3SDK}/pluginterfaces/base/*.cpp)
+add_library(sdk STATIC ${BASE} ${P}/common/commoniids.cpp ${P}/common/memorystream.cpp ${P}/common/pluginview.cpp ${P}/common/threadchecker_mac.mm ${P}/common/commonstringconvert.cpp
+  ${P}/vst/vstbus.cpp ${P}/vst/vstcomponent.cpp ${P}/vst/vstcomponentbase.cpp ${P}/vst/vsteditcontroller.cpp ${P}/vst/vstinitiids.cpp ${P}/vst/vstparameters.cpp ${P}/vst/utility/stringconvert.cpp)
+target_include_directories(sdk SYSTEM PUBLIC ${VST3SDK})
+target_link_libraries(sdk PUBLIC "-framework Cocoa")
+
+find_program(NODE node REQUIRED)
+file(GLOB UI_SRC ${CMAKE_SOURCE_DIR}/ui/*)
+set(UI ${CMAKE_BINARY_DIR}/ui.html)
+add_custom_command(OUTPUT ${UI}.stamp BYPRODUCTS ${UI} COMMAND ${NODE} ${CMAKE_SOURCE_DIR}/tools/build_ui.js plugin ${UI} ${CMAKE_SOURCE_DIR}/src/generated.h COMMAND ${CMAKE_COMMAND} -E touch ${UI}.stamp
+  DEPENDS ${UI_SRC} ${CMAKE_SOURCE_DIR}/tools/build_ui.js ${CMAKE_SOURCE_DIR}/src/params.h)
+add_custom_target(ui DEPENDS ${UI}.stamp)
+
+add_library(plugin MODULE src/plugin.cpp src/view_mac.mm src/midi_mac.mm src/sample_mac.mm ${P}/vst/vstsinglecomponenteffect.cpp ${P}/main/macmain.cpp ${P}/main/moduleinit.cpp ${P}/main/pluginfactory.cpp)
+add_dependencies(plugin ui)
+set_source_files_properties(src/view_mac.mm src/midi_mac.mm src/sample_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+set_source_files_properties(src/plugin.cpp src/view_mac.mm src/midi_mac.mm src/sample_mac.mm PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wno-unused-parameter")
+target_compile_definitions(plugin PRIVATE FO_VERSION="${PROJECT_VERSION}")
+target_link_libraries(plugin PRIVATE sdk "-framework Cocoa" "-framework WebKit" "-framework QuartzCore" "-framework CoreMIDI" "-framework AudioToolbox" "-framework UniformTypeIdentifiers" "-Wl,-exported_symbols_list,${P}/main/macexport.exp")
+configure_file(src/Info.plist.in Info.plist @ONLY)
+set_target_properties(plugin PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION vst3 LINK_DEPENDS ${UI}.stamp OUTPUT_NAME "Tannhauser Gate Orchestra" MACOSX_BUNDLE_INFO_PLIST ${CMAKE_BINARY_DIR}/Info.plist)
+add_custom_command(TARGET plugin POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:plugin>/Resources"
+  COMMAND ${CMAKE_COMMAND} -E copy ${UI} "$<TARGET_BUNDLE_CONTENT_DIR:plugin>/Resources/ui.html"
+  COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:plugin>")
+
+# Steinberg's validator and our own small host
+file(GLOB_RECURSE SUITE ${P}/vst/testsuite/*.cpp)
+file(GLOB HOSTING ${P}/vst/hosting/*.cpp ${P}/vst/hosting/test/*.cpp)
+list(FILTER HOSTING EXCLUDE REGEX "module_(linux|win32)")
+add_library(hosting STATIC EXCLUDE_FROM_ALL ${HOSTING} ${P}/vst/hosting/module_mac.mm ${P}/vst/utility/testing.cpp ${P}/vst/vstpresetfile.cpp ${P}/vst/moduleinfo/moduleinfoparser.cpp)
+set_source_files_properties(${P}/vst/hosting/module_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+target_link_libraries(hosting PUBLIC sdk)
+set(V ${VST3SDK}/public.sdk/samples/vst-hosting/validator/source)
+add_executable(validator EXCLUDE_FROM_ALL ${V}/main.cpp ${V}/validator.cpp ${V}/usediids.cpp ${SUITE} ${P}/main/moduleinit.cpp)
+target_link_libraries(validator PRIVATE hosting)
+add_executable(host EXCLUDE_FROM_ALL tests/host.mm)
+set_source_files_properties(tests/host.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+target_link_libraries(host PRIVATE hosting "-framework AudioToolbox" "-framework Cocoa" "-framework WebKit")

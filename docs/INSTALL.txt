@@ -1,0 +1,17 @@
+Tannhäuser Gate Orchestra
+
+1. Move "Tannhauser Gate Orchestra.vst3" into this folder:
+
+   ~/Library/Audio/Plug-Ins/VST3
+
+   In Finder choose Go > Go to Folder and paste that line. Create the VST3 folder if it is missing.
+
+2. macOS blocks plugins from the internet that are not signed with a paid Apple developer account, and this one is not. To allow it, open Terminal, paste this line and press Return:
+
+   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Tannhauser Gate Orchestra.vst3"
+
+   Only do this if you downloaded the plugin from https://github.com/hlavamir/TannhauserGateOrchestra
+
+3. Restart your music software. The plugin is an instrument, so put it on a MIDI track.
+
+Needs macOS 11 or later, on Apple silicon or Intel.

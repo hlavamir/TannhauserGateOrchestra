@@ -1,0 +1,79 @@
+// Opens the plugin window outside the visible screen area, plays sound through the plugin,
+// clicks and drags in the page, and checks that both sides agree.
+struct Frame : IPlugFrame {
+    NSWindow* w; int resized = 0;
+    tresult PLUGIN_API resizeView(IPlugView* v, ViewRect* r) override { resized++; [w setContentSize:NSMakeSize(r->getWidth(), r->getHeight())]; return v->onSize(r); }
+    tresult PLUGIN_API queryInterface(const TUID iid, void** o) override { QUERY_INTERFACE(iid, o, FUnknown::iid, IPlugFrame) QUERY_INTERFACE(iid, o, IPlugFrame::iid, IPlugFrame) *o = nullptr; return kNoInterface; }
+    uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; }
+};
+static void spin(double s) { NSDate* e = [NSDate dateWithTimeIntervalSinceNow:s]; while ([e timeIntervalSinceNow] > 0) @autoreleasepool { NSEvent* v = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:[NSDate dateWithTimeIntervalSinceNow:.005] inMode:NSDefaultRunLoopMode dequeue:YES]; if (v) [NSApp sendEvent:v]; } }
+
+static WKWebView* pageIn(NSView* v) { if ([v isKindOfClass:[WKWebView class]]) return (WKWebView*)v; for (NSView* s in v.subviews) if (WKWebView* w = pageIn(s)) return w; return nil; }
+
+int ui(VST3::Hosting::Module::Ptr m, NSString* prefix) {
+    [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    Inst p(m); p.go(48000); IPtr<IPlugView> v = owned(p.ctl->createView(ViewType::kEditor)); CHECK(v != nullptr, "window created"); if (!v) return 1;
+    ViewRect r; v->getSize(&r); Frame f; f.w = [[NSWindow alloc] initWithContentRect:NSMakeRect(60, 60, r.getWidth(), r.getHeight()) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    f.w.releasedWhenClosed = NO; f.w.title = @"Tannhauser Gate Orchestra test"; [f.w orderFrontRegardless]; v->setFrame(&f); CHECK(v->attached((__bridge void*)f.w.contentView, kPlatformTypeNSView) == kResultTrue, "window attached, %d x %d", r.getWidth(), r.getHeight());
+    for (int i = 0; i < 100 && !(f.w.occlusionState & NSWindowOcclusionStateVisible); i++) spin(.05);
+    if (!(f.w.occlusionState & NSWindowOcclusionStateVisible)) { std::printf("The window is covered or the display is off, so the page does not draw. Run this again with the test window visible.\n"); v->removed(); return 3; }
+    WKWebView* web = pageIn(f.w.contentView); CHECK(web != nil, "page is there"); if (!web) return 1;
+    const auto js = [&](NSString* c) { __block NSString* o = nil; __block bool done = false; [web evaluateJavaScript:c completionHandler:^(id x, NSError* e) { o = e ? [NSString stringWithFormat:@"ERROR %@", e.userInfo] : [NSString stringWithFormat:@"%@", x]; done = true; }]; for (int i = 0; i < 600 && !done; i++) spin(.005); return std::string((o ?: @"no answer").UTF8String); };
+    const auto shot = [&](NSString* n) { __block bool done = false; [web takeSnapshotWithConfiguration:nil completionHandler:^(NSImage* i, NSError*) { if (i) { NSBitmapImageRep* b = [NSBitmapImageRep imageRepWithData:i.TIFFRepresentation]; [[b representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithFormat:@"%@%@.png", prefix, n] atomically:YES]; } done = true; }]; for (int i = 0; i < 600 && !done; i++) spin(.005); };
+    Synth syn(48000); std::vector<float> L(512), R(512); std::vector<int> cur; double t = 0; double loop = 0; int loops = 0;
+    const auto live = [&](double secs, const std::vector<int>& c, bool midi) { std::vector<Inst::N> ev; if (midi) { for (int k : cur) ev.push_back({0, k, false}); for (int k : c) ev.push_back({0, k, true}); } cur = c; syn.chord(c); for (double e = t + secs; t < e; t += 512. / 48000) { syn.run(L.data(), R.data(), 512); p.run(L.data(), R.data(), 512, ev); ev.clear(); const auto a = std::chrono::steady_clock::now(); spin(512. / 48000 * .8); loop += std::chrono::duration<double>(std::chrono::steady_clock::now() - a).count(); loops++; } };
+    live(1.5, {}, false); std::printf("      first message: %s\n", js(@"$('#msg').textContent").c_str());
+    js(@"window.errs=[];addEventListener('error',e=>errs.push(e.message));tab='Notes';{const d=dirty;buildAll();dirty=d}0");
+    live(3.5, PROG[0], false); std::printf("      listening: %s | keys %s\n", js(@"$('#msg').textContent").c_str(), js(@"chordNow.join(' ')").c_str());
+    live(3.5, PROG[1], true); CHECK(js(@"chordNow.join()") == "44,51,56,60,67" && js(@"$('#msg').textContent") == "Following your MIDI notes.", "MIDI chord shown on the keys");
+    CHECK(js(@"!!film") == "1" && js(@"rep.players.filter(q=>q.lev>1e-4).length") == "8", "film view running, all eight players sounding"); shot(@"_notes");
+    {   // a keyboard connected directly
+        const auto key = [](std::vector<uint8_t> b) { [NSNotificationCenter.defaultCenter postNotificationName:@"FOTestIn" object:nil userInfo:@{@"port": @"Launchkey MK4 61 MIDI Out", @"bytes": [NSData dataWithBytes:b.data() length:b.size()]}]; };
+        const std::vector<int> was = cur; live(.2, {}, true); key({0x90, 50, 90, 0xf8, 53, 80}); key({0x90, 57}); key({70, 0x99, 40, 99}); live(.6, {}, false); CHECK(js(@"chordNow.join()+$('#msg').textContent") == "50,53,57Following your keyboard." && js(@"$('#kbsel').selectedOptions[0].text") == "Launchkey MK4 61 (auto)", "the Launchkey plays the players directly, drum pads do not");
+        key({0xb0, 64, 127, 0x80, 50, 0, 53, 0, 57, 0}); live(.5, {}, false); const std::string held = js(@"chordNow.join()"); key({0xb0, 64, 0, 0x90, 60, 90}); live(.5, {}, false); CHECK(held == "50,53,57" && js(@"chordNow.join()") == "60", "its sustain pedal works");
+        js(@"$('#kbsel').value='KeyStep 37';$('#kbsel').onchange({target:$('#kbsel')});0"); live(.3, {}, false); key({0x90, 70, 90}); live(.5, was, true); CHECK(js(@"chordNow.join()") == "44,51,56,60,67", "choosing another keyboard lets go of the old one"); js(@"$('#kbsel').value='auto';$('#kbsel').onchange({target:$('#kbsel')});0");
+        CHECK(js(@"$('#xl').hidden+$('#xl').getAttribute('aria-pressed')") == "falsetrue", "Launch Control shown as connected");
+    }
+    {   // touching a player's control on the Launch Control selects that player
+        const auto cc = [&](int c, int v) { [NSNotificationCenter.defaultCenter postNotificationName:@"FOTestIn" object:nil userInfo:@{@"port": @"LCXL3 1 MIDI Out", @"bytes": [NSData dataWithBytes:std::array<uint8_t, 3>{0xb3, (uint8_t)c, (uint8_t)v}.data() length:3]}]; };
+        const auto lit = [&] { live(.15, cur, false); return js(@"sel+':'+[...document.querySelectorAll('#rows .row:not(.head)')].map((r,i)=>r.classList.contains('sel')?i:'').join('')"); };
+        const std::string a = lit(); cc(8, 60); const std::string b = lit(); cc(26, 60); cc(26, 62); const std::string c = lit(); cc(36, 60); const std::string d = lit(); CHECK(a == "0:0" && b == "3:3" && c == "5:5" && d == "7:7", "fader and encoders select their player (%s %s %s %s)", a.c_str(), b.c_str(), c.c_str(), d.c_str());
+        cc(43, 127); cc(43, 0); const std::string e = lit(); cc(43, 127); cc(43, 0); cc(46, 127); cc(46, 0); const std::string g = lit(); cc(46, 127); cc(46, 0); CHECK(e == "6:6" && g == "1:1", "solo and on/off buttons too (%s %s)", e.c_str(), g.c_str());
+        cc(13, 60); cc(13, 64); p.ctl->setParamNormalized(idOf(P("level", 4)), .5); live(1, cur, false); const std::string h = lit(); CHECK(h == "1:1", "master encoders, automation and answers to the unit do not (%s)", h.c_str());
+        js(@"document.querySelectorAll('#rows .row:not(.head)')[4].dispatchEvent(new PointerEvent('pointerdown'));dispatchEvent(new PointerEvent('pointerup'));0"); const std::string i = lit(); CHECK(i == "4:4", "the mouse still selects, and it stays (%s)", i.c_str()); p.ctl->setParamNormalized(idOf(mAlien), toNorm(def(mAlien), 0)); js(@"select(0);0"); live(.7, cur, false); p.h.begin = p.h.end = 0;
+    }
+    {   // Latch must look different on and off, also while the mouse is still on it after the click
+        const auto mouse = [&](NSEventType k) { const NSRect b = web.bounds; const std::string at = js(@"(r=>(r.x+r.width/2)+' '+(r.y+r.height/2))($('#latch').getBoundingClientRect())"); double x = 0, y = 0; std::sscanf(at.c_str(), "%lf %lf", &x, &y); const NSPoint q = [web convertPoint:NSMakePoint(x, web.isFlipped ? y : b.size.height - y) toView:nil]; return [NSEvent mouseEventWithType:k location:q modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:f.w.windowNumber context:nil eventNumber:1 clickCount:k == NSEventTypeMouseMoved ? 0 : 1 pressure:1]; };
+        const auto look = [&] { live(.3, cur, false); return js(@"[$('#latch').getAttribute('aria-pressed'),$('#latch').matches(':hover'),getComputedStyle($('#latch')).color].join(' ')"); };
+        const auto click = [&] { [web mouseMoved:mouse(NSEventTypeMouseMoved)]; [web mouseDown:mouse(NSEventTypeLeftMouseDown)]; [web mouseUp:mouse(NSEventTypeLeftMouseUp)]; };
+        const std::string a = look(); click(); const std::string b = look(); shot(@"_latch_off"); click(); const std::string c = look(); shot(@"_latch_on");
+        CHECK(a == "true false rgb(217, 166, 43)" && b == "false true rgb(163, 157, 144)" && c == "true true rgb(217, 166, 43)", "Latch looks on and off, also under the mouse (%s | %s | %s)", a.c_str(), b.c_str(), c.c_str()); live(.6, cur, false); p.h.begin = p.h.end = 0;
+    }
+    // click a player's name, its number, and the button
+    js(@"document.querySelectorAll('#rows .row:not(.head)')[2].querySelector('.nm').click();0"); live(.4, cur, false); const bool off = p.ctl->getParamNormalized(idOf(P("on", 2))) == 0; const int be = p.h.begin, en = p.h.end; live(1, cur, false); const std::string l1 = js(@"rep.players[2].lev<1e-3"), c1 = js(@"document.querySelectorAll('#rows .row:not(.head)')[2].classList.contains('off')");
+    js(@"document.querySelectorAll('#rows .row:not(.head)')[2].querySelector('.no').click();0"); live(.4, cur, false); CHECK(off && p.ctl->getParamNormalized(idOf(P("on", 2))) == 1 && l1 == "1" && c1 == "1" && be == 1 && en == 1, "clicking a name switches the player off, its number switches it on again");
+    // drag a shape: one gesture for the host
+    p.h.begin = p.h.end = 0; js(@"window.drag=(k,x,y)=>{const r=cv.getBoundingClientRect(),o={clientX:r.left+x,clientY:r.top+y,pointerId:1,bubbles:true};cv.setPointerCapture=()=>{};cv.dispatchEvent(new PointerEvent(k,o))};window.tg=tagPos.find(t=>t.i===1);drag('pointerdown',tg.x,tg.y);0");
+    for (int i = 1; i <= 5; i++) { js([NSString stringWithFormat:@"drag('pointermove',tg.x-%d,tg.y);0", i * 30]); live(.1, cur, false); } const int mid = p.h.end; js(@"drag('pointerup',tg.x-150,tg.y);0"); live(.3, cur, false);
+    const double pan = toPlain(def(P("pan", 1)), p.ctl->getParamNormalized(idOf(P("pan", 1)))); CHECK(pan < .15 && p.h.begin == p.h.end && p.h.begin >= 1 && p.h.begin <= 3 && mid == 0, "dragging a shape moves the player (0.40 to %.2f) as one gesture (%d parameters)", pan, p.h.begin);
+    // the host changes something
+    p.ctl->setParamNormalized(idOf(P("lp", 4)), toNorm(def(P("lp", 4)), 1000)); p.ctl->setParamNormalized(idOf(mAlien), toNorm(def(mAlien), .5)); live(.3, cur, false); CHECK(js(@"Math.round(S.players[4].lp)+' '+S.macros.alien") == "1000 0.5", "automation from the host moves the interface");
+    {   // wandering: its controls show only on a player that wanders, and Sync changes the time from seconds to note lengths
+        js(@"tab='Notes';buildAll();window.wc=i=>document.querySelectorAll('#rows .row:not(.head)')[i].querySelector('.ctl').children;0"); live(.3, cur, false);
+        const std::string a = js(@"[0,4].map(i=>[2,3,4].map(k=>getComputedStyle(wc(i)[k]).visibility[0]).join('')).join()"), b = js(@"[...wc(4)].slice(2).map(e=>e.innerText).join('|')"); CHECK(a == "hhh,vvv" && b == "4.0 s|Free|75%", "only wandering players show their timing (%s, %s)", a.c_str(), b.c_str()); shot(@"_wander");
+        const auto of = [&](const char* k) { const int i = P(k, 4); return toPlain(def(i), p.ctl->getParamNormalized(idOf(i))); }; js(@"wc(4)[3].click();0"); live(.3, cur, false); const std::string c = js(@"[...wc(4)].slice(2).map(e=>e.innerText).join('|')"); CHECK(c == "1 bar|Synced|75%" && of("wanderSync") == 1, "Sync switches to note lengths (%s)", c.c_str());
+        js(@"window.kd=(i,k)=>{const q=[...wc(4)[2].children].find(e=>!e.hidden).querySelector('canvas');for(let n=0;n<i;n++)q.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}))};kd(3,'ArrowDown');0"); live(.3, cur, false); const std::string d = js(@"wc(4)[2].innerText"); CHECK(d == "1/4" && of("wanderBeat") == 5, "one key press is one step (%s)", d.c_str()); shot(@"_wander_sync");
+        p.ctl->setParamNormalized(idOf(P("wanderSync", 4)), 0); p.ctl->setParamNormalized(idOf(P("notes", 0)), 1); live(.3, cur, false); const std::string e = js(@"wc(4)[3].innerText+' '+getComputedStyle(wc(0)[2]).visibility"); CHECK(e == "Free visible", "the host changes them too (%s)", e.c_str());
+        p.ctl->setParamNormalized(idOf(P("notes", 0)), .5); js(@"buildAll();0"); live(.3, cur, false);
+    }
+    // setups, held keys
+    p.h.restarts = 0; p.h.begin = 0; js(@"$('#preset').value='Glass choir';$('#preset').onchange({target:$('#preset')});tab='Filter';buildAll();0"); live(3, cur, false); CHECK(p.h.restarts == 1 && p.h.begin == 0 && (p.h.flags & kParamValuesChanged) && std::fabs(toPlain(def(mRoom), p.ctl->getParamNormalized(idOf(mRoom))) - 8) < 1e-6, "choosing a setup reaches the plugin in one go"); shot(@"_glass");
+    js(@"keyEl[48].click();keyEl[52].click();0"); live(.6, cur, false); CHECK(js(@"chordNow.join()+$('#release').hidden") == "48,52false", "clicked keys hold notes"); MemoryStream st; p.comp->getState(&st); js(@"$('#release').click();0"); live(.4, cur, false); CHECK(js(@"chordNow.join()") == "44,51,56,60,67", "releasing them returns to MIDI");
+    { Inst q(m); st.seek(0, IBStream::kIBSeekSet, nullptr); q.comp->setState(&st); IPtr<IPlugView> w2 = owned(q.ctl->createView(ViewType::kEditor)); CHECK(w2 != nullptr, "second instance from the saved state"); }
+    for (NSString* tb in @[@"Notes", @"Character", @"Grains", @"Filter", @"Space", @"Timing"]) { const std::string o = js([NSString stringWithFormat:@"tab='%@';buildAll();[...document.querySelectorAll('#rows .kn,#rows .step,#rows .nm')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent+' '+e.scrollWidth+'>'+e.clientWidth).join()+' '+(document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth)", tb]); if (o != " false") CHECK(false, "layout in %s: %s", tb.UTF8String, o.c_str()); }
+    js(@"window.webkit.messageHandlers.fo.postMessage({size:[1400]});0"); live(1.5, PROG[2], true); CHECK(f.resized >= 1 && js(@"innerWidth+'x'+innerHeight") == "1400x1109", "resizing works"); js(@"$('#preset').value='Full orchestra';$('#preset').onchange({target:$('#preset')});tab='Space';buildAll();0"); live(4, cur, false); shot(@"_large");
+    const std::string fps = js(@"window.fc=0;(function k(){fc++;requestAnimationFrame(k)})();0"); live(2, cur, false); std::printf("      %s pictures in 2 s; page errors: [%s]\n", js(@"fc").c_str(), js(@"errs.join('; ')").c_str()); CHECK(js(@"errs.length") == "0", "no page errors");
+    // close and open again
+    v->removed(); v->setFrame(nullptr); v = nullptr; spin(.3); v = owned(p.ctl->createView(ViewType::kEditor)); v->getSize(&r); v->setFrame(&f); v->attached((__bridge void*)f.w.contentView, kPlatformTypeNSView); live(1.5, cur, false); web = pageIn(f.w.contentView);
+    { const std::string now = js(@"presetName+chordNow.join()"); CHECK(web && r.getWidth() == 1400 && now == "Full orchestra41,53,56,60,63", "closing and reopening keeps size, setup and notes (%d, %s)", r.getWidth(), now.c_str()); } v->removed(); v->setFrame(nullptr); v = nullptr; spin(.2); [f.w close]; std::printf("%d failed\n", fails); return fails;
+}

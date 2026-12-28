@@ -1,0 +1,20 @@
+<script id="dsp" type="text/plain">
+//@@DSP@@
+class OrchestraNode extends AudioWorkletProcessor {
+  constructor() {
+    super(); this.o = new Orchestra(sampleRate); this.c = 0;
+    this.port.onmessage = ({ data: d }) => {
+      if (d.state) this.o.setState(d.state);
+      if (d.chord) this.o.chord(d.chord);
+      if (d.synth) this.o.synthChord(d.synth);
+    };
+  }
+  process(inp, out) {
+    const i = inp[0] || [], o = out[0];
+    this.o.process(i[0], i[1], o[0], o[1]);
+    if (++this.c % 12 === 0) this.port.postMessage(this.o.report());
+    return true;
+  }
+}
+registerProcessor('orchestra', OrchestraNode);
+</script>
