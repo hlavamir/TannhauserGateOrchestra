@@ -1,5 +1,9 @@
 # Changes
 
+## 1.1.0 (2026-12-28)
+
+- Store and Restore: keep the current state with one click and come back to it later, also after reopening your song. Keyboard, Latch and Launch Control XL 3 moved under the keys, with the version number on the right. Setups moved up beside the logo.
+
 ## 1.0.2 (2026-12-28)
 
 - The picture's frequency grid follows the octaves of A: 27.5, 55, 110, 220, 440 Hz and so on.
