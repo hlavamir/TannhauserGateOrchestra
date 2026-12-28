@@ -1,5 +1,9 @@
 # Changes
 
+## 1.2.0 (2026-12-28)
+
+- Chord changes are fluid: old notes fade out under the new ones (new Release knob in the Timing tab), players whose note stays the same play on, and short gaps are bridged. The sound engine needs about 40% less processor time and the window about a third less, or two thirds less in silence. Narrower margins and a slightly larger picture. The menu no longer offers "Random", which was only the name for Surprise me.
+
 ## 1.1.0 (2026-12-28)
 
 - Store and Restore: keep the current state with one click and come back to it later, also after reopening your song. Keyboard, Latch and Launch Control XL 3 moved under the keys, with the version number on the right. Setups moved up beside the logo.
