@@ -113,7 +113,7 @@ $('#rand').onclick = () => {
 
 // ---------- stage ----------
 const cv = $('#stage'), g = cv.getContext('2d'); let W = 0, H = 0; const F0 = 24, F1 = 18000, BZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000];
-const PX = 88, RT = 54, TOP = 24, BOT = 42, SPAN = () => H - TOP - BOT;      // room around the grid
+const PX = 62, RT = 62, TOP = 30, BOT = 46, SPAN = () => H - TOP - BOT;      // room around the grid
 const fy = f => H - BOT - SPAN() * Math.log(f / F0) / Math.log(F1 / F0), yf = y => F0 * Math.pow(F1 / F0, (H - BOT - y) / SPAN()), px = x => PX + (W - PX - RT) * (x + 1) / 2, xp = x => (x - PX) / (W - PX - RT) * 2 - 1;
 const box = (i, live) => { const p = S.players[i], q = live && rep && playing ? rep.players[i] : null, c = px(q ? q.pan : p.pan), hw = 13 + p.width * (W - PX) * .3; return { c, l: c - hw, r: c + hw, t: fy(Math.max(q ? q.lp : p.lp, p.hp * 1.05)), b: fy(p.hp), hw }; };
 function frame() {
@@ -121,12 +121,13 @@ function frame() {
   const d = Math.min(4, (devicePixelRatio || 1) * SCALE), cw = cv.clientWidth, ch = cv.clientHeight, bw = Math.round(cw * d), bh = Math.round(ch * d); if (bw !== cv.width || bh !== cv.height) { cv.width = bw; cv.height = bh; } W = cw; H = ch;
   const solo = S.players.some(p => p.solo && p.on), act = i => S.players[i].on && (!solo || S.players[i].solo); if (film) light(act);
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.font = FONT; g.textBaseline = 'middle';
-  // measuring grid: one line per octave and per quarter of the stereo field
-  g.lineWidth = 1; g.strokeStyle = 'rgba(230,223,206,.13)'; g.fillStyle = 'rgba(230,223,206,.62)'; g.textAlign = 'right';
-  const snap = v => Math.round(v) + .5; g.beginPath();
-  for (const [f, s] of [[31, '31 Hz'], [62, '62'], [125, '125'], [250, '250'], [500, '500'], [1000, '1 kHz'], [2000, '2'], [4000, '4'], [8000, '8'], [16000, '16']]) { const y = snap(fy(f)); g.moveTo(px(-1), y); g.lineTo(px(1), y); g.fillText(s, PX - 28, y); }
-  for (let x = -1; x <= 1; x += .25) { g.moveTo(snap(px(x)), fy(16000)); g.lineTo(snap(px(x)), fy(31)); } g.stroke();
-  g.textAlign = 'center'; g.fillText('Left', px(-1), H - 21); g.fillText('Centre', px(0), H - 21); g.fillText('Right', px(1), H - 21);
+  // measuring grid: one line per octave and per quarter of the stereo field, the outline and the centre a little clearer
+  const snap = v => Math.round(v) + .5, L = snap(px(-1)), R = snap(px(1)), T = snap(fy(16000)), U = snap(fy(31)), M = snap(px(0));
+  const lines = (a, l) => { g.strokeStyle = `rgba(230,223,206,${a})`; g.beginPath(); for (const [x, y, u, v] of l) { g.moveTo(x, y); g.lineTo(u, v); } g.stroke(); };
+  g.lineWidth = 1; lines(.1, [...OCTAVES.slice(1, -1).map(([f]) => [L, snap(fy(f)), R, snap(fy(f))]), ...[-.75, -.5, -.25, .25, .5, .75].map(x => [snap(px(x)), T, snap(px(x)), U])]);
+  lines(.2, [[L, T, R, T], [L, U, R, U], [L, T, L, U], [R, T, R, U], [M, T, M, U]]);
+  g.font = SMALL; g.fillStyle = 'rgba(230,223,206,.6)'; g.textAlign = 'right'; for (const [f, t] of OCTAVES) g.fillText(t, L - 10, snap(fy(f)));
+  const under = U + 16; g.fillText('Hz', L - 10, under); g.textAlign = 'left'; g.fillText('Left', L, under); g.textAlign = 'center'; g.fillText('Centre', M, under); g.textAlign = 'right'; g.fillText('Right', R, under); g.font = FONT;
   const order = [...S.players.keys()].sort((a, b) => area(b) - area(a)); let worst = 0;
   if (!film) for (const i of order) { const B = box(i, true); g.globalAlpha = act(i) ? .1 + .6 * lim(loud(i), 0, 1) : .04; g.fillStyle = col(i); g.beginPath(); g.ellipse(B.c, (B.t + B.b) / 2, B.hw, Math.max(3, (B.b - B.t) / 2), 0, 0, 7); g.fill(); g.globalAlpha = 1; }
   for (const i of order) {
@@ -147,7 +148,8 @@ function frame() {
   if (rep) meters.forEach((m, i) => { m.style.transform = `scaleX(${lim((20 * Math.log10(rep.players[i].lev + 1e-6) + 60) / 42, 0, 1)})`; });
   requestAnimationFrame(frame);
 }
-const FONT = '500 11.5px "Avenir Next","Helvetica Neue",system-ui,sans-serif';
+const FONT = '500 11.5px "Avenir Next","Helvetica Neue",system-ui,sans-serif', SMALL = FONT.replace('11.5', '9.5');
+const OCTAVES = [[31, '31'], [62, '62'], [125, '125'], [250, '250'], [500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k'], [16000, '16k']];
 const loud = i => rep ? (20 * Math.log10(rep.players[i].lev + 1e-6) + 60) / 42 : 0;
 let film = null, glow = Array.from({ length: 8 }, () => new Float32Array(8)), dim = new Float32Array(8);
 const lin = h => [1, 3, 5].map(k => Math.pow(parseInt(h.slice(k, k + 2), 16) / 255, 2.2)), LA = LIGHT.flatMap(x => lin(x[0])), LB = LIGHT.flatMap(x => lin(x[1]));
