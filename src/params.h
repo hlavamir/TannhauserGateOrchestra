@@ -39,7 +39,8 @@ inline constexpr Def PLAYER[] = {
     {"pan", "Position", -1, 1, kLin, uPan}, {"width", "Width", 0, 1, kLin, uPct}, {"distance", "Distance", 0, 1, kLin, uPct}, {"panRate", "Pan LFO speed", .01, 4, kLog, uRate}, {"panDepth", "Pan LFO depth", 0, 1, kLin, uPct},
     {"swell", "Swell", .01, 8, kLog, uSec}, {"entry", "Late entry", 0, 4, kLin, uSec}, {"drift", "Come and go", 0, 1, kLin, uPct},
     {"wanderTime", "Wander time", .1, 30, kLog, uSec}, {"wanderSync", "Wander sync", 0, 1, kSwitch, uNone}, {"wanderBeat", "Wander time synced", 0, NBEAT - 1, kChoice, uNone}, {"wanderChance", "Wander chance", 0, 1, kLin, uPct},
-    {"release", "Release", .1, 10, kLog, uSec}};
+    {"release", "Release", .1, 10, kLog, uSec},
+    {"wanderOrder", "Wander pattern", 0, NORDER - 1, kChoice, uNone}};
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
 enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange };      // first of each group
 enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21 };
@@ -54,6 +55,8 @@ inline const char* const CH_NOTES[] = {"All notes", "Highest", "Lowest", "Middle
 inline const char* const CH_BODY[] = {"None", "Giant string", "Bowed metal", "Glass", "Choir", "Breath"};
 
 inline const char* const CH_BEAT[] = {"1/16", "1/8T", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1 bar", "2 bars", "4 bars", "8 bars"};      // T: triplet, D: dotted
+inline const char* const CH_ORDER[] = {"Random", "Up", "Down", "Up Down", "Down Up", "Converge", "Diverge", "Played"};
+static_assert(sizeof CH_ORDER / sizeof *CH_ORDER == NORDER);
 static_assert(sizeof CH_BEAT / sizeof *CH_BEAT == NBEAT);
 
 constexpr double NOGLIDE = .0105;      // the lowest position of the glide knob is off
@@ -65,7 +68,7 @@ inline int ixOf(uint32_t id) {
     const int p = (int)(id / 100) - 1, q = id % 100; return p >= 0 && p < NP && q < NQ ? NM + p * NQ + q : -1;
 }
 inline const char* const* choices(const Def& d, int& n) {
-    const std::string k = d.key; n = (int)(d.hi - d.lo) + 1; return k == "source" ? CH_SOURCE : k == "sound" ? CH_SOUND : k == "wave" || k == "wave2" ? CH_WAVE : k == "notes" ? CH_NOTES : k == "wanderBeat" ? CH_BEAT : CH_BODY;
+    const std::string k = d.key; n = (int)(d.hi - d.lo) + 1; return k == "source" ? CH_SOURCE : k == "sound" ? CH_SOUND : k == "wave" || k == "wave2" ? CH_WAVE : k == "notes" ? CH_NOTES : k == "wanderBeat" ? CH_BEAT : k == "wanderOrder" ? CH_ORDER : CH_BODY;
 }
 inline double toPlain(const Def& d, double n) {
     n = clampd(n, 0, 1);
@@ -110,7 +113,7 @@ template <class F> void toSettings(F&& v, Settings& s) {
         p.on = n() > .5; p.solo = n() > .5; p.level = n(); p.notes = (int)n(); p.octave = (int)n(); p.body = (int)n(); p.amount = n(); p.ring = n(); p.tone = n();
         p.size = n(); p.density = n(); p.delay = n(); p.spray = n(); p.reverse = n(); p.feedback = n(); p.hp = n(); p.lp = n(); p.res = n(); p.lfoRate = n(); p.lfoDepth = n();
         p.pan = n(); p.width = n(); p.distance = n(); p.panRate = n(); p.panDepth = n(); p.swell = n(); p.entry = n(); p.drift = n();
-        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n();
+        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1);
     }
 }
 

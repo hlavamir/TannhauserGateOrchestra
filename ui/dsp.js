@@ -102,7 +102,7 @@ class Player {
     this.dl = 0; this.dr = 0; this.eF = 0; this.lvlG = 1;
     this.sw = 0; this.wait = 0; this.low = 1; this.hold = 0; this.moved = false; this.rise = 1; this.from = 0; this.begin = 0; this.gone = 0;      // tape position of the last change of notes and the one before; how much of them left
     this.ph = Math.random(); this.pph = Math.random(); this.drift = Math.random() * TAU;
-    this.wander = (Math.random() * 97) | 0; this.wanderT = 0; this.step = 0; this.stepLen = 0; this.level = 0; this.on = 0;
+    this.wander = (Math.random() * 97) | 0; this.turn = 0; this.start = -512000; this.wanderT = 0; this.step = 0; this.stepLen = 0; this.level = 0; this.on = 0;
     this.hp = 40; this.lp = 8000; this.pan = 0; this.w = .5; this.dist = .3; this.g = 0; this.amt = 0;
     this.notes = [];
     this.k = 0.6 + 0.8 * ((i * 5 + 3) % 8) / 7;       // how strongly this player follows the macros
@@ -156,7 +156,7 @@ class Orchestra {
     this.len = len; this.mask = len - 1; this.w = 0;
     this.p = []; for (let i = 0; i < NP; i++) this.p.push(new Player(sr, i, len));
     this.synth = new PadSynth(sr); this.room = new Room(sr);
-    this.bends = new Float64Array(len / BLOCK * 2).fill(1); this.crooked = -2 * len; this.slides = Array(128).fill(STAY); this.now = 1;      // bend at every block border of the tape; when it was last bent; bend in the middle of this block
+    this.bends = new Float64Array(len / BLOCK * 2).fill(1); this.crooked = -2 * len; this.slides = Array(128).fill(STAY); this.pressed = new Uint32Array(128); this.presses = 0; this.now = 1;      // bend at every block border of the tape; when it was last bent; bend in the middle of this block
     this.notes = []; this.state = null; this.inEnv = 0; this.inSlow = 0; this.idle = 1; this.quiet = 1;
     this.sl = new Float32Array(BLOCK); this.srr = new Float32Array(BLOCK);
     this.rl = new Float32Array(BLOCK); this.rr = new Float32Array(BLOCK);
@@ -183,9 +183,10 @@ class Orchestra {
     const off = this.notes.length > 0; this.notes = s;
     for (const p of this.p) {
       const q = this.state.players[p.i]; if (p.notes.length && s.includes(p.notes[0])) p.wander = s.indexOf(p.notes[0]);      // a wanderer stays on its note if it can
+      const rung = p.hold > .03, anew = off ? this.idle : !rung; if (anew && s.length) p.start = this.w;
+      if (q.wanderOrder !== 'random' && s.length && this.landing(p)) { p.turn = 0; p.wander = this.seat(q.wanderOrder, 0); p.wanderT = q.wanderTime; }      // a pattern begins at its beginning, even if the fingers land one by one
       const now = this.pick(p, q.notes), left = s.length ? p.notes.filter(n => !now.includes(n)).length : p.notes.length, fresh = s.length ? now.filter(n => !p.notes.includes(n)).length : 0;
-      const rung = p.hold > .03, anew = off ? this.idle : !rung;
-      if (left || fresh) p.moved = false;
+      if (left || fresh) p.moved = off && this.landing(p);
       if (off && left && !this.gap) { p.begin = p.from; p.from = this.w; p.gone = left / p.notes.length; p.hold = Math.max(p.hold, p.sw); }
       if (!s.length) continue;
       const share = anew ? 1 : fresh / now.length, low = 1 - .65 * share, wait = q.entry * Math.random() * .3 + q.entry * .85 + Math.max(0, this.state.macros.swell) * p.k * 1.4;
@@ -203,7 +204,30 @@ class Orchestra {
       const len = BEATS[q.wanderBeat] * (q.wanderBeat >= BARS ? this.bar / 4 : 1), s = Math.floor(this.beat / len + 1e-6);
       due = len === p.stepLen && s !== p.step; p.step = s; p.stepLen = len;
     } else { p.stepLen = 0; p.wanderT = Math.min(p.wanderT, q.wanderTime * 1.5) - this.dt; if (p.wanderT <= 0) { due = true; p.wanderT = q.wanderTime * (.5 + Math.random()); } }
-    if (due && Math.random() < q.wanderChance && n > 1) { p.wander = (p.wander % n + 1 + Math.floor(Math.random() * (n - 1))) % n; p.moved = true; }
+    if (due && Math.random() < q.wanderChance && n > 1) { p.wander = q.wanderOrder !== 'random' ? this.onward(p, q.wanderOrder) : (p.wander % n + 1 + Math.floor(Math.random() * (n - 1))) % n; p.moved = true; }
+  }
+
+  // The fingers of a first chord land one by one. For 80 ms a note the player only passes through does not count: it stops instead of being released.
+  landing(p) { return this.w - p.start < .08 * this.sr; }
+
+  // Step k of a pattern, as a place in the chord counted from below.
+  seat(order, k) {
+    const v = this.notes, n = v.length, P = this.pressed;
+    switch (order) {
+      case 'down': return n - 1 - k;
+      case 'updown': return k < n ? k : 2 * n - 2 - k;
+      case 'downup': return k < n ? n - 1 - k : k - n + 1;
+      case 'diverge': k = n - 1 - k;      // falls through
+      case 'converge': return k & 1 ? n - 1 - (k >> 1) : k >> 1;
+      case 'played': return [...v.keys()].sort((a, b) => P[v[a]] - P[v[b]] || a - b)[k];
+      default: return k;
+    }
+  }
+  // The next step. After a change of chord the player goes on from the note it is on.
+  onward(p, order) {
+    const n = this.notes.length, len = order === 'updown' || order === 'downup' ? 2 * n - 2 : n; let k = p.turn % len;
+    for (let i = 0; i < len && this.seat(order, k) !== p.wander % n; i++) k = (k + 1) % len;
+    p.turn = (k + 1) % len; return this.seat(order, p.turn);
   }
 
   pick(p, mode) {
@@ -221,6 +245,8 @@ class Orchestra {
   bend(from, to) { const b = this.w / BLOCK, m = this.bends.length - 1; this.bends[b & m] = from; this.bends[(b + 1) & m] = to; if (from !== 1 || to !== 1) this.crooked = this.w; }
   // A note of the input starts off semitones away from its pitch and slides there within secs. Call it before chord().
   glide(note, off, secs, ahead) { this.slides[note] = { off, k: GLIDE / Math.max(.001, secs), at: this.w + ahead }; }
+  // A key goes down: only needed for the pattern "Played". Call it before chord().
+  press(note) { this.pressed[note] = ++this.presses; }
   bent(pos) { const b = pos / BLOCK, i = Math.floor(b), m = this.bends.length - 1, a = this.bends[i & m]; return a + (this.bends[(i + 1) & m] - a) * (b - i); }
   hertz(note, s, at) { return mtof(note + (s.off ? s.off * Math.exp(-s.k * Math.max(0, at - s.at) / this.sr) : 0)) * this.now; }      // at: tape position
 
@@ -407,7 +433,7 @@ class Orchestra {
     else if (want && to.note !== p.tone.note) {
       let b = p.old[0]; for (const o of p.old) if (o.g < b.g) b = o;
       if (b.g > 0) b.cut = true;                            // all in use: end the quietest first
-      else { b.x.set(p.fo); p.fo.fill(0); b.tone = p.tone; b.g = 1; b.cut = false; b.brief = p.moved; p.tone = to; }
+      else { b.x.set(p.fo); p.fo.fill(0); b.tone = p.tone; b.g = 1; b.cut = this.landing(p); b.brief = p.moved; p.tone = to; }
     }
     const L = p.x, R = p.ol; L.set(gl); R.set(gr);
     for (let i = 0; i < N; i++) { const d = 1 - m0 - (m1 - m0) * i / N; gl[i] = L[i] * d; gr[i] = R[i] * d; }

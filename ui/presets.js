@@ -2,7 +2,7 @@
 const NAMES = ['Floor', 'Low brass', 'Cellos', 'Voices', 'Metal', 'Glass', 'High strings', 'Air'];
 const BASE = { on: true, solo: false, level: .7, notes: 'all', octave: 0, body: 'none', amount: .6, ring: 1.5, tone: .5,
   size: 220, density: 4, delay: .1, spray: .15, reverse: 0, feedback: 0, hp: 40, lp: 6000, res: .1, lfoRate: .1, lfoDepth: .3,
-  pan: 0, width: .4, panRate: .06, panDepth: 0, distance: .35, swell: 1, entry: 0, drift: .2, wanderTime: 4, wanderSync: 0, wanderBeat: 8, wanderChance: .75, release: 4 };
+  pan: 0, width: .4, panRate: .06, panDepth: 0, distance: .35, swell: 1, entry: 0, drift: .2, wanderTime: 4, wanderSync: 0, wanderBeat: 8, wanderChance: .75, wanderOrder: 'random', release: 4 };
 const MACROS = { alien: 0, motion: 0, swell: 0, distance: 0, room: 5, guard: .7, mix: 1, volume: .8, film: .8 };
 // The instrument inside. Belongs to the plugin only; choosing a setup leaves it alone.
 const SOUND = { sound: 'synth', wave: 'saw', wave2: 'square', pitch2: -12, detune: 12, blend: .35, sub: .25, noise: 0, synCut: 1800, synRes: .15, synEnv: 1.5, synA: .03, synD: 1.5, synS: .75, synR: .6, synVel: .5, synLevel: .8,

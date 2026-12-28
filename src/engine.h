@@ -29,6 +29,8 @@ enum Notes { kAll, kHigh, kLow, kMid, kWander };
 // How often a synced wanderer may move, in quarter notes. The last four are bars.
 constexpr int NBEAT = 12, BARS = 8;
 constexpr double BEATS[NBEAT] = {.25, 1. / 3, .5, 2. / 3, .75, 1, 1.5, 2, 4, 8, 16, 32};
+// In which order a wanderer goes through the chord.
+enum Order { kRandom, kUp, kDown, kUpDown, kDownUp, kConverge, kDiverge, kPlayed, NORDER };
 enum BodyType { kNone, kString, kMetal, kGlass, kChoir, kBreath };
 
 struct Body { bool comb; double noise; double r[PARTIALS], g[PARTIALS]; double damp; bool vowel, brief; };
@@ -47,7 +49,7 @@ struct PlayerSet {
     double level = .7, amount = .6, ring = 1.5, tone = .5, size = 220, density = 4, delay = .1, spray = .15, reverse = 0, feedback = 0,
            hp = 40, lp = 6000, res = .1, lfoRate = .1, lfoDepth = .3, pan = 0, width = .4, panRate = .06, panDepth = 0, distance = .35,
            swell = 1, entry = 0, drift = .2, wanderTime = 4, wanderChance = .75, release = 4;
-    bool wanderSync = false; int wanderBeat = BARS;
+    bool wanderSync = false; int wanderBeat = BARS, wanderOrder = kRandom;
 };
 struct Settings {
     double alien = 0, motion = 0, swell = 0, distance = 0, room = 5, guard = .7, mix = 1, volume = .8;
@@ -100,7 +102,8 @@ struct Player {
     double E[NB], db[NB], tdb[NB];
     double bm[NB], bg, bodyDry, bodyWet, res, resG, lv, fb, mixv[5]; bool warm;      // last block's values, so that every change glides
     double dl, dr, eF, lvlG, sw, wait, low, hold, rise, ph, pph, drift, wanderT, step, stepLen, level, on, hp, lp, pan, w, dist, g, amt, k;
-    int wander; bool moved; NoteList notes; int64_t from, begin; double gone;      // from, begin: tape position of the last change of notes and the one before; gone: how much of them left
+    int wander, turn; int64_t start; bool moved;      // wander: which note of the chord, turn: how far through its pattern, start: tape position of its last fresh start
+     NoteList notes; int64_t from, begin; double gone;      // from, begin: tape position of the last change of notes and the one before; gone: how much of them left
 
     void reset(int idx, size_t len, int comb, Rng& rnd) {
         i = idx; bl.assign(len, 0); br.assign(len, 0); ng = 0; next = 0;
@@ -112,7 +115,7 @@ struct Player {
         hpf = lpf = Svf2();
         for (int b = 0; b < NB; b++) { an[b] = Svf(); eq[b] = Svf2(); E[b] = db[b] = tdb[b] = 0; }
         dl = dr = eF = sw = wait = hold = wanderT = step = stepLen = level = on = pan = g = amt = 0; lvlG = low = rise = 1; moved = false; from = begin = 0; gone = 0;
-        ph = rnd(); pph = rnd(); drift = rnd() * TAU; wander = (int)(rnd() * 97);
+        ph = rnd(); pph = rnd(); drift = rnd() * TAU; wander = (int)(rnd() * 97); turn = 0; start = -MAXBLOCK * 1000;
         hp = 40; lp = 8000; w = .5; dist = .3; notes.n = 0;
         k = .6 + .8 * ((i * 5 + 3) % 8) / 7;       // how strongly this player follows the macros
     }
@@ -178,7 +181,7 @@ class Orchestra {
         size_t len = 1; while (len < 5.4 * sr) len *= 2;
         tape = (int64_t)len; mask = tape - 1; w = 0; comb = 4096 * scale;
         for (int i = 0; i < NP; i++) p[i].reset(i, len, comb, rnd);
-        room.prepare(sr, scale); bends.assign((size_t)(tape / N * 2), 1.); crooked = -2 * tape; for (auto& s : slides) s = Slide();
+        room.prepare(sr, scale); bends.assign((size_t)(tape / N * 2), 1.); crooked = -2 * tape; for (auto& s : slides) s = Slide(); std::fill(pressed, pressed + 128, 0u); presses = 0;
         notes.n = 0; inEnv = inSlow = 0; idle = true; quiet = 1; out = 1; dry = 0; wet = 1; peak = 0; dt = N / sr; beat = 0; fast = ref = 0; lev = 1e-6; gap = true; rise = 0;
         for (int b = 0; b < NB; b++) { bandW[b] = svfc(BAND_HZ[b], 1.2); eqg[b] = std::tan(PI * std::min(BAND_HZ[b], sr * .45) / sr); }
         for (int i = 0; i <= 2048; i++) hann[i] = (float)(.5 - .5 * std::cos(TAU * i / 2048));
@@ -198,8 +201,10 @@ class Orchestra {
         for (auto& q : p) {
             const PlayerSet& set = st.players[q.i]; NoteList now; int left = 0, fresh = 0; const bool rung = q.hold > .03, anew = off ? idle : !rung;
             if (q.notes.n) for (int i = 0; i < s.n; i++) if (s.v[i] == q.notes.v[0]) q.wander = i;      // a wanderer stays on its note if it can
+            if (anew && s.n) q.start = w;
+            if (set.wanderOrder && s.n && landing(q)) { q.turn = 0; q.wander = seat(set.wanderOrder, 0); q.wanderT = set.wanderTime; }      // a pattern begins at its beginning, even if the fingers land one by one
             pick(q, set.notes, now); if (!s.n) left = q.notes.n; else { for (int i = 0; i < q.notes.n; i++) left += !now.has(q.notes.v[i]); for (int i = 0; i < now.n; i++) fresh += !q.notes.has(now.v[i]); }
-            if (left || fresh) q.moved = false;
+            if (left || fresh) q.moved = off && landing(q);
             if (off && left && !gap) { q.begin = q.from; q.from = w - (int64_t)std::floor(late * sr); q.gone = (double)left / q.notes.n; q.hold = std::max(q.hold, q.sw); }
             if (!s.n || !restart) continue;
             const double share = anew ? 1 : (double)fresh / now.n, low = 1 - .65 * share, e = set.entry, wait = e * rnd() * .3 + e * .85 + std::max(0., st.swell) * q.k * 1.4;
@@ -213,6 +218,9 @@ class Orchestra {
     void bend(double from, double to) { const int64_t b = w / N, m = (int64_t)bends.size() - 1; bends[b & m] = from; bends[(b + 1) & m] = to; if (from != 1 || to != 1) crooked = w; }
     // A note of the input starts off semitones away from its pitch and slides there within secs. ahead: where in the next block it starts. Call it before chord().
     void glide(int note, double off, double secs, int ahead) { if (note >= 0 && note < 128) slides[note] = {off, GLIDE / std::max(.001, secs), w + ahead}; }
+
+    // A key goes down: only needed for the pattern "Played". Call it before chord().
+    void press(int note) { if (note >= 0 && note < 128) pressed[note] = ++presses; }
 
     // One block of exactly N samples. Input and output must not overlap.
     void process(const float* inL, const float* inR, float* outL, float* outR, const Settings& st) {
@@ -255,7 +263,7 @@ class Orchestra {
     }
     double sr = 48000, rs = 1, dt = 0, inSlow = 0, quiet = 1, out = 1, dry = 0, wet = 1, slow = .002, rel = 6e-5, eqg[NB];
     int64_t tape = 0, mask = 0, w = 0; double fast = 0, ref = 0, lev = 1e-6; bool gap = true; int64_t rise = 0; int comb = 4096; bool idle = true;
-    std::vector<double> bends; int64_t crooked = 0; Slide slides[128]; double now = 1;      // bend at every block border of the tape; when it was last bent; bend in the middle of this block
+    std::vector<double> bends; int64_t crooked = 0; Slide slides[128]; uint32_t pressed[128] = {}, presses = 0; double now = 1;      // bend at every block border of the tape; when it was last bent; bend in the middle of this block
     double bent(double pos) const { const double b = pos / N, f = std::floor(b); const int64_t i = (int64_t)f, m = (int64_t)bends.size() - 1; const double a = bends[i & m]; return a + (bends[(i + 1) & m] - a) * (b - f); }
     double hertz(int note, const Slide& s, double at) const { return mtof(note + (s.off ? s.off * std::exp(-s.k * std::max(0., at - (double)s.at) / sr) : 0)) * now; }      // at: tape position
     SvfC bandW[NB]; Rng rnd; Room room; float rl[MAXBLOCK], rr[MAXBLOCK], hann[2049];
@@ -271,7 +279,30 @@ class Orchestra {
             const double len = BEATS[q.wanderBeat] * (q.wanderBeat >= BARS ? bar / 4 : 1), s = std::floor(beat / len + 1e-6);
             due = len == p.stepLen && s != p.step; p.step = s; p.stepLen = len;
         } else { p.stepLen = 0; p.wanderT = std::min(p.wanderT, q.wanderTime * 1.5) - dt; if (p.wanderT <= 0) { due = true; p.wanderT = q.wanderTime * (.5 + rnd()); } }
-        if (due && rnd() < q.wanderChance && notes.n > 1) { p.wander = (p.wander % notes.n + 1 + (int)(rnd() * (notes.n - 1))) % notes.n; p.moved = true; }
+        if (due && rnd() < q.wanderChance && notes.n > 1) { p.wander = q.wanderOrder ? onward(p, q.wanderOrder) : (p.wander % notes.n + 1 + (int)(rnd() * (notes.n - 1))) % notes.n; p.moved = true; }
+    }
+
+    // The fingers of a first chord land one by one. For 80 ms a note the player only passes through does not count: it stops instead of being released.
+    bool landing(const Player& p) const { return (double)(w - p.start) < .08 * sr; }
+
+    // Step k of a pattern, as a place in the chord counted from below.
+    int seat(int order, int k) const {
+        const int n = notes.n;
+        switch (order) {
+            case kDown: return n - 1 - k;
+            case kUpDown: return k < n ? k : 2 * n - 2 - k;
+            case kDownUp: return k < n ? n - 1 - k : k - n + 1;
+            case kDiverge: k = n - 1 - k; [[fallthrough]];
+            case kConverge: return k & 1 ? n - 1 - k / 2 : k / 2;
+            case kPlayed: for (int i = 0; i < n; i++) { int before = 0; for (int j = 0; j < n; j++) before += pressed[notes.v[j]] < pressed[notes.v[i]] || (pressed[notes.v[j]] == pressed[notes.v[i]] && j < i); if (before == k) return i; } return 0;
+            default: return k;
+        }
+    }
+    // The next step. After a change of chord the player goes on from the note it is on.
+    int onward(Player& p, int order) const {
+        const int n = notes.n, len = order == kUpDown || order == kDownUp ? 2 * n - 2 : n; int k = p.turn % len;
+        for (int i = 0; i < len && seat(order, k) != p.wander % n; i++) k = (k + 1) % len;
+        p.turn = (k + 1) % len; return seat(order, p.turn);
     }
 
     void pick(Player& q, int mode, NoteList& o) const {
@@ -423,7 +454,7 @@ class Orchestra {
         else if (want && to.note != p.tone.note) {
             Old* b = &p.old[0]; for (auto& o : p.old) if (o.g < b->g) b = &o;
             if (b->g > 0) b->cut = true;                            // all in use: end the quietest first
-            else { std::copy(p.fo, p.fo + 32, b->x); std::fill(p.fo, p.fo + 32, 0.); b->tone = p.tone; b->g = 1; b->cut = false; b->brief = p.moved; p.tone = to; }
+            else { std::copy(p.fo, p.fo + 32, b->x); std::fill(p.fo, p.fo + 32, 0.); b->tone = p.tone; b->g = 1; b->cut = landing(p); b->brief = p.moved; p.tone = to; }
         }
         float *L = p.x, *R = p.ol; std::copy(gl, gl + N, L); std::copy(gr, gr + N, R);
         for (int i = 0; i < N; i++) { const double d = 1 - m0 - (m1 - m0) * i / N; gl[i] = (float)(L[i] * d); gr[i] = (float)(R[i] * d); }

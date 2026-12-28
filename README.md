@@ -44,6 +44,8 @@ The picture shows where every player sits, from left to right and from low to hi
 
 The tabs below set each player's notes, character, grains, filter, space and timing. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself.
 
+A wandering player works like an arpeggiator. **Pattern** sets the order: Random, Up, Down, Up Down, Down Up, Converge (from the outer notes inwards), Diverge (from the middle outwards) or Played (as you pressed the keys). Switch **Sync** on to move exactly on the beat, and set **Chance** to 100% to take every step.
+
 When you change chords, the old notes fade out under the new ones. **Release** in the Timing tab sets how long that takes for each player. A player whose note stays the same plays on, and a note that comes back while it is still fading rises again from there.
 
 ![The Character tab with the setup Glass choir](docs/character.jpg)

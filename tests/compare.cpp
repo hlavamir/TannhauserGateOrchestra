@@ -12,7 +12,7 @@ int main(int argc, char** argv) {
     for (int b = 0; b < h[0]; b++) {
         int32_t flags; if (std::fread(&flags, 4, 1, f) != 1) return 2;
         if (flags & 1) { if (std::fread(v.data(), 8, NPAR, f) != (size_t)NPAR) return 2; toSettings([&](int i) { return v[i]; }, s); }
-        if (flags & 8) { double x[4]; if (std::fread(x, 8, 4, f) != 4) return 2; o->glide((int)x[0], x[1], x[2], (int)x[3]); }
+        if (flags & 8) { double x[4]; if (std::fread(x, 8, 4, f) != 4) return 2; o->glide((int)x[0], x[1], x[2], (int)x[3]); int32_t n, k; if (std::fread(&n, 4, 1, f) != 1) return 2; while (n--) { if (std::fread(&k, 4, 1, f) != 1) return 2; o->press(k); } }
         if (flags & 2) { int32_t n; if (std::fread(&n, 4, 1, f) != 1 || n > MAXNOTES || std::fread(c.v, 4, n, f) != (size_t)n) return 2; c.n = n; o->chord(c, s); }
         if (flags & 4) { double x[2]; if (std::fread(x, 8, 2, f) != 2) return 2; o->bend(x[0], x[1]); }
         if (std::fread(io, 4, 512, f) != 512) return 2;

@@ -22,7 +22,19 @@ struct Song {      // two steady tones in, one wandering player out; finds the m
         return v;
     }
 };
+// Which notes does a wanderer with a pattern play, one per eighth note? The keys go down in the order 57, 48, 62, 53. None is an overtone of another.
+static void patternTest(VST3::Hosting::Module::Ptr m) {
+    const int KEY[4] = {57, 48, 62, 53}, UP[4] = {48, 53, 57, 62}; const std::vector<std::vector<int>> want = {{}, {0, 1, 2, 3}, {3, 2, 1, 0}, {0, 1, 2, 3, 2, 1}, {3, 2, 1, 0, 1, 2}, {0, 3, 1, 2}, {2, 1, 3, 0}, {2, 0, 3, 1}};
+    for (int order = 0; order < NORDER; order++) {
+        Song s(m); s.on = true; setP(s.p, P("wanderSync", 0), 1); setP(s.p, P("wanderBeat", 0), 2); setP(s.p, P("wanderOrder", 0), order); std::vector<float> L(441), R(441); double ph[4] = {}, at = 0; const int n = 13;
+        for (int b = 0; b * 441 < 12000 * n; b++) { std::vector<Inst::N> ev; for (int i = 0; i < 4; i++) if (b == i / 2) ev.push_back({i % 2 * 200, KEY[i], true}); for (int i = 0; i < 441; i++) { double x = 0; for (int k = 0; k < 4; k++) { ph[k] += mtof(UP[k]) / 48000; x += std::sin(TAU * ph[k]) * .1; } L[i] = R[i] = (float)x; }
+            s.c.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid | ProcessContext::kPlaying; s.c.tempo = 120; s.c.projectTimeMusic = at; at += 441 / 24000.; s.p.run(L.data(), R.data(), 441, ev); s.out.insert(s.out.end(), L.begin(), L.end()); }
+        std::vector<int> got; for (int k = 0; k < n; k++) { int best = 0; double most = 0; for (int q = 0; q < 4; q++) { double a = 0, b = 0; for (int i = 0; i < 4096; i++) { const double w = .5 - .5 * std::cos(TAU * i / 4096), v = s.out[(size_t)(k * 12000 + 7600 + i)] * w; a += v * std::cos(TAU * mtof(UP[q]) * i / 48000); b += v * std::sin(TAU * mtof(UP[q]) * i / 48000); } if (a * a + b * b > most) { most = a * a + b * b; best = q; } } got.push_back(best); }
+        std::string line; bool ok = true; for (int k = 0; k < n; k++) { line += std::to_string(got[(size_t)k] + 1); if (order) ok &= got[(size_t)k] == want[(size_t)order][(size_t)k % want[(size_t)order].size()]; else if (k) ok &= got[(size_t)k] != got[(size_t)k - 1]; } CHECK(ok, "pattern %s: notes %s, counted from the lowest", CH_ORDER[order], line.c_str());
+    }
+}
 int wanderTest(VST3::Hosting::Module::Ptr m) {
+    patternTest(m);
     const auto grid = [&](const char* what, Song& s, size_t from, double len, int want) {
         const auto v = s.changes(from); double lo = 1, hi = -1; for (size_t x : v) { const double b = s.beat[x] / len, late = (b - std::round(b)) * len * 60 / s.bpm; lo = std::min(lo, late); hi = std::max(hi, late); }      // low notes need about 30 ms to ring up, so all come a little late, but equally
         CHECK(std::abs((int)v.size() - want) <= 2 && lo > 0 && hi < .055 && hi - lo < .045, "%s: %d changes, heard %.0f to %.0f ms after the beat", what, (int)v.size(), lo * 1000, hi * 1000);
@@ -45,7 +57,7 @@ int wanderTest(VST3::Hosting::Module::Ptr m) {
     {   // a set saved before these settings existed: everything it holds comes back, the new ones start as the old behaviour
         Inst a(m); setP(a, P("level", 3), .33); setP(a, P("wanderTime", 3), 20); setP(a, P("wanderSync", 3), 1); a.go(48000); std::vector<float> z(512), y(512); a.run(z.data(), y.data(), 512); MemoryStream s; a.comp->getState(&s); const char* d = s.getData(); const int size = (int)s.getSize(); int32 count; memcpy(&count, d + 8, 4);
         std::vector<char> old(d, d + 12); int32 kept = 0; for (int i = 0; i < count; i++) { int32 id; memcpy(&id, d + 12 + i * 12, 4); if (id >= 100 && id % 100 >= 28) continue; old.insert(old.end(), d + 12 + i * 12, d + 24 + i * 12); kept++; } old.insert(old.end(), d + 12 + count * 12, d + size); memcpy(&old[8], &kept, 4);
-        Inst b(m); MemoryStream o(old.data(), (int)old.size()); const auto val = [&](const char* k) { const int i = P(k, 3); return toPlain(def(i), b.ctl->getParamNormalized(idOf(i))); }; const bool ok = b.comp->setState(&o) == kResultOk; CHECK(ok && count - kept == 40 && std::fabs(val("level") - .33) < 1e-6 && std::fabs(val("wanderTime") - 4) < 1e-6 && val("wanderSync") == 0 && std::fabs(val("wanderChance") - .75) < 1e-6, "a set from before opens as it was");
+        Inst b(m); MemoryStream o(old.data(), (int)old.size()); const auto val = [&](const char* k) { const int i = P(k, 3); return toPlain(def(i), b.ctl->getParamNormalized(idOf(i))); }; const bool ok = b.comp->setState(&o) == kResultOk; CHECK(ok && count - kept == 48 && val("wanderOrder") == kRandom && std::fabs(val("level") - .33) < 1e-6 && std::fabs(val("wanderTime") - 4) < 1e-6 && val("wanderSync") == 0 && std::fabs(val("wanderChance") - .75) < 1e-6, "a set from before opens as it was");
     }
     std::printf("%d failed\n", fails); return fails;
 }
