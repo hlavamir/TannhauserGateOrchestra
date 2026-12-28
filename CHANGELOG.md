@@ -1,5 +1,9 @@
 # Changes
 
+## 1.4.0 (2026-12-28)
+
+- Patterns for wandering players, like an arpeggiator: Up, Down, Up Down, Down Up, Converge, Diverge, Played, and Random as before. Choose them in the Notes tab.
+
 ## 1.3.0 (2026-12-28)
 
 - Glide for the synth: notes slide from the chord before to the new one. The pitch wheel bends the sound and all players with it, with an adjustable range. The name of the chord you play is shown under the keys.
