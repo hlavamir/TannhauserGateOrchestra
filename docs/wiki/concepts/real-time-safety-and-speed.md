@@ -31,7 +31,7 @@ Think of the block as a frame budget: 2.7 ms for the sound, again and again. Mea
 |---|---|
 | Sound engine | About 2.5 to 3.5% of one core. The slowest block took around 0.3 of 2.7 ms |
 | Synth | About 0.6% for a normal chord |
-| Open window | About twice as much as the sound in the same measurement, most of it for drawing. In [calm mode](../entities/visualizer.md#calm-mode), less than half of that |
+| Open window | About twice as much as the sound in the same measurement, most of it for drawing. In [calm mode](../entities/visualizer.md#calm-mode), about half of that |
 
 A music program's meter usually shows only the sound. The window works on other threads and the graphics processor, so it can't make the sound late, but it does use power. Close it when it isn't needed.
 
