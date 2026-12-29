@@ -1,5 +1,9 @@
 # Changes
 
+## 1.7.0 (2026-12-29)
+
+- Calm mode: when you leave the window open and don't touch it for half a minute, the picture slows down to save power. It is back at full speed as soon as you use the plugin.
+
 ## 1.6.0 (2026-12-29)
 
 - Support menu at the top right, with links to Ko-fi and to the plugin's page on GitHub.
