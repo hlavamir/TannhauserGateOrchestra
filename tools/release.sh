@@ -10,6 +10,7 @@ die() { echo "$1" >&2; exit 1; }
 KIND=$1; TEXT=$2; OLD=$(cat VERSION)
 [ -z "$(git status --porcelain)" ] || die "There are changes that are not committed. Commit them first."
 [ "$(git branch --show-current)" = main ] || die "Releases are made from main."
+git fetch -q origin main && git merge-base --is-ancestor origin/main HEAD || die "GitHub has changes that are missing here, or cannot be reached. Pull first."
 case $KIND in
   fix) NEW=$(echo "$OLD" | awk -F. '{print $1"."$2"."$3+1}');;
   feature) NEW=$(echo "$OLD" | awk -F. '{print $1"."$2+1".0"}');;
@@ -34,4 +35,4 @@ T=$(mktemp -d); ditto -x -k "$Z" "$T" && codesign --verify --deep --strict "$T/$
 awk -v v="## $NEW " 'index($0, v) == 1 {p = 1; next} /^## / {p = 0} p' CHANGELOG.md > build/notes.md
 printf '\nmacOS 11 or later, Apple silicon and Intel. Download the zip and follow Install.txt inside it.\n' >> build/notes.md
 if [ "$KIND" != current ]; then git commit -q -m "Version $NEW: $TEXT" VERSION CHANGELOG.md || die "Could not commit."; fi
-git tag -a "v$NEW" -m "Version $NEW" && git push -q origin main "v$NEW" && gh release create "v$NEW" "$Z" --title "$N $NEW" --notes-file build/notes.md --verify-tag
+git tag -a "v$NEW" -m "Version $NEW" && git push -q --atomic origin main "v$NEW" && gh release create "v$NEW" "$Z" --title "$N $NEW" --notes-file build/notes.md --verify-tag
