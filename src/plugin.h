@@ -46,6 +46,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     std::string keyboard(); void setKeyboard(const std::string& k);      // "auto", "off" or a MIDI input
     void store(); std::string restore(); std::string storedName();      // one remembered state to come back to. restore() returns what to tell the user
     bool wantPanel = true;
+    bool handled = false;                               // something on the Launch Control was moved; the window sets this back
     int picked = -1;                                    // player last touched on the Launch Control; the window selects it and sets this back
     void keyIn(uint8_t status, uint8_t a, uint8_t b);   // from the MIDI thread
     std::string setupName(); std::vector<int> heldKeys(); std::vector<int> notesNow();

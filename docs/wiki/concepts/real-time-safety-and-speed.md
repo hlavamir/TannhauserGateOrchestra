@@ -2,10 +2,11 @@
 title: "Real-time safety and speed"
 type: concept
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-29
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-29 21:08 hlavamir"
 ---
 
 # Real-time safety and speed
@@ -30,7 +31,7 @@ Think of the block as a frame budget: 2.7 ms for the sound, again and again. Mea
 |---|---|
 | Sound engine | About 2.5 to 3.5% of one core. The slowest block took around 0.3 of 2.7 ms |
 | Synth | About 0.6% for a normal chord |
-| Open window | About twice as much as the sound in the same measurement, most of it for drawing |
+| Open window | About twice as much as the sound in the same measurement, most of it for drawing. In [calm mode](../entities/visualizer.md#calm-mode), less than half of that |
 
 A music program's meter usually shows only the sound. The window works on other threads and the graphics processor, so it can't make the sound late, but it does use power. Close it when it isn't needed.
 
@@ -41,4 +42,4 @@ A music program's meter usually shows only the sound. The window works on other 
 - Left and right, and all resonators of a body, are calculated side by side, so the compiler can use the processor's vector units.
 - EQ bands of the [Space guard](../entities/space-guard.md) only run while they turn something down.
 - Players that are off, and the whole engine in silence, do nothing.
-- The [visualizer](../entities/visualizer.md) is drawn 30 instead of 60 times a second, and less in silence. This was the largest single saving.
+- The [visualizer](../entities/visualizer.md) is drawn 30 instead of 60 times a second, and less in silence or when nobody uses the plugin. This was the largest single saving.

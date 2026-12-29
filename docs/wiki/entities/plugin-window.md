@@ -7,6 +7,7 @@ schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-29 16:18 hlavamir"
+  - "2026-12-29 21:08 hlavamir"
 ---
 
 # Plugin window
@@ -22,7 +23,7 @@ The first prototype ran in a browser, and the interface was good enough to keep.
 | Direction | What |
 |---|---|
 | Page to plugin | Changed parameters, start and end of a gesture, clicked keys, Store, Restore, Release, the chosen keyboard, resizing |
-| Plugin to page, 30 times a second | Changed parameters, the level, place and band energies of each player, the notes in use, what is connected, messages for the status line |
+| Plugin to page, 30 times a second | Changed parameters, the level, place and band energies of each player, the notes in use, what is connected, whether a control was moved by hand, messages for the status line |
 
 Nothing is sent while the window is covered or hidden. Moving more than 60 parameters at once counts as loading a setup: the host is told once instead of a hundred times.
 

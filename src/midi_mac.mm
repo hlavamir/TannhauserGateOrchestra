@@ -77,6 +77,7 @@ void set(Plugin& p, int cc, double v) {
 void control(int cc, int c, double t) {
     Control& k = ctl[cc]; Plugin& p = *owner;
     const int player = cc < TOP ? cc - FADERS : cc < MIDDLE ? -1 : (cc - MIDDLE) % NP; const bool echo = c == k.sent && t - k.sentAt < .06;      // echo: only what we sent, coming back
+    if (!echo) p.handled = true;
     if (cc >= UPPER) {
         if (echo) return;
         // Works whether the button sends 127 and 0 per press or changes between them. Holding one longer makes it temporary.

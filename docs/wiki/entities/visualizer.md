@@ -2,10 +2,11 @@
 title: "Visualizer"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-29
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-29 21:08 hlavamir"
 ---
 
 # Visualizer
@@ -36,6 +37,15 @@ The format is 2.39:1, like a cinema screen. The strength is fixed. If the system
 ## Cost
 
 The picture is the most expensive part of the plugin, and the cost is per picture drawn. So it is drawn about 30 times a second, 60 while something is dragged, and 12 in silence. With the window closed it costs nothing. Numbers are in [real-time safety and speed](../concepts/real-time-safety-and-speed.md).
+
+### Calm mode
+
+A window is often left open while the work goes on elsewhere. So when nobody has touched the plugin for 30 seconds, the picture slows down over the next 10 seconds to 10 pictures a second. It does so gradually, so the change doesn't catch the eye. The mouse, the keyboard, a control on the [Launch Control](launch-control.md) or uncovering the window bring it back at once.
+
+- Notes and automation from the host don't count as use, or a playing song would never get calm.
+- Only the picture slows down. Knobs, lit keys and the chord are still updated 30 times a second, because that costs little.
+- Afterglow and grain follow the clock, not the number of pictures, so the light moves at the same speed, only less smoothly.
+- There is no setting for it, and no quality levels. Smaller or simpler pictures were measured and save less than fewer pictures.
 
 ## In the code
 

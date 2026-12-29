@@ -124,13 +124,19 @@ const cv = $('#stage'), g = cv.getContext('2d'); let W = 0, H = 0; const F0 = 21
 const PX = 62, RT = 62, TOP = 30, BOT = 46, SPAN = () => H - TOP - BOT;      // room around the grid
 const fy = f => H - BOT - SPAN() * Math.log(f / F0) / Math.log(F1 / F0), yf = y => F0 * Math.pow(F1 / F0, (H - BOT - y) / SPAN()), px = x => PX + (W - PX - RT) * (x + 1) / 2, xp = x => (x - PX) / (W - PX - RT) * 2 - 1;
 const box = (i, live) => { const p = S.players[i], q = live && rep && playing ? rep.players[i] : null, c = px(q ? q.pan : p.pan), hw = 13 + p.width * (W - PX) * .3; return { c, l: c - hw, r: c + hw, t: fy(Math.max(q ? q.lp : p.lp, p.hp * 1.05)), b: fy(p.hp), hw }; };
-// The picture is the most expensive part of the whole plugin, so it is drawn only as often as it needs to be:
-// like film, about 30 times a second, faster while the mouse is used, slower when nothing sounds.
-let drawn = 0, step = 1, mouseT = 0, soundT = 0; for (const e of ['pointerdown', 'pointermove']) addEventListener(e, m => { if (m.buttons) mouseT = performance.now(); }, true);
+// Every picture costs the same, so it is drawn only as often as it needs to be: like film, about 30 times a second,
+// faster while something is dragged, slower when nothing sounds. Calm mode: when nobody has touched the plugin for
+// CALM ms, it slows down over EASE ms to 10 pictures a second, and is back at once when the plugin is used.
+const CALM = 30000, EASE = 10000; let drawn = 0, step = 1, mouseT = 0, soundT = 0, usedT = 0, wait = 0, mouseAt = '';
+function used() { const now = performance.now(), slow = now - usedT > CALM; usedT = now; if (slow && wait) { clearTimeout(wait); next(); } }
+for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(e, m => { if (m.buttons) mouseT = performance.now();
+  if (e === 'pointermove') { const at = m.screenX + ' ' + m.screenY; if (at === mouseAt) return; mouseAt = at; }      // the page can report a mouse that only rests on it
+  used(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) used(); });
 function next() {
   const now = performance.now(); if (!rep || rep.players.some(p => p.lev > 1e-4) || dirty) soundT = now;
-  const fps = now - mouseT < 300 ? 60 : now - Math.max(soundT, mouseT) < 6000 ? 30 : 12;
-  setTimeout(() => requestAnimationFrame(frame), Math.max(0, 1000 / fps - (now - drawn) - 4));
+  const fps = now - mouseT < 300 ? 60 : Math.min(now - Math.max(soundT, mouseT) < 6000 ? 30 : 12, 30 - 20 * lim((now - usedT - CALM) / EASE, 0, 1));
+  wait = setTimeout(() => { wait = 0; requestAnimationFrame(frame); }, Math.max(0, 1000 / fps - (now - drawn) - 4));
 }
 const grid = document.createElement('canvas'), snap = v => Math.round(v) + .5;      // the grid never changes, so it is drawn once per window size
 function drawGrid(g, d) {
@@ -144,7 +150,7 @@ function drawGrid(g, d) {
   const under = U + 16; g.fillText('Hz', L - 10, under); g.textAlign = 'left'; g.fillText('Left', L, under); g.textAlign = 'center'; g.fillText('Centre', M, under); g.textAlign = 'right'; g.fillText('Right', R, under);
 }
 function frame() {
-  { const now = performance.now(); step = Math.min(6, (now - drawn) * .06); drawn = now; }      // time since the last picture, in sixtieths of a second
+  { const now = performance.now(); step = Math.min(8, (now - drawn) * .06); drawn = now; }      // time since the last picture, in sixtieths of a second
   if (dirty) { dirty = false; persist(); }
   const d = Math.min(4, (devicePixelRatio || 1) * SCALE), cw = cv.clientWidth, ch = cv.clientHeight, bw = Math.round(cw * d), bh = Math.round(ch * d); if (bw !== cv.width || bh !== cv.height) { cv.width = bw; cv.height = bh; } W = cw; H = ch;
   const solo = S.players.some(p => p.solo && p.on), act = i => S.players[i].on && (!solo || S.players[i].solo); if (film) light(act);

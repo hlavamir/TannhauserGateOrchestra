@@ -12,7 +12,8 @@ int speedTest(VST3::Hosting::Module::Ptr m) {
     double total = 0; const auto part = [&](const char* name, double secs, std::vector<Inst::N> ev) { const double a = cpuOf(page), b = cpuOf(gpu), c = cpuOf(getpid()), f0 = js(@"fc"), s = live(secs, ev), A = (cpuOf(page) - a) / s * 100, B = (cpuOf(gpu) - b) / s * 100, own = (cpuOf(getpid()) - c - sound) / s * 100; std::printf("      %-22s sound %4.1f%%   page %4.1f%%   drawing %4.1f%%   this process otherwise %4.1f%%   %3.0f pictures/s\n", name, sound / s * 100, A, B, own, (js(@"fc") - f0) / s); total = A + B; return sound / s * 100; };
     std::printf("      Share of one processor core:\n");
     const double snd = part("playing", 10, {{0, 45, true}, {0, 52, true}, {0, 59, true}, {0, 60, true}, {0, 64, true}}); const double win = total;
-    CHECK(snd < 20, "sound stays under 20%% of a core"); CHECK(win < 25, "the window stays under 25%% of a core");
+    js(@"usedT=performance.now()-60000;0"); part("playing, calm mode", 10, {}); const double calm = total; js(@"used();0");
+    CHECK(snd < 20, "sound stays under 20%% of a core"); CHECK(win < 25, "the window stays under 25%% of a core"); CHECK(calm < win * .65, "calm mode needs less than two thirds of that (%.0f%%)", calm / win * 100);
     setP(p, P("latch", -1), 0); live(12, {{0, 45, false}, {0, 52, false}, {0, 59, false}, {0, 60, false}, {0, 64, false}}); part("silent", 8, {}); CHECK(total < 15, "and under 15%% in silence");
     v->removed(); v = nullptr; [w close]; std::printf("%d failed\n", fails); return fails;
 }

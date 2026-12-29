@@ -43,8 +43,9 @@ function showDevices(d) {
 }
 
 // Called about 30 times a second: r = per player [level, pan, lp, hp, width, distance, 8 energies, 8 guard dB],
-// s = player just touched on the Launch Control (or -1), n = notes in use, h = held keys, m = MIDI has arrived, q = input level, k = name of the stored setup, p = parameters changed by the host
+// s = player just touched on the Launch Control (or -1), t = anything on it was moved, n = notes in use, h = held keys, m = MIDI has arrived, q = input level, k = name of the stored setup, p = parameters changed by the host
 FO.tick = d => {
+  if (d.t) used();      // a control moved by hand, unlike automation, which arrives in p
   if (d.s >= 0 && d.s !== sel) select(d.s);
   if (d.p && d.p.length) {
     let redraw = d.p.length > 60;
