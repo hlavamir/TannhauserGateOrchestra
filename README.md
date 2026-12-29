@@ -94,3 +94,11 @@ What changed from version to version is in the [change log](CHANGELOG.md). How i
 ## Licence
 
 [MIT](LICENSE). The plugin contains parts of Steinberg's VST 3 SDK, see [third-party software](THIRD-PARTY.md). VST is a registered trademark of Steinberg Media Technologies GmbH. This project is not connected with Steinberg, Ableton or Novation.
+
+## Support
+
+This plugin is developed mostly with Claude, but it still takes time and resources to maintain, test and improve it. If you enjoy it, please consider supporting the project financially.
+
+I am currently looking for donations to fund the subscriptions needed to release it digitally signed. Any donation is welcome.
+
+**[Buy me a beer?](https://ko-fi.com/zeys_hlvmr)** 🍺

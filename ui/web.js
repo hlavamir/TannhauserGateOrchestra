@@ -75,3 +75,4 @@ addEventListener('drop', e => { e.preventDefault(); document.body.classList.remo
 const keyClick = n => { if (source === 'chords') setSource('keys'); if (source === 'file' && !manual) { manual = true; latched = new Set(chordNow); } latched.has(n) ? latched.delete(n) : latched.add(n); if (source === 'file') say('Players now follow your notes. Press Recording to go back to the detected ones.'); sendKeys(); };
 const persist = () => { if (node) node.port.postMessage({ state: S }); try { localStorage.setItem('future-orchestra-1', JSON.stringify({ S, name: presetName })); } catch {} };
 say('Press Play to hear the test chords.');
+links.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });      // the music plays on

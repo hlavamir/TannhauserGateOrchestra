@@ -2,10 +2,11 @@
 title: "Plugin window"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-29
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-29 16:18 hlavamir"
 ---
 
 # Plugin window
@@ -14,7 +15,7 @@ history:
 
 ## Why a web page
 
-The first prototype ran in a browser, and the interface was good enough to keep. The same files now build both versions, see [design decisions](../concepts/design-decisions.md). The page is built into the plugin, loads nothing from the network, and may not navigate anywhere.
+The first prototype ran in a browser, and the interface was good enough to keep. The same files now build both versions, see [design decisions](../concepts/design-decisions.md). The page is built into the plugin, loads nothing from the network, and may not navigate anywhere. The only two links, in the **Support** menu, open in the user's own browser.
 
 ## Talking to the plugin
 
@@ -27,7 +28,7 @@ Nothing is sent while the window is covered or hidden. Moving more than 60 param
 
 ## Layout
 
-One fixed layout of 1040 x 860 points is scaled as a whole, from 728 to 2600 points wide, always in the same shape. From top to bottom: name, setups and Store/Restore; picture and main knobs; tabs with the players; keys; and a row with everything about MIDI, the [chord](chord-display.md) and the version.
+One fixed layout of 1040 x 860 points is scaled as a whole, from 728 to 2600 points wide, always in the same shape. From top to bottom: name, setups, Store/Restore and Support; picture and main knobs; tabs with the players; keys; and a row with everything about MIDI, the [chord](chord-display.md) and the version.
 
 The interface steps back behind the picture on purpose: quiet lines on near-black, colour almost only as light. Yellow means "active".
 

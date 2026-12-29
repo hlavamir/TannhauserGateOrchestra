@@ -199,5 +199,10 @@ IPlugView* makeView(Plugin* p) { return new View(p); }
 - (void)userContentController:(WKUserContentController*)c didReceiveScriptMessage:(WKScriptMessage*)m { if (self.view) self.view->message(m.body); }
 - (void)webView:(WKWebView*)w didFinishNavigation:(WKNavigation*)n { if (self.view) self.view->loaded(); }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView*)w { if (self.view) self.view->load(); }      // the system ended the page: show it again
-- (void)webView:(WKWebView*)w decidePolicyForNavigationAction:(WKNavigationAction*)a decisionHandler:(void (^)(WKNavigationActionPolicy))h { h([a.request.URL.scheme isEqualToString:@"about"] ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel); }
+// The page never leaves. A clicked link opens in the user's browser; tests only get to know about it.
+static void openOutside(NSURL* u) {
+    if (![u.scheme isEqualToString:@"https"]) return;
+    if (std::getenv("FO_MIDI_TEST")) [NSNotificationCenter.defaultCenter postNotificationName:@"FOTestLink" object:u.absoluteString]; else [NSWorkspace.sharedWorkspace openURL:u];
+}
+- (void)webView:(WKWebView*)w decidePolicyForNavigationAction:(WKNavigationAction*)a decisionHandler:(void (^)(WKNavigationActionPolicy))h { if (a.navigationType == WKNavigationTypeLinkActivated) openOutside(a.request.URL); h([a.request.URL.scheme isEqualToString:@"about"] ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel); }
 @end

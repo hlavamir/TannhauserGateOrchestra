@@ -209,3 +209,10 @@ cv.onpointerdown = e => { const [x, y] = pos(e), h = hit(x, y); if (!h) return; 
 const hover = e => { const h = hit(...pos(e)); hov = h ? h.i : -1; cv.style.cursor = !h ? 'default' : { move: 'grab', side: 'ew-resize', top: 'ns-resize', bottom: 'ns-resize' }[h.m]; };
 cv.onpointermove = hover;
 
+// ---------- support menu ----------
+const links = $('#links'), showLinks = on => { links.hidden = !on; $('#support').setAttribute('aria-expanded', on); };
+$('#support').onclick = e => { showLinks(links.hidden); if (!links.hidden && !e.detail) links.querySelector('a').focus(); };      // opened with the keyboard: go to the first entry
+links.onclick = () => showLinks(false);
+addEventListener('pointerdown', e => { if (!e.target.closest || !e.target.closest('.more')) showLinks(false); }, true); addEventListener('blur', () => showLinks(false));
+$('.more').onkeydown = e => { if (links.hidden) return; const a = [...links.children], i = a.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (d) { e.preventDefault(); a[(Math.max(i, d < 0 ? 0 : -1) + d + a.length) % a.length].focus(); } else if (e.key === 'Escape') { showLinks(false); $('#support').focus(); } };
