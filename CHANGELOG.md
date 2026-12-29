@@ -1,5 +1,9 @@
 # Changes
 
+## 1.6.0 (2026-12-29)
+
+- Support menu at the top right, with links to Ko-fi and to the plugin's page on GitHub.
+
 ## 1.5.0 (2026-12-28)
 
 - The Camelot code of the chord is shown beside its name, for example Cm 5A. Long chord names no longer squeeze the row under the keys.
