@@ -64,10 +64,6 @@ The knobs beside the picture change all players together:
 
 **Surprise me** makes up a new orchestra. **Store** remembers everything as it is now, so you can try things and come back with **Restore**. What you stored is saved with your song.
 
-## Processor use
-
-The open window needs more than the sound does, because the picture is drawn like film, about 30 times a second. Close it when you don't need it: the sound goes on, and the picture costs nothing.
-
 ## Launch Control XL 3
 
 A Novation Launch Control XL 3 in custom mode 4 (factory layout) connects by itself, with no MIDI mapping in your music software.
@@ -86,6 +82,7 @@ Hold a button longer than 0.6 seconds and it only works while you hold it.
 ## Good to know
 
 - Your settings are saved with your song. Recordings are not: the song remembers where the file is, so leave it there.
+- Close the plugin window when you don't need it to save some CPU. The sound goes on.
 - The plugin delays the sound by 4 ms, which your music software makes up for.
 - There is no Windows or Audio Unit version.
 
