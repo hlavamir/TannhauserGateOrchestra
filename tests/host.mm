@@ -102,6 +102,8 @@ struct Inst {
 struct Take { std::vector<float> l, r; double cpu = 0, worst = 0; };
 static double db(double x) { return 20 * std::log10(x + 1e-12); }
 static double rms(const std::vector<float>& a, size_t f, size_t t) { double e = 0; for (size_t i = f; i < t; i++) e += a[i] * a[i]; return std::sqrt(e / (t - f)); }
+static double apart(const std::vector<float>& a, const std::vector<float>& b) { if (a.size() != b.size() || a.empty()) return 9; double e = 0; for (size_t i = 0; i < a.size(); i++) { const double d = std::fabs(a[i] - b[i]); if (!(d <= e)) e = std::isfinite(d) ? d : 9; } return e; }      // the largest difference
+constexpr double SAME = 1e-6;      // 120 dB down. Whole vectors and single samples are rounded differently on some processors
 static bool finite(const Take& t) { for (auto* v : {&t.l, &t.r}) for (float x : *v) if (!std::isfinite(x) || std::fabs(x) > 1.01f) return false; return true; }
 
 // Plays the test chords, 5 s each, with MIDI if asked.
@@ -134,7 +136,7 @@ static int render(VST3::Hosting::Module::Ptr m, int part) {
     { Inst a(m), b(m); a.go(48000); b.go(48000); Take x = play(a, 12, {512}, false), y = play(b, 12, {512}, false); CHECK(x.l == y.l, "two renders are identical"); }
     { std::vector<float> in[2]; Synth s(48000); for (int c = 0; c < 3; c++) { std::vector<float> l(48000 * 4), r(48000 * 4); s.chord(PROG[c]); s.run(l.data(), r.data(), (int)l.size()); in[0].insert(in[0].end(), l.begin(), l.end()); in[1].insert(in[1].end(), r.begin(), r.end()); }
       std::vector<float> o[2]; int k = 0; for (std::vector<int> sizes : {std::vector<int>{512}, std::vector<int>{1, 37, 512, 64, 2000, 129}}) { Inst p(m); p.go(48000); auto L = in[0], R = in[1]; size_t at = 0; for (int i = 0; at < L.size(); i++) { const int n = (int)std::min<size_t>(sizes[i % sizes.size()], L.size() - at); p.run(&L[at], &R[at], n); at += n; } o[k++] = L; }
-      CHECK(o[0] == o[1], "same sound whatever the buffer size"); }
+      CHECK(apart(o[0], o[1]) < SAME, "same sound whatever the buffer size (%.0e apart)", apart(o[0], o[1])); }
     }
     if (part == 1) {
     { Inst p(m); p.go(48000); setP(p, mBypass, 1); std::vector<float> L(48000 * 3), R, in; Synth s(48000); s.chord(PROG[0]); R = L; s.run(L.data(), R.data(), (int)L.size()); in = L; for (size_t i = 0; i < L.size(); i += 480) p.run(&L[i], &R[i], 480); const int lat = (int)p.proc->getLatencySamples(); double w = 0; for (size_t i = 96000; i < L.size(); i++) w = std::max(w, (double)std::fabs(L[i] - in[i - lat])); CHECK(w < 1e-4, "bypass returns the input, %d samples later as reported (largest error %.1e)", lat, w); }
