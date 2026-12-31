@@ -1,4 +1,4 @@
-// What only exists on Windows: reading recordings, and living in a host without a window.
+// What only exists on Windows, apart from the window (window.cpp): reading recordings, and living in a host.
 //   wintest recordings <folder>      makes recordings of every kind there and loads them
 //   wintest plugin <plugin.vst3> <folder>      sound, sampler, several plugins from several threads, unloading
 #include "../src/params.h"
@@ -126,7 +126,7 @@ static int plugin(const std::string& path, const std::string& dir) {
     std::string error; const auto open = [&] { auto m = VST3::Hosting::Module::create(path, error); if (!m) { std::printf("FAIL  %s\n", error.c_str()); std::exit(1); } return m; };
     const auto loaded = [] { return GetModuleHandleW(L"Tannhauser Gate Orchestra.vst3") != nullptr; };
     { auto m = open(); Inst a(*m); a.c->setActive(true); const double v = a.level(4, 48); CHECK(v > -50 && v < -3, "a chord sounds, %.1f dB", v);
-      const FUnknownPtr<IEditController> e(a.c); CHECK(e && !e->createView(ViewType::kEditor), "no window yet, and the plugin says so"); }
+      const FUnknownPtr<IEditController> e(a.c); const IPtr<IPlugView> w = owned(e->createView(ViewType::kEditor)); CHECK(w && w->isPlatformTypeSupported(kPlatformTypeHWND) == kResultTrue && w->isPlatformTypeSupported(kPlatformTypeNSView) != kResultTrue, "it has a window for Windows, made and never opened. More about it in window.cpp"); }
     { auto m = open(); Inst a(*m); MemoryStream s; a.c->getState(&s); std::string b(s.getData(), (size_t)s.getSize()); const auto at = [&](size_t i) { int32 v; std::memcpy(&v, &b[i], 4); return v; };      // the same state, but with the sampler and a recording
       const std::string rec = dir + "\\Tannh\xc3\xa4user.wav"; CreateDirectoryW(wide(dir).c_str(), nullptr); save(rec, wav(made(48000, 2, 3), 48000, 2, 16)); const double smp = kSampler; size_t i = 12; for (int n = at(8); n--; i += 12) if (at(i) == (int32)idOf(mSound)) std::memcpy(&b[i + 4], &smp, 8);
       i += 4 + at(i); i += 4 + 4 * at(i); i += 8; i += 4 + at(i); i += 4; std::string len; num(len, (uint32_t)rec.size(), 4); b.replace(i, 4 + at(i), len + rec);
