@@ -32,7 +32,7 @@ let S = copy(PRESETS['Full orchestra']), tab = 'Notes', sel = 0, hov = -1, rep =
 let playing = false, chordNow = [], latched = new Set();
 // web.js or plugin.js provides: persist(), keyClick(note), store(), restore()
 const changed = () => { dirty = true; };
-const say = t => { $('#msg').textContent = t; };
+const say = t => { $('#msg').textContent = $('#msg').title = t; };
 
 // ---------- one fixed layout, scaled to the window ----------
 const LW = 1360, LH = 850; let SCALE = 1, SHARP = 2;      // SHARP: canvas pixels per layout pixel
@@ -208,7 +208,7 @@ function light(act) { const up = ease(.4), down = ease(.12);
   film({ W, H, dpr: Math.min((devicePixelRatio || 1) * SCALE, 3), t: performance.now() / 1000, film: FILM, room: S.macros.room, map: [Math.log2(F0 / 62) + oct * (H - BOT), -oct], P, Q, E0, E1, A: LA, B: LB });
 }
 function boot() {
-  const n = document.createElement('canvas'); n.width = n.height = 320; const c = n.getContext('2d'), d = c.createImageData(320, 320); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() + Math.random() - 1; d.data[i] = d.data[i + 1] = d.data[i + 2] = v > 0 ? 235 : 0; d.data[i + 3] = Math.abs(v) * 10; } c.putImageData(d, 0, 0); const noise = `url(${n.toDataURL()})`; $('#paper').style.backgroundImage = noise; $('.net').style.backgroundImage = 'linear-gradient(#08080866,#08080866),' + noise;      // the same grain, softened: on the darker ground it would stand out
+  const n = document.createElement('canvas'); n.width = n.height = 320; const c = n.getContext('2d'), d = c.createImageData(320, 320); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() + Math.random() - 1; d.data[i] = d.data[i + 1] = d.data[i + 2] = v > 0 ? 235 : 0; d.data[i + 3] = Math.abs(v) * 10; } c.putImageData(d, 0, 0); const noise = `url(${n.toDataURL()})`; $('#paper').style.backgroundImage = noise; document.documentElement.style.setProperty('--grain', 'linear-gradient(#08080866,#08080866),' + noise);      // the same grain, softened: on the darker ground it would stand out
   try { film = makeFilm($('#light')); } catch (e) { console.warn('Film view unavailable:', e.message); }
   buildKeys(); netMouse(); fit(); buildAll(); requestAnimationFrame(frame);
 }

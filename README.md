@@ -74,7 +74,7 @@ The knobs beside the picture change all players together:
 
 ## Modulation
 
-Almost every knob can move by itself. Under the keys are four LFOs, **L1** to **L4**, and **M**, the modulation wheel. Drag one onto a knob, then drag its label up or down to set how far it goes. A ring around the knob shows the range and where it is right now. Each knob takes two. To remove one, pull its label out sideways, or click it and press Delete.
+Almost every knob can move by itself. Under the keys are four LFOs, **L1** to **L4**, and **M**, the modulation wheel. Drag one onto a knob, then drag its label up or down with the right mouse button (or hold Control) to set how far it goes. A ring around the knob shows the range and where it is right now. Each knob takes two. Drag a label with the left button to move it to another knob, or drop it anywhere else to remove it. You can also click it and press Delete.
 
 The **LFOs** tab sets their shape and speed, whether they follow the tempo of your song, and whether they move a knob both ways or only one.
 

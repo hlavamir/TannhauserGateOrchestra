@@ -27,11 +27,11 @@ $('#release').onclick = () => { latched.clear(); post({ release: 1 }); };
 const showSource = () => { $('#src').hidden = !isOutside();      // with a sound of its own, the plugin always knows the notes
   srcNow = S.macros.source ?? srcNow; latchNow = S.macros.latch ?? latchNow; $('#latch').setAttribute('aria-pressed', latchNow > .5); document.querySelectorAll('#src button').forEach(b => b.setAttribute('aria-pressed', ENUM.source[b.dataset.s] === srcNow)); };
 $('#src').onclick = e => { if (e.target.dataset.s) { S.macros.source = ENUM.source[e.target.dataset.s]; showSource(); changed(); } };
-$('#latch').onclick = () => { S.macros.latch = latchNow > .5 ? 0 : 1; showSource(); changed(); flash(latchNow ? 'Latch on. The last chord stays until you play the next one or press Release.' : 'Latch off. Players stop following a note when you let go of it.'); };
+$('#latch').onclick = () => { S.macros.latch = latchNow > .5 ? 0 : 1; showSource(); changed(); flash(latchNow ? 'Latch on. Your last chord stays until the next.' : 'Latch off. Notes end when you let go.'); };
 
 // ---------- a Launch Control XL 3, connected past the host. Off until a channel is chosen ----------
 let xlNow = ''; { const s = $('#xl select'); s.innerHTML = '<option value="0">Off</option>' + Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">Channel ${i + 1}</option>`).join('');
-  s.onchange = () => { post({ xl: +s.value }); flash(+s.value ? `Launch Control XL3 controls this orchestra on channel ${s.value}.` : 'Launch Control XL3 is off.'); }; }
+  s.onchange = () => { post({ xl: +s.value }); flash(+s.value ? `Launch Control XL3 works on channel ${s.value}.` : 'Launch Control XL3 is off.'); }; }
 function showXl([here, channel]) {      // hidden from everyone who has no use for it
   if (xlNow === here + '.' + channel) return; xlNow = here + '.' + channel; const b = $('#xl'); b.hidden = !+here && !channel; $('#xl select').value = channel;
   $('#xl span').textContent = 'Launch Control XL3' + (+here ? '' : ' (not connected)'); b.title = 'Controls all players directly, without mapping. Choose the channel your custom mode sends on: custom mode 4 uses channel 4'; }

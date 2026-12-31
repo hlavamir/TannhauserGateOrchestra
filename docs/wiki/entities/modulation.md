@@ -6,6 +6,7 @@ modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-31 16:56 hlavamir"
+  - "2026-12-31 17:41 hlavamir"
 ---
 
 # Modulation
@@ -29,7 +30,7 @@ They are not the LFOs every [player](player.md) has for its filter, position and
 
 ## On a knob
 
-The sources stand in the row under the keys. Dragging one onto a knob gives it one of the two places there. Dragging its label up or down sets how far it moves the knob, from -100% to 100% of the knob's whole way. Pulled out sideways it can be dropped on another knob, or anywhere else to remove it. Delete removes the selected one.
+The sources stand in the row under the keys. Dragging one onto a knob gives it one of the two places there. Dragging its label up or down with the right mouse button, or with Control held, sets how far it moves the knob, from -100% to 100% of the knob's whole way. With the left button it goes to another knob, or anywhere else to remove it. Delete removes the selected one. Two buttons, because one can't tell a change of range from taking the label away.
 
 Around the knob, one ring per place shows the range, and its bright part reaches to where it is right now. The first ring starts where the knob stands. The second starts where the first one is at that moment, so the end of its bright part is the value the sound really has.
 

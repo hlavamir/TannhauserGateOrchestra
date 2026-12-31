@@ -23,7 +23,7 @@ function showSlots(K) {
   for (let p = 0; p < 2; p++) {
     const s = m && m[p], b = el('button', 'sl' + (s ? '' : ' free'), s ? SRC[s.src][0] : ''); b.dataset.place = p; if (!s) { b.tabIndex = -1; b.disabled = false; b.setAttribute('aria-label', 'Free place for modulation'); K.box.append(b); continue; }
     b.style.setProperty('--c', SRC[s.src][1]); if (chosen && chosen.ix === K.ix && chosen.place === p) b.classList.add('sel');
-    b.setAttribute('aria-label', `${sourceName(s.src)}, ${amount(s.src, s.amt)}`); b.title = `${sourceName(s.src)} moves this by ${amount(s.src, s.amt)}. Drag it up or down to change that. Pull it out sideways to drop it on another knob, or anywhere else to remove it, or press Delete. Double-click to reset`;
+    b.setAttribute('aria-label', `${sourceName(s.src)}, ${amount(s.src, s.amt)}`); b.title = `${sourceName(s.src)} moves this by ${amount(s.src, s.amt)}. Drag it up or down with the right mouse button to change that. Drag it with the left one to another knob, or anywhere else to remove it, or press Delete. Double-click to reset`;
     b.onpointerdown = e => grabSlot(e, K.ix, p, b); b.onfocus = () => { if (b.matches(':focus-visible')) choose(K.ix, p); }; b.ondblclick = () => { setSlot(K.ix, p, { src: s.src, amt: .25 }); }; K.box.append(b);
   }
   if (!m && K.ring) { K.ring.remove(); K.ring = null; }
@@ -49,8 +49,8 @@ function carry(e, src, away) {      // follows the mouse, and lights up the knob
 }
 function letGo() { if (ghost) ghost.remove(); if (target) target.classList.remove('over'); ghost = target = null; document.body.classList.remove('arm'); }
 function drop(to, src, amt) {      // true: it is there now
-  const m = MOD.get(to.ix) || [null, null], same = m.findIndex(s => s && s.src === src); if (same >= 0) { choose(to.ix, same); flash(`${sourceName(src)} already moves this knob. Drag its label to change how far.`); return false; }
-  const free = m.findIndex(s => !s), place = to.place >= 0 && m[to.place] ? to.place : free; if (place < 0) { flash('Both places of this knob are taken. Drop it on one of the two labels to replace that one.'); return false; }
+  const m = MOD.get(to.ix) || [null, null], same = m.findIndex(s => s && s.src === src); if (same >= 0) { choose(to.ix, same); flash(`${sourceName(src)} is on this knob already. Right-drag its label.`); return false; }
+  const free = m.findIndex(s => !s), place = to.place >= 0 && m[to.place] ? to.place : free; if (place < 0) { flash('Both places are taken. Drop it on one to replace it.'); return false; }
   const K = shown(to.ix); if (amt == null) amt = !bothWays(src) && K && K.o.at() > .75 ? -.25 : .25; setSlot(to.ix, place, { src, amt }); choose(to.ix, place); return true;
 }
 function chip(src) {
@@ -60,16 +60,16 @@ function chip(src) {
     b.onpointerup = b.onpointercancel = u => { b.onpointermove = b.onpointerup = b.onpointercancel = null; const ok = moving && ghost && u.type === 'pointerup'; letGo(); if (ok) { if (to) drop(to, src); } else if (!moving && src !== WHEEL) { tab = 'LFOs'; buildTabs(); buildRows(); } }; };
   return b;
 }
+// Dragged with the left button it goes to another knob or away, with the right one (or Control held) it sets how far it moves this one
 function grabSlot(e, ix, place, b) {
-  if (e.button) return; if (document.activeElement) document.activeElement.blur(); choose(ix, place); const s = MOD.get(ix)[place], first = s.amt, x = e.clientX; let y = e.clientY, out = false, to = null, K = shown(ix); b.setPointerCapture(e.pointerId);
-  const read = () => { K.o.out.textContent = amount(s.src, s.amt); K.o.out.style.color = SRC[s.src][1]; };
-  b.onpointermove = m => {
-    if (!out && Math.abs(m.clientX - x) > 40 * SCALE) { out = true; s.amt = first; post({ mod: send(ix, place) }); K.o.draw(); K.o.out.style.color = ''; }
-    if (out) { to = carry(m, s.src, true); return; }
-    s.amt = lim(s.amt + (y - m.clientY) / (m.altKey ? 700 : 170), -1, 1); y = m.clientY; read(); post({ mod: send(ix, place) });
-  };
-  b.onpointerup = b.onpointercancel = u => { b.onpointermove = b.onpointerup = b.onpointercancel = null; K.o.out.style.color = ''; K.o.draw(); const real = u.type === 'pointerup' && ghost; letGo();
-    if (out) { if (real && !to) free(ix, place); else if (real && to.ix !== ix && drop(to, s.src, first)) { const c = chosen; free(ix, place); choose(c.ix, c.place); } } else if (s.amt !== first) { repaint(ix); } };
+  const range = e.button === 2 || !e.button && e.ctrlKey; if (e.button && !range) return; if (document.activeElement) document.activeElement.blur();
+  choose(ix, place); const s = MOD.get(ix)[place], first = s.amt, x = e.clientX, y0 = e.clientY, K = shown(ix); let y = y0, to = null, moving = false; b.setPointerCapture(e.pointerId); const over = new AbortController(), on = (k, f) => addEventListener(k, f, { signal: over.signal }); if (range) document.body.classList.add('range');
+  on('pointermove', m => {
+    if (!range) { if (moving || Math.hypot(m.clientX - x, m.clientY - y0) >= 5) { moving = true; to = carry(m, s.src, true); } return; }
+    s.amt = lim(s.amt + (y - m.clientY) / (m.altKey ? 700 : 170), -1, 1); y = m.clientY; K.o.out.textContent = amount(s.src, s.amt); K.o.out.style.color = SRC[s.src][1]; post({ mod: send(ix, place) });
+  });
+  const end = u => { over.abort(); document.body.classList.remove('range'); const real = u.type === 'pointerup' && ghost; letGo();
+    if (range) { K.o.out.style.color = ''; K.o.draw(); if (s.amt !== first) repaint(ix); } else if (real && !to) free(ix, place); else if (real && to.ix !== ix && drop(to, s.src, first)) { const c = chosen; free(ix, place); choose(c.ix, c.place); } }; on('pointerup', end); on('pointercancel', end);
 }
 function free(ix, place) { choose(null); setSlot(ix, place, null); }
 addEventListener('pointerdown', e => { if (chosen && !(e.target.closest && e.target.closest('.sl'))) choose(null); }, true);
@@ -99,6 +99,7 @@ eachFrame = () => {
 
 // ---------- the LFO page ----------
 const LSPEED = k => [[`l${k}Rate`, 'Speed', .01, 20, SOUND[`l${k}Rate`], rate, 1], [`l${k}Beat`, 'Speed', 0, 11, SOUND[`l${k}Beat`], v => BEAT[v], 0, 1]];
+const EDGE = .08;      // the shape goes on past both ends of the turn, for this part of the width, and fades
 EXTRA.LFOs = R => {
   const M = S.macros, page = el('div', 'lfos'); views = []; R.append(page);
   for (let i = 0; i < 4; i++) {
@@ -108,10 +109,11 @@ EXTRA.LFOs = R => {
     const knobs = LSPEED(k).map(d => { const o = knob(d, () => M[d[0]], v => { M[d[0]] = v; }, '', 48, () => d[4]), w = el('div', 'mk'); o.k.setAttribute('aria-label', `LFO ${k} speed`); w.title = 'How long one turn takes. Noise and Random take a new direction or value every turn. Double-click to reset.'; painters.push(o.draw); w.append(o.k, el('b', '', d[1]), o.out); attach(w, o, -1, d); return w; }), speed = () => knobs.forEach((w, j) => { w.hidden = j !== +(M[key('Sync')] > .5); });
     flip(sync, 'Sync', 'Synced', 'Free', 'Synced: note lengths, locked to the position in your song. Free: seconds, on its own'); flip(both, 'Both', 'Bipolar', 'Unipolar', 'Bipolar: moves a knob in both directions from where it stands. Unipolar: only in one'); speed();
     head.append(c, s, sync, both); well.append(cv, dot); box.append(head, well, ...knobs); page.append(box); let seen = '', w = 0, h = 0;
-    views.push(() => { const shape = M[key('Shape')], two = bothWays(i), long = shape === 'noise' || shape === 'random' ? 8 : 1, x = turnsNow[i], start = long > 1 ? Math.floor(x / 8) * 8 : 0, y = v => 14 + (h - 28) * (1 - (v + 1) / 2), now = [shape, two, start, SHARP].join();
-      if (now !== seen) { seen = now; w = cv.clientWidth; h = cv.clientHeight; cv.width = w * SHARP; cv.height = h * SHARP; const g = cv.getContext('2d'); g.scale(SHARP, SHARP); const base = y(two ? 0 : -1), line = () => { g.beginPath(); for (let q = 0; q <= w * 2; q++) g[q ? 'lineTo' : 'moveTo'](q / 2, y(lfoAt(shape, start + Math.min(q / 2 / w, .99999) * long, i))); };
-        line(); g.lineTo(w, base); g.lineTo(0, base); g.closePath(); g.globalAlpha = .13; g.fillStyle = SRC[i][1]; g.fill(); g.globalAlpha = 1; g.lineWidth = 1; g.strokeStyle = '#e6dfce2e'; g.beginPath(); g.moveTo(0, snap(base)); g.lineTo(w, snap(base)); g.stroke(); line(); g.lineWidth = 2; g.lineJoin = 'round'; g.strokeStyle = SRC[i][1]; g.stroke(); }
-      dot.style.transform = `translate(${((x - start) / long % 1 * w).toFixed(1)}px,${y(lfoAt(shape, x, i)).toFixed(1)}px)`; });
+    views.push(() => { if (!w) { w = cv.clientWidth; h = cv.clientHeight; } const shape = M[key('Shape')], two = bothWays(i), long = shape === 'noise' || shape === 'random' ? 8 : 1, x = turnsNow[i], start = long > 1 ? Math.floor(x / 8) * 8 : 0, y = v => 14 + (h - 28) * (1 - (v + 1) / 2), side = w * EDGE, wide = w - 2 * side, now = [shape, two, start, SHARP].join();
+      if (now !== seen) { seen = now; cv.width = w * SHARP; cv.height = h * SHARP; const g = cv.getContext('2d'); g.scale(SHARP, SHARP); const base = y(two ? 0 : -1), line = () => { g.beginPath(); for (let q = 0; q <= w * 2; q++) g[q ? 'lineTo' : 'moveTo'](q / 2, y(lfoAt(shape, start + (q / 2 - side) / wide * long, i))); };
+        line(); g.lineTo(w, base); g.lineTo(0, base); g.closePath(); g.globalAlpha = .13; g.fillStyle = SRC[i][1]; g.fill(); g.globalAlpha = 1; g.lineWidth = 1; g.strokeStyle = '#e6dfce2e'; g.beginPath(); g.moveTo(0, snap(base)); g.lineTo(w, snap(base)); g.stroke(); line(); g.lineWidth = 2; g.lineJoin = 'round'; g.strokeStyle = SRC[i][1]; g.stroke();
+        const f = g.createLinearGradient(0, 0, w, 0); for (const [at, v] of [[0, 0], [EDGE - 1.5 / w, .4], [EDGE - 1.5 / w, 1], [1 - EDGE + 1.5 / w, 1], [1 - EDGE + 1.5 / w, .4], [1, 0]]) f.addColorStop(at, `rgba(0,0,0,${v})`); g.globalCompositeOperation = 'destination-in'; g.fillStyle = f; g.fillRect(0, 0, w, h); }
+      dot.style.transform = `translate(${(side + (x - start) / long % 1 * wide).toFixed(1)}px,${y(lfoAt(shape, x, i)).toFixed(1)}px)`; });
   }
 };
 EXTRA.LFOs.last = true;

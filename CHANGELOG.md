@@ -1,5 +1,10 @@
 # Changes
 
+## 1.9.1 (2026-12-31)
+
+- Modulation: four LFOs and the modulation wheel can move almost every knob, two of them on each. Drag L1 to L4 or M from the row under the keys onto a knob. Drag the label with the right mouse button to set how far it goes; drag it with the left one to another knob, or away to remove it. Rings around the knob show the range and where it is right now.
+- A new tab, LFOs: seven shapes, free or in time with your song, moving a knob both ways or only one.
+
 ## 1.8.3 (2026-12-31)
 
 - Half the delay: 2 ms instead of 4 ms, so playing live feels more direct. The sound stays the same.
