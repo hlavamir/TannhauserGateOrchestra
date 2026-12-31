@@ -2,7 +2,7 @@
 
 A free VST3 instrument for macOS that turns one sound into an orchestra from the future. You play a chord, and eight virtual players each take a part of it, shift it, scatter it into grains, make it ring like glass or metal, and place it somewhere in a wide, slowly moving space.
 
-![The plugin window with the built-in synth](docs/source.jpg)
+![The plugin window with the built-in synth](docs/assets/source.jpg)
 
 **[Download the latest version](https://github.com/hlavamir/TannhauserGateOrchestra/releases/latest)** (macOS 11 or later, Apple silicon and Intel)
 
@@ -46,7 +46,7 @@ The Tonnetz is also a second keyboard: click a note, a line or a triangle to pla
 
 The picture shows where every player sits, from left to right and from low to high. Drag a player to move it: sideways changes its place in the stereo picture, up or down shifts its high-pass and low-pass together. That makes it brighter or darker, but the notes it plays stay the same. Click its number or name in the list to switch it on or off. Double-click a knob to reset it, and hold Shift while you drag one in the list to move all players.
 
-![The Notes tab](docs/notes.jpg)
+![The Notes tab](docs/assets/notes.jpg)
 
 The tabs on the left set each player's notes, timing, character, grains, filter and space. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself.
 
@@ -56,7 +56,7 @@ The other players can switch on an **Arp** too. They have no pattern: they repea
 
 When you change chords, the old notes fade out under the new ones. Each player has its own envelope for that in the Timing tab: attack, decay, sustain and release. A player whose note stays the same plays on, and a note that comes back while it is still fading rises again from there.
 
-![The Character tab with the setup Glass choir](docs/character.jpg)
+![The Character tab with the setup Glass choir](docs/assets/character.jpg)
 
 The knobs beside the picture change all players together:
 

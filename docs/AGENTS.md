@@ -168,7 +168,7 @@ Regroup `wiki/` by another axis (time, module, client) only when the domain clea
 
 - 2026-12-28: set up from template 1.4.0 inside the code repository, public, with one owner.
 - **Names:** pages are signed with the GitHub name `hlavamir`, never with a person's name.
-- **Folders:** only `entities/` (parts of the plugin) and `concepts/` (ideas and decisions). No `parties/`, `summaries/` or `assets/`; diagrams are Mermaid blocks inside the pages.
+- **Folders:** only `entities/` (parts of the plugin) and `concepts/` (ideas and decisions). No `parties/` or `summaries/`; diagrams are Mermaid blocks inside the pages. `assets/`, beside `wiki/`, holds the pictures of the README and is not part of the wiki.
 - **Sources:** the source of almost every fact is the code. Pages link to it under "In the code" with relative links such as `../../../src/engine.h`. `check` can't follow links out of the wiki, hence `check_skip:` — look at them yourself when files move.
 - **Not here:** no saved conversations.
 - 2026-12-31: the owner wants a task list after all (template option). It is public like everything here, so rule 12 applies to it too.
