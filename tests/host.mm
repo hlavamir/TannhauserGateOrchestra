@@ -158,9 +158,11 @@ static void listen() {
 }
 
 int ui(VST3::Hosting::Module::Ptr m, NSString* prefix);
+static int panelOf(Inst& p);
 #include "host_ui.inc"
 #include "host_speed.inc"
 #include "host_live.inc"
+#include "host_xl3.inc"
 #include "host_wander.inc"
 #include "host_source.inc"
 #include "host_bend.inc"
@@ -168,11 +170,13 @@ int ui(VST3::Hosting::Module::Ptr m, NSString* prefix);
 int main(int argc, char** argv) {
     @autoreleasepool {
         if (argc < 3) return 2;
-        setenv("FO_TEST", "1", 1);      // links do not open the browser
+        if (std::string(argv[1]) != "unit") setenv("FO_TEST", std::string(argv[1]) == "pictures" ? "1" : "xl3", 1);      // links do not open the browser, and a pretend Launch Control instead of real MIDI ports. Not in the pictures
         std::string err; auto m = VST3::Hosting::Module::create(argv[2], err); if (!m) { std::printf("cannot load: %s\n", err.c_str()); return 1; }
         PluginContextFactory::instance().setPluginContext(owned(new HostApplication()));
         if (std::string(argv[1]) == "ui") return ui(m, @(argv[3]));
         if (std::string(argv[1]) == "automation") return automationTest(m);
+        if (std::string(argv[1]) == "xl3") return xl3Test(m);
+        if (std::string(argv[1]) == "unit") return unitTest(m);
         if (std::string(argv[1]) == "wander") return wanderTest(m);
         if (std::string(argv[1]) == "pictures") return pictures(m, @(argv[3]));
         if (std::string(argv[1]) == "sourcewindow") return sourceWindow(m, @(argv[3]));

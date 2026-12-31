@@ -4,6 +4,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
 #include "plugin.h"
+#include "xl3.h"
 #include "view.h"
 
 namespace fo { class View; }
@@ -108,6 +109,7 @@ class View : public Vst::EditorView {
             const auto list = [](const std::vector<int>& v) { NSMutableArray* a = [NSMutableArray new]; for (int k : v) [a addObject:@(k)]; return a; };
             NSMutableDictionary* d = [@{@"p": p, @"r": r, @"n": list(plug->notesNow()), @"h": list(plug->heldKeys()), @"m": @(plug->midiHere()), @"q": @(plug->inputLevel()), @"l": @(plug->lingering()), @"name": @(plug->setupName().c_str()) ?: @"", @"k": @(plug->storedName().c_str()) ?: @"Setup"} mutableCopy];
             if (const int k = plug->recordingVersion(); k != knownRec) { knownRec = k; const auto q = plug->recording(); NSMutableArray* a = [NSMutableArray new]; for (float x : q.peaks) [a addObject:@(std::round(x * 1000) / 1000)]; d[@"rec"] = @{@"name": @(q.name.c_str()) ?: @"?", @"path": @(q.path.c_str()) ?: @"?", @"seconds": @(q.seconds), @"missing": @(q.missing), @"peaks": a}; }
+            if (ticks++ % 30 == 0) unit = xl3::here(); d[@"x"] = @[@(unit), @(plug->panel.load())];
             if (news) { d[@"say"] = news; news = nil; }
             NSData* j = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil]; if (!j) return;
             NSString* s = [[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding];
@@ -127,6 +129,7 @@ class View : public Vst::EditorView {
         if (m[@"store"]) plug->store();
         if (m[@"restore"]) { const std::string s = plug->restore(); news = @(s.c_str()); }
         if (m[@"release"]) plug->letGoOfAll();
+        if ([m[@"xl"] isKindOfClass:[NSNumber class]]) plug->setPanel(std::min(16, std::max(0, [m[@"xl"] intValue])));
         if (m[@"held"]) { std::vector<int> k; for (double x : nums(m[@"held"])) k.push_back((int)x); plug->hold(k); }
         if ([m[@"grip"] isKindOfClass:[NSNumber class]]) grip([m[@"grip"] intValue]);
         const auto s = nums(m[@"size"]); if (s.size() == 1) ask(s[0]);
@@ -185,7 +188,7 @@ class View : public Vst::EditorView {
     Plugin* plug;      // kept alive by EditorView
     ZeysTannhauserGateWeb* web = nil; ZeysTannhauserGateBridge* bridge = nil; NSTimer* timer = nil; ZeysTannhauserGateRoot* root = nil; NSView* box = nil; NSImageView* cover = nil; NSTimer* quiet = nil;
     NSSize page = {}; NSPoint from = {}; double fromW = 0; bool gripping = false; int turn = 0, laid = 0;      // page: the size the page is laid out for
-    NSString* news = nil; int knownRec = 0; double known[NPAR];
+    NSString* news = nil; int knownRec = 0, ticks = 0; bool unit = false; double known[NPAR];
 };
 
 IPlugView* makeView(Plugin* p) { return new View(p); }

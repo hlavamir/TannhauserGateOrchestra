@@ -43,6 +43,10 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     void edit(const std::vector<std::pair<int, double>>& changes, bool bulk, const std::string& name);
     void touch(bool down);
     void hold(const std::vector<int>& notes);
+    void turn(int ix, double norm);                     // a control on the Launch Control moved
+    void settle(double now);                            // finish the gestures of controls that have come to rest
+    void setPanel(int channel);                         // chosen in the window
+    std::atomic<int> panel{0};                          // the channel of the Launch Control, 0 is off
     void store(); std::string restore(); std::string storedName();      // one remembered state to come back to. restore() returns what to tell the user
     std::string setupName(); std::vector<int> heldKeys(); std::vector<int> notesNow();
     float tele(int i) const { return telemetry[i].load(std::memory_order_relaxed); }
@@ -70,7 +74,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     // interface side
     std::mutex nameLock; std::string name = "Full orchestra";
     struct Stored { bool any = false; double v[NPAR]; std::string name, path; } kept;      // under nameLock
-    Recording rec; std::atomic<int> recVer{1}; bool touching = false; std::vector<int> open;
+    Recording rec; std::atomic<int> recVer{1}; bool touching = false; std::vector<int> open; std::vector<std::pair<int, double>> turning;
     std::atomic<Sample*> incoming{nullptr}, outgoing{nullptr};      // a new recording for the audio thread, and the one it no longer needs
     // audio side
     Source src; SourceSet sst; Sample* playing = nullptr; Sample* next = nullptr; int done = 0; double outside = 1; bool rolling = false; uint64_t clicked[2] = {};

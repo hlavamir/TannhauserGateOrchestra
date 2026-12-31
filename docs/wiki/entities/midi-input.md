@@ -7,6 +7,7 @@ schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
+  - "2026-12-31 13:28 hlavamir"
 ---
 
 # MIDI input
@@ -21,7 +22,7 @@ The plugin is an instrument, so the host sends it the notes of its track. The su
 
 [Latch and note following](../concepts/latch-and-note-following.md) explains how pressed keys become the chord the players follow.
 
-Controllers don't come in here either, see [host parameters](host-parameters.md).
+Controllers don't come in here, see [host parameters](host-parameters.md) and the [Launch Control XL 3](launch-control.md).
 
 ## In the code
 

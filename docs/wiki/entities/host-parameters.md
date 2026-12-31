@@ -9,11 +9,12 @@ history:
   - "2026-12-31 12:26 hlavamir"
   - "2026-12-31 13:00 hlavamir"
   - "2026-12-31 13:18 hlavamir"
+  - "2026-12-31 13:28 hlavamir"
 ---
 
 # Host parameters and controllers
 
-> The host sees 48 of the plugin's parameters, sorted so that controllers find them. Mapping is the host's job, not the plugin's.
+> The host sees 48 of the plugin's parameters, sorted so that controllers find them. Mapping is the host's job.
 
 ## The list
 
@@ -52,7 +53,7 @@ Tried in Live 12 on 2026-12-31: the panel fills by itself with all 48, a Launch 
 
 A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the same first 16 on its macros, so a controller finds them no matter whether the rack or the plugin in it is selected. Live keeps a list of the parameters in the rack, in its own order. [tools/rack.py](../../../tools/rack.py) puts that list and the macros right, and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some.
 
-Live saves MIDI mappings with the song only, not with a rack or a device. A template set or a controller that follows the selected device gets around that.
+Live saves MIDI mappings with the song only, not with a rack or a device. A template set or a controller that follows the selected device gets around that. For the Launch Control XL 3 there is also a [direct connection](launch-control.md).
 
 ## Open questions
 
@@ -60,5 +61,5 @@ Live saves MIDI mappings with the song only, not with a rack or a device. A temp
 
 ## History
 
-- 2026-12-27 → 2026-12-31: the plugin connected to a Novation Launch Control XL 3 by itself, through CoreMIDI. That worked for one controller only, was specific to macOS and went past the host's own mapping. Its layout became the list above.
+- 2026-12-31: the list took over the layout of the direct connection to a [Launch Control XL 3](launch-control.md), which is now off by default.
 - 2026-12-27 → 2026-12-31: the host saw all parameters.

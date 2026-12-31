@@ -13,13 +13,13 @@
 html{background:var(--bg)}
 #app{position:absolute;left:0;top:0;width:1360px;height:850px;transform-origin:0 0;overflow:hidden;display:flex;flex-direction:column}
 body{margin:0;overflow:hidden;color:var(--ink);font:13px/1.35 "Avenir Next",Avenir,"Helvetica Neue","Segoe UI",system-ui,sans-serif;letter-spacing:.015em}
-#panel{flex:1 0 auto;padding:23px 25px 16px}
+#panel{flex:1 0 auto;padding:19.5px 25px 16px}
 #paper{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg) 0 0/320px 320px}      /* carries the background: the plugin's web view does not paint the one of the page itself */
 button,select{font:inherit;letter-spacing:inherit;color:var(--dim);background:none;border:0;border-radius:0;padding:5px 0;cursor:pointer}
 button:hover,select:hover{color:var(--ink)}
 :focus-visible{outline:1.5px solid var(--gold);outline-offset:3px}
 option{background:#1b1a19;color:var(--ink)}
-header{display:flex;gap:28px;align-items:center;margin-bottom:16px}
+header{display:flex;gap:28px;align-items:center;margin-bottom:19.5px}      /* as much space above the buttons as below them */
 header label,header button{display:flex;align-items:center;gap:9px;white-space:nowrap}header select{color:var(--ink);max-width:150px;margin-left:-4px}
 .more{position:relative;z-index:8}.more button[aria-expanded=true]{color:var(--ink)}
 .more>div{position:absolute;right:-10px;top:36px;width:252px;padding:6px 0;background:#171615;border:1px solid var(--line2);border-radius:9px;box-shadow:0 12px 34px #000000b3}

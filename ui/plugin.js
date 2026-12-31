@@ -28,6 +28,13 @@ const showSource = () => { $('#src').hidden = !isOutside();      // with a sound
 $('#src').onclick = e => { if (e.target.dataset.s) { S.macros.source = ENUM.source[e.target.dataset.s]; showSource(); changed(); } };
 $('#latch').onclick = () => { S.macros.latch = latchNow > .5 ? 0 : 1; showSource(); changed(); flash(latchNow ? 'Latch on. The last chord stays until you play the next one or press Release.' : 'Latch off. Players stop following a note when you let go of it.'); };
 
+// ---------- a Launch Control XL 3, connected past the host. Off until a channel is chosen ----------
+let xlNow = ''; { const s = $('#xl select'); s.innerHTML = '<option value="0">Off</option>' + Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">Channel ${i + 1}</option>`).join('');
+  s.onchange = () => { post({ xl: +s.value }); flash(+s.value ? `Launch Control XL3 controls this orchestra on channel ${s.value}.` : 'Launch Control XL3 is off.'); }; }
+function showXl([here, channel]) {      // hidden from everyone who has no use for it
+  if (xlNow === here + '.' + channel) return; xlNow = here + '.' + channel; const b = $('#xl'); b.hidden = !+here && !channel; $('#xl select').value = channel;
+  $('#xl span').textContent = 'Launch Control XL3' + (+here ? '' : ' (not connected)'); b.title = 'Controls all players directly, without mapping. Choose the channel your custom mode sends on: custom mode 4 uses channel 4'; }
+
 // ---------- store and restore: the plugin keeps the stored state, so it outlives the window and is saved with the set ----------
 const store = () => { post({ store: 1 }); flash('Stored. Restore brings this back.'); }, restore = () => post({ restore: 1 }); let keptNow = '';
 $('#version').textContent = 'Version ' + version;
@@ -57,6 +64,7 @@ FO.tick = d => {
   if (d.r) rep = { quiet: d.q, players: Array.from({ length: 8 }, (_, i) => { const a = d.r.slice(i * 22, i * 22 + 22); return { lev: a[0], pan: a[1], lp: a[2], hp: a[3], w: a[4], dist: a[5], E: a.slice(6, 14), db: a.slice(14) }; }) };
   if (d.rec) { recording = d.rec; if (tab === 'Sound source') { const was = dirty; buildRows(); dirty = was; } }
   if (d.say) flash(d.say);
+  if (d.x) showXl(d.x);
   inNow = d.q; if (inBar) inBar.style.transform = `scaleX(${lim((10 * Math.log10(d.q + 1e-9) + 60) / 50, 0, 1)})`;
   if (d.h) latched = new Set(d.h);
   $('#release').hidden = !latched.size && !d.l;

@@ -28,13 +28,13 @@ add_custom_command(OUTPUT ${UI}.stamp BYPRODUCTS ${UI} COMMAND ${NODE} ${CMAKE_S
   DEPENDS ${UI_SRC} ${CMAKE_SOURCE_DIR}/tools/build_ui.js ${CMAKE_SOURCE_DIR}/src/params.h)
 add_custom_target(ui DEPENDS ${UI}.stamp)
 
-add_library(plugin MODULE src/plugin.cpp src/view_mac.mm src/sample_mac.mm ${P}/vst/vstsinglecomponenteffect.cpp ${P}/main/macmain.cpp ${P}/main/moduleinit.cpp ${P}/main/pluginfactory.cpp)
+add_library(plugin MODULE src/plugin.cpp src/view_mac.mm src/xl3_mac.mm src/sample_mac.mm ${P}/vst/vstsinglecomponenteffect.cpp ${P}/main/macmain.cpp ${P}/main/moduleinit.cpp ${P}/main/pluginfactory.cpp)
 add_dependencies(plugin ui)
-set_source_files_properties(src/view_mac.mm src/sample_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
-set_source_files_properties(src/plugin.cpp src/view_mac.mm src/sample_mac.mm PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wno-unused-parameter")
+set_source_files_properties(src/view_mac.mm src/xl3_mac.mm src/sample_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+set_source_files_properties(src/plugin.cpp src/view_mac.mm src/xl3_mac.mm src/sample_mac.mm PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wno-unused-parameter")
 set(FO_TAG "" CACHE STRING "Shown after the version in the window: the name of the branch, unless it is main")
 target_compile_definitions(plugin PRIVATE FO_VERSION="${PROJECT_VERSION}" FO_TAG="${FO_TAG}")
-target_link_libraries(plugin PRIVATE sdk "-framework Cocoa" "-framework WebKit" "-framework QuartzCore" "-framework AudioToolbox" "-framework UniformTypeIdentifiers" "-Wl,-exported_symbols_list,${P}/main/macexport.exp")
+target_link_libraries(plugin PRIVATE sdk "-framework Cocoa" "-framework WebKit" "-framework QuartzCore" "-framework CoreMIDI" "-framework AudioToolbox" "-framework UniformTypeIdentifiers" "-Wl,-exported_symbols_list,${P}/main/macexport.exp")
 configure_file(src/Info.plist.in Info.plist @ONLY)
 set_target_properties(plugin PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION vst3 LINK_DEPENDS ${UI}.stamp OUTPUT_NAME "Tannhauser Gate Orchestra" MACOSX_BUNDLE_INFO_PLIST ${CMAKE_BINARY_DIR}/Info.plist)
 add_custom_command(TARGET plugin POST_BUILD

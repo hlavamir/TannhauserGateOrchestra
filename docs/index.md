@@ -12,6 +12,7 @@ How the plugin works and why it is built this way. New here? Start with [the plu
 - [Sound source](wiki/entities/sound-source.md) — another track, the synth or the sampler
 - [MIDI input](wiki/entities/midi-input.md) — notes, pedal and wheel, from the track
 - [Host parameters and controllers](wiki/entities/host-parameters.md) — what the host can move, and why only that
+- [Launch Control XL 3](wiki/entities/launch-control.md) — a direct connection past the host, off by default
 - [Chord listener](wiki/entities/chord-listener.md) — finds the chord when there is no MIDI
 - [Chord display](wiki/entities/chord-display.md) — chord names and Camelot codes
 - [Tonnetz](wiki/entities/tonnetz.md) — a map in which chords are triangles, with a camera

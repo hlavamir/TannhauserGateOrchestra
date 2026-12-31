@@ -85,6 +85,21 @@ Your music software sees 48 controls, in this order:
 
 Automate them, or map any controller to them in your music software. In Ableton Live they appear in the device by themselves, and controllers that follow the selected device reach them without any mapping. All other settings are changed in the plugin window and saved with your song.
 
+## Launch Control XL 3
+
+A Novation Launch Control XL 3 can also control everything at once, with no mapping. This is off by default. Choose a channel next to **Launch Control XL3** at the bottom of the plugin window: the one your custom mode sends on. With the factory layout, custom mode 4 uses channel 4.
+
+| Control | CC | Does |
+|---|---|---|
+| Top encoders | 13-20 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
+| Middle encoders | 21-28 | Move players 1-8 up and down |
+| Bottom encoders | 29-36 | Stereo width of players 1-8 |
+| Faders | 5-12 | Level of players 1-8 |
+| Upper buttons | 37-44 | Solo players 1-8 |
+| Lower buttons | 45-52 | Players 1-8 on or off |
+
+Hold a button longer than 0.6 seconds and it only works while you hold it. The channel is saved with your song. With several orchestras in one song, give each its own channel and custom mode.
+
 ## Good to know
 
 - Your settings are saved with your song. Recordings are not: the song remembers where the file is, so leave it there.

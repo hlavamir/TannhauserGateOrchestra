@@ -1,9 +1,12 @@
 #include "plugin.h"
+#include "xl3.h"
 #include "view.h"
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "public.sdk/source/main/pluginfactory.h"
+#include <dispatch/dispatch.h>
+#include <pthread.h>
 #if defined(__SSE__)
 #include <immintrin.h>
 #endif
@@ -84,7 +87,12 @@ tresult PLUGIN_API Plugin::setBusArrangements(SpeakerArrangement* in, int32 nIn,
 
 tresult PLUGIN_API Plugin::setupProcessing(ProcessSetup& s) { return SingleComponentEffect::setupProcessing(s); }
 
-tresult PLUGIN_API Plugin::terminate() { return SingleComponentEffect::terminate(); }
+static void onMain(Plugin* p, void (*f)(Plugin*)) {
+    if (pthread_main_np()) { f(p); return; }
+    struct Job { Plugin* p; void (*f)(Plugin*); }; ((IAudioProcessor*)p)->addRef();
+    dispatch_async_f(dispatch_get_main_queue(), new Job{p, f}, [](void* v) { Job* j = (Job*)v; j->f(j->p); ((IAudioProcessor*)j->p)->release(); delete j; });
+}
+tresult PLUGIN_API Plugin::terminate() { xl3::remove(this); return SingleComponentEffect::terminate(); }
 
 tresult PLUGIN_API Plugin::setActive(TBool state) {
     if (state) {
@@ -95,6 +103,7 @@ tresult PLUGIN_API Plugin::setActive(TBool state) {
         entered.n = 0; since = 9; fill = 0; seen = 0; shrink = silence = 0; want.n = 0; hushed = false; rolling = false; std::memset(down, 0, sizeof down); std::memset(pedal, 0, sizeof pedal); std::memset(caught, 0, sizeof caught);
     }
     if (state) { midiSeen = false; midiAge = 0; }
+    onMain(this, state ? xl3::add : xl3::remove);
     ready = state; return SingleComponentEffect::setActive(state);
 }
 
@@ -260,7 +269,7 @@ tresult PLUGIN_API Plugin::getState(IBStream* s) {
     w.writeInt32((int32)n.size()); for (char c : n) w.writeInt8(c);
     w.writeInt32((int32)h.size()); for (int k : h) w.writeInt32(k);
     w.writeInt32(uiW); w.writeInt32(uiH);
-    writeText(w, "off"); w.writeInt32(1);      // up to 1.7: a keyboard and a controller connected directly
+    writeText(w, "off"); w.writeInt32(panel ? 100 + panel : 0);      // up to 1.7: a keyboard connected directly, and 1 for the Launch Control, which was on for everyone
     const std::string f = recording().path; writeText(w, f);
     Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; }
     w.writeInt32(q.any ? NPAR : 0); if (q.any) { for (int i = 0; i < NPAR; i++) w.writeInt32((int32)idOf(i)), w.writeDouble(q.v[i]); writeText(w, q.name); writeText(w, q.path); }
@@ -284,7 +293,7 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     int32 w = 0, hh = 0; if (r.readInt32(w) && r.readInt32(hh) && w > 0 && w < 8000 && hh > 0 && hh < 8000) { 
         if (w < hh * 1.5) { w = std::min(w, (int32)(hh * 1.3 + 1)); w = std::min((int32)std::lround(w * UI_W / 1040.), std::max(w, (int32)UI_W)); }      // up to 1.7 the window was narrower: keep the size of its contents
         uiW = std::min(UI_MAX_W, std::max(UI_MIN_W, std::min(w, (int32)(hh * 1.8 + 1)))); uiH = heightFor(uiW); }
-    { std::string keyboard; int32 panel; if (readText(r, keyboard, 200)) r.readInt32(panel); }      // no longer used, see getState
+    { std::string keyboard; int32 c = 0; if (readText(r, keyboard, 200)) r.readInt32(c); panel = c > 100 && c <= 116 ? c - 100 : 0; onMain(this, xl3::update); }      // see getState
     len = 0; std::string f; if (r.readInt32(len) && len > 0 && len < 4096) for (int32 i = 0; i < len; i++) { int8 b = 0; if (!r.readInt8(b)) { f.clear(); break; } f += (char)b; }
     if (f != recording().path) loadSample(f, false);
     Stored q; int32 many = 0; if (r.readInt32(many) && many > 0 && many <= 4096) {      // sets from before 1.1 end here
@@ -314,7 +323,7 @@ IPlugView* PLUGIN_API Plugin::createView(FIDString n) { return n && FIDStringsEq
 void Plugin::edit(const std::vector<std::pair<int, double>>& changes, bool bulk, const std::string& n) {
     if (!n.empty()) { std::lock_guard<std::mutex> l(nameLock); name = n; }
     const auto tell = [&](int ix, double v) {
-        const ParamID id = idOf(ix); const bool isOpen = std::find(open.begin(), open.end(), ix) != open.end(); if (!isOpen) beginEdit(id);
+        const ParamID id = idOf(ix); const bool isOpen = std::find(open.begin(), open.end(), ix) != open.end() || std::any_of(turning.begin(), turning.end(), [&](auto& t) { return t.first == ix; }); if (!isOpen) beginEdit(id);
         performEdit(id, v); if (!touching && !isOpen) endEdit(id); else if (!isOpen) open.push_back(ix);
     };
     uint32_t moved = 0; bool inside = false;
@@ -342,6 +351,15 @@ std::string Plugin::restore() {
 }
 
 void Plugin::touch(bool d) { touching = d; if (d) return; for (int ix : open) endEdit(idOf(ix)); open.clear(); shaping = 0; }
+
+void Plugin::turn(int ix, double v) {
+    const ParamID id = idOf(ix); const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; if (isPlace(ix) && shaping.load() >> playerOf(ix) & 1) return;      // the mouse has it
+    const double t = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; const auto k = std::find_if(turning.begin(), turning.end(), [&](auto& x) { return x.first == ix; });
+    if (k != turning.end()) k->second = t; else if (std::find(open.begin(), open.end(), ix) == open.end()) { beginEdit(id); turning.push_back({ix, t}); }
+    setParamNormalized(id, v); if (isPlace(ix)) { put(hp, shown(hp)); put(lp, shown(lp)); } put(ix, toPlain(def(ix), v)); performEdit(id, v);
+}
+void Plugin::settle(double now) { for (size_t i = turning.size(); i--;) if (now - turning[i].second > .5) { endEdit(idOf(turning[i].first)); turning.erase(turning.begin() + (long)i); } }
+void Plugin::setPanel(int channel) { xl3::use(this, channel); setDirty(true); }
 
 void Plugin::hold(const std::vector<int>& notes) {
     uint64_t l[2] = {}; for (int k : notes) if (k >= 0 && k < 128) l[k / 64] |= 1ull << (k % 64);

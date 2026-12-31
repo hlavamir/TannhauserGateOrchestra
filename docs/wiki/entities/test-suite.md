@@ -8,6 +8,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 12:26 hlavamir"
+  - "2026-12-31 13:28 hlavamir"
 ---
 
 # Test suite
@@ -23,6 +24,7 @@ Commands are in [DEVELOPMENT.md](../../DEVELOPMENT.md#commands). This page says 
 | Steinberg's validator | Does it follow the rules of VST3? 47 tests |
 | `host render` | Levels, tuning, silence, state, odd buffer sizes, listening |
 | `host automation` | Does the host see the right parameters, and does Up/Down keep a player's shape? |
+| `host xl3` | Does a pretend [Launch Control](launch-control.md) move the right things, only on its channel, and only when switched on? |
 | `host latch` | What do the players follow after the keys are let go? |
 | `host source` | Synth and sampler, saved recordings |
 | `host bend` | Pitch bend and glide, measured in cents |

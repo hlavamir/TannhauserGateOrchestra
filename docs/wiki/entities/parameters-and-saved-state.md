@@ -7,6 +7,7 @@ schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
+  - "2026-12-31 13:28 hlavamir"
 ---
 
 # Parameters and saved state
@@ -24,7 +25,7 @@ The starting values come from the setup "Full orchestra" in [ui/presets.js](../.
 ## What a song stores
 
 1. A mark, the version of the format, and all parameters as pairs of number and plain value.
-2. The name of the setup, keys clicked in the window, window size, two unused fields (up to 1.7 a keyboard and a controller), and the path of the sampler's recording.
+2. The name of the setup, keys clicked in the window, window size, an unused field (up to 1.7 a keyboard), the channel of the [Launch Control](launch-control.md), and the path of the sampler's recording.
 3. The state kept with **Store**, if there is one.
 
 Plain values instead of 0 to 1 mean that a range can be widened later without shifting old songs. When an older song opens, parameters it doesn't know get the starting value, and missing parts at the end are skipped. New parameters are therefore chosen so that their starting value sounds like the version before, for example glide off and the wander pattern Random.
