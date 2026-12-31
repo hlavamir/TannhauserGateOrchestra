@@ -1,0 +1,37 @@
+Tannhäuser Gate Orchestra
+
+1. Before you unpack the zip: click it with the right mouse button and choose Properties. If there is a box "Unblock" at the bottom, tick it and click OK. Windows marks files from the internet, and this removes the mark.
+
+   Only do this if you downloaded the plugin from https://github.com/hlavamir/TannhauserGateOrchestra
+
+2. Click the zip with the right mouse button again and choose Extract All.
+
+3. Close your music software. Then move "Tannhauser Gate Orchestra.vst3" as it is into this folder:
+
+   C:\Program Files\Common Files\VST3
+
+   In Explorer, click into the address bar at the top, paste that line and press Enter. If the VST3 folder is missing, create it in Common Files. Windows asks for administrator permission: click Continue.
+
+   "Tannhauser Gate Orchestra.vst3" is a folder. Don't open it or take anything out of it.
+
+4. Start your music software again. In Ableton Live, open Settings (Preferences in older versions) > Plug-Ins, switch on "Use VST3 Plug-In System Folders" and click Rescan.
+
+5. The plugin is an instrument, so put it on a MIDI track. In Live you find it under Plug-Ins > VST3.
+
+
+If the plugin's window stays empty or asks for WebView2
+
+   The window needs Microsoft's Edge WebView2 Runtime. Windows 11 has it already, most computers with Windows 10 do too. If not, get it from Microsoft, then open the window again:
+
+   https://developer.microsoft.com/microsoft-edge/webview2/
+
+If your music software doesn't find the plugin
+
+   Check that it is in the folder from step 3, and that Live has rescanned.
+
+   This plugin isn't signed with a paid certificate. If "Smart App Control" is on (Windows Security > App & browser control), Windows blocks such plugins, and this one won't work.
+
+To remove the plugin, delete "Tannhauser Gate Orchestra.vst3" from the folder in step 3. The window keeps a small folder of its own, which you can delete too: paste %LOCALAPPDATA%\Tannhauser Gate Orchestra into the address bar of Explorer.
+
+
+Needs 64-bit Windows 10 (version 1809 or later) or Windows 11, on an Intel or AMD processor.
