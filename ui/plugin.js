@@ -27,14 +27,14 @@ $('#release').onclick = () => { latched.clear(); post({ release: 1 }); };
 const showSource = () => { $('#src').hidden = !isOutside();      // with a sound of its own, the plugin always knows the notes
   srcNow = S.macros.source ?? srcNow; latchNow = S.macros.latch ?? latchNow; $('#latch').setAttribute('aria-pressed', latchNow > .5); document.querySelectorAll('#src button').forEach(b => b.setAttribute('aria-pressed', ENUM.source[b.dataset.s] === srcNow)); };
 $('#src').onclick = e => { if (e.target.dataset.s) { S.macros.source = ENUM.source[e.target.dataset.s]; showSource(); changed(); } };
-$('#latch').onclick = () => { S.macros.latch = latchNow > .5 ? 0 : 1; showSource(); changed(); flash(latchNow ? 'Latch on. Your last chord stays until the next.' : 'Latch off. Notes end when you let go.'); };
+$('#latch').onclick = () => { S.macros.latch = latchNow > .5 ? 0 : 1; showSource(); changed(); flash(latchNow ? 'Latch on. The last chord stays.' : 'Latch off. Notes end when you let go.'); };
 
 // ---------- a Launch Control XL 3, connected past the host. Off until a channel is chosen ----------
-let xlNow = ''; { const s = $('#xl select'); s.innerHTML = '<option value="0">Off</option>' + Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">Channel ${i + 1}</option>`).join('');
-  s.onchange = () => { post({ xl: +s.value }); flash(+s.value ? `Launch Control XL3 works on channel ${s.value}.` : 'Launch Control XL3 is off.'); }; }
+let xlNow = ''; { const s = $('#xl select'); s.innerHTML = '<option value="0">Off</option>' + Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">Ch ${i + 1}</option>`).join('');
+  s.onchange = () => { post({ xl: +s.value }); flash(+s.value ? `LCXL3 works on channel ${s.value}.` : 'LCXL3 is off.'); }; }
 function showXl([here, channel]) {      // hidden from everyone who has no use for it
   if (xlNow === here + '.' + channel) return; xlNow = here + '.' + channel; const b = $('#xl'); b.hidden = !+here && !channel; $('#xl select').value = channel;
-  $('#xl span').textContent = 'Launch Control XL3' + (+here ? '' : ' (not connected)'); b.title = 'Controls all players directly, without mapping. Choose the channel your custom mode sends on: custom mode 4 uses channel 4'; }
+  $('#xl span').textContent = 'LCXL3' + (+here ? '' : ' (offline)'); b.title = 'Launch Control XL 3' + (+here ? '' : ', not connected') + '. Controls all players directly, without mapping. Choose the channel your custom mode sends on: custom mode 4 uses channel 4'; }
 
 // ---------- store and restore: the plugin keeps the stored state, so it outlives the window and is saved with the set ----------
 const store = () => { post({ store: 1 }); flash('Stored. Restore brings this back.'); }, restore = () => post({ restore: 1 }); let keptNow = '';
@@ -74,10 +74,10 @@ FO.tick = d => {
   $('#release').hidden = !latched.size && !d.l;
   if (d.n.join() !== chordNow.join()) showChord(d.n);
   if (performance.now() < flashT) return;
-  if (!isOutside()) { const empty = S.macros.sound === 'sampler' && !recording.peaks.length, u = empty ? recording.missing ? `The recording ${recording.name} is missing. Load it again in Sound source.` : 'The sampler is empty. Load a recording in Sound source, or drop one on this window.' : latched.size ? 'Playing the keys you clicked.' : d.l ? 'Latch is holding your last chord.' : d.n.length ? 'Playing your notes.' : 'Play some notes, or click the keys below.'; if ($('#msg').textContent !== u) say(u); return; }
-  const midi = srcNow === 'midi' || srcNow === 'auto' && d.m, t = latched.size ? 'Players follow the keys you clicked.'
-    : midi && !d.m ? 'Waiting for notes. Send MIDI to this track in Live.'
-    : d.q < 1e-7 ? 'No sound coming in. Choose a track in the Sidechain section of this device in Live.' : midi ? 'Following your MIDI notes.' : d.n.length ? 'Listening. Lit keys are the notes I hear.' : 'Listening for a chord.';
+  if (!isOutside()) { const empty = S.macros.sound === 'sampler' && !recording.peaks.length, u = empty ? recording.missing ? `${recording.name} is missing. Load it again.` : 'The sampler is empty. Drop a sound here.' : latched.size ? 'Playing the keys you clicked.' : d.l ? 'Latch is holding your last chord.' : d.n.length ? 'Playing your notes.' : 'Play some notes, or click the keys.'; if ($('#msg').textContent !== u) say(u); return; }
+  const midi = srcNow === 'midi' || srcNow === 'auto' && d.m, t = latched.size ? 'Following the keys you clicked.'
+    : midi && !d.m ? 'Waiting for MIDI notes.'
+    : d.q < 1e-7 ? 'No sound. Choose a track in Sidechain.' : midi ? 'Following your MIDI notes.' : d.n.length ? 'Listening. Lit keys are what I hear.' : 'Listening for a chord.';
   if ($('#msg').textContent !== t) say(t);
 };
 { const g = el('div'); g.id = 'grip'; g.title = 'Drag to resize'; document.body.append(g); document.body.classList.add('plugin');

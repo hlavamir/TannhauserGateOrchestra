@@ -49,8 +49,8 @@ function carry(e, src, away) {      // follows the mouse, and lights up the knob
 }
 function letGo() { if (ghost) ghost.remove(); if (target) target.classList.remove('over'); ghost = target = null; document.body.classList.remove('arm'); }
 function drop(to, src, amt) {      // true: it is there now
-  const m = MOD.get(to.ix) || [null, null], same = m.findIndex(s => s && s.src === src); if (same >= 0) { choose(to.ix, same); flash(`${sourceName(src)} is on this knob already. Right-drag its label.`); return false; }
-  const free = m.findIndex(s => !s), place = to.place >= 0 && m[to.place] ? to.place : free; if (place < 0) { flash('Both places are taken. Drop it on one to replace it.'); return false; }
+  const m = MOD.get(to.ix) || [null, null], same = m.findIndex(s => s && s.src === src); if (same >= 0) { choose(to.ix, same); flash("Already on this knob."); return false; }
+  const free = m.findIndex(s => !s), place = to.place >= 0 && m[to.place] ? to.place : free; if (place < 0) { flash('Both taken. Drop it on one to replace it.'); return false; }
   const K = shown(to.ix); if (amt == null) amt = !bothWays(src) && K && K.o.at() > .75 ? -.25 : .25; setSlot(to.ix, place, { src, amt }); choose(to.ix, place); return true;
 }
 function chip(src) {

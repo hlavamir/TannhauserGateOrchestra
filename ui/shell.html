@@ -105,7 +105,7 @@ button[aria-pressed=true],button[aria-selected=true]{color:var(--ink)}
 .smp .sync{margin-top:5px;padding:0;text-align:center;line-height:1.35;font-weight:500}.dimmed canvas,.dimmed .v{opacity:.35}
 .ext{max-width:560px;padding-top:20px;color:var(--dim)}.ext p{margin:0 0 10px;color:var(--ink)}.ext ol{margin:0 0 16px;padding-left:20px;line-height:1.7}.ext .lv{gap:14px}.ext .mt i{background:var(--gold)}
 /* modulation: the sources under the keys, the places at every knob, the rings around it */
-.left{display:flex;gap:20px;align-items:center;min-width:568px}.chips{display:flex;gap:4px}.chips>:last-child{margin-left:10px}
+.left{display:flex;gap:20px;align-items:center;width:568px}.left:has(#src:not([hidden])){width:812px}.left>*{flex-shrink:0}.left>#msg{flex-shrink:1}.chips{display:flex;gap:4px}.chips>:last-child{margin-left:10px}
 .chip{position:relative;padding:1px 5px;color:var(--c);font-weight:600;font-size:12.5px;cursor:grab;touch-action:none}.chip:hover{color:var(--c);filter:brightness(1.25)}
 .ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;padding:2px 8px;border-radius:9px;background:var(--c);color:#0c0c0d;font-weight:600;font-size:12.5px;transform-origin:0 0;box-shadow:0 4px 14px #000000a6}.ghost.away{opacity:.45}
 body.arm,body.arm *{cursor:grabbing!important}body.range,body.range *{cursor:ns-resize!important}
@@ -156,7 +156,6 @@ body.drop .stage{outline:1px dashed var(--gold);outline-offset:6px}
 <div class="kb"><div id="keys" aria-label="Keyboard"></div></div>
 <div class="foot">
 <!--@@FOOT@@-->
-  <p id="msg" role="status"></p>
   <span id="chord" title="The chord the players follow"></span><span id="camelot" title="Its Camelot code: the place of this chord's major or minor key on the Camelot wheel"></span>
   <span class="end" id="version"></span>
 </div>

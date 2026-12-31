@@ -95,7 +95,7 @@ Automate them, or map any controller to them in your music software. In Ableton 
 
 ## Launch Control XL 3
 
-A Novation Launch Control XL 3 can also control everything at once, with no mapping. This is off by default. Choose a channel next to **Launch Control XL3** at the bottom of the plugin window: the one your custom mode sends on. With the factory layout, custom mode 4 uses channel 4.
+A Novation Launch Control XL 3 can also control everything at once, with no mapping. This is off by default. Choose a channel next to **LCXL3** at the bottom of the plugin window: the one your custom mode sends on. With the factory layout, custom mode 4 uses channel 4.
 
 | Control | CC | Does |
 |---|---|---|
