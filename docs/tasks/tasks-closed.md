@@ -2,24 +2,29 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 7. [Feature] Arp for every player, prismatic colours, ADSR envelope
+
+**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Released with 1.8.1.
+An [arp](../wiki/concepts/wandering-and-patterns.md) for the players that don't wander, new [colours](../wiki/entities/visualizer.md), an [envelope](../wiki/entities/player.md) with an amp LFO in the Timing tab, and an outline that follows the knobs when nothing sounds.
+
 ### 6. [Feature] Direct connection to the Launch Control XL 3, as a choice
 
-**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Not released yet, will be part of 1.8.0.
+**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Released with 1.8.1.
 The [connection](../wiki/entities/launch-control.md) is back, off by default, with a choice of the channel.
 
 ### 5. [Feature] Tonnetz and a wide window
 
-**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Not released yet, will be part of 1.8.0.
+**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Released with 1.8.1.
 A [Tonnetz](../wiki/entities/tonnetz.md) whose camera follows the chord and that can be played with the mouse, and a [layout](../wiki/entities/plugin-window.md) in 16:10 with the tabs as a plain list.
 
 ### 2. [Feature] Instrument Rack for Live
 
-**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Not released yet, will be part of 1.8.0.
+**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Released with 1.8.1.
 A rack with the main knobs and the level of each player on its 16 macros, in `racks/`. `tools/release.sh` puts it into the download after `tools/rack.py` has checked it for folder paths.
 
 ### 1. [Feature] Map controllers in the host
 
-**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Not released yet, will be part of 1.8.0.
+**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Released with 1.8.1.
 A sorted list of 48 [host parameters](../wiki/entities/host-parameters.md) replaces the direct connection to a keyboard, and the one to a controller as the usual way (it came back as a choice, #6). Automation of anything else stops working.
 
 What was released before this list began is in the change log (`CHANGELOG.md`).

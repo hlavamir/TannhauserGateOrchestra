@@ -1,5 +1,15 @@
 # Changes
 
+## 1.8.1 (2026-12-31)
+
+- The Tonnetz: a map of the notes that follows your chords. It is also a second keyboard: click a note, a line or a triangle to play it, Shift-click to add or remove something.
+- An arp for every player: it repeats its note or the whole chord, in time with your song.
+- The Timing tab is an ADSR envelope with an LFO for the volume. Late entry is gone; in older songs its time is added to the attack.
+- Easier to control from Live: the host sees a sorted list of 48 parameters, and the download has an Instrument Rack with the main knobs and the player levels on 16 macros. Automation of other parameters in older songs no longer works.
+- The direct connection to a Launch Control XL 3 is now off until you choose it, and works on any channel. The direct connection to a keyboard is gone, keyboards reach the plugin through the host.
+- A wider window in 16:10, tabs as a plain list, and new colours for the players: white light taken apart by a lens.
+- The outline of a player follows its filters even while it is silent.
+
 ## 1.7.0 (2026-12-29)
 
 - Calm mode: when you leave the window open and don't touch it for half a minute, the picture slows down to save power. It is back at full speed as soon as you use the plugin.

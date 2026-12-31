@@ -52,6 +52,8 @@ The tabs on the left set each player's notes, timing, character, grains, filter 
 
 A wandering player works like an arpeggiator. **Pattern** sets the order: Random, Up, Down, Up Down, Down Up, Converge (from the outer notes inwards), Diverge (from the middle outwards) or Played (as you pressed the keys). Switch **Sync** on to move exactly on the beat, and set **Chance** to 100% to take every step.
 
+The other players can switch on an **Arp** too. They have no pattern: they repeat their note, or the whole chord if they follow all notes.
+
 When you change chords, the old notes fade out under the new ones. Each player has its own envelope for that in the Timing tab: attack, decay, sustain and release. A player whose note stays the same plays on, and a note that comes back while it is still fading rises again from there.
 
 ![The Character tab with the setup Glass choir](docs/character.jpg)
