@@ -14,7 +14,7 @@ The plugin is then in `build/mac/Tannhauser Gate Orchestra.vst3`. Inside the win
 
 ### On Windows
 
-Not finished: there is no window yet. You need Node, Git, the VST 3 SDK next to this folder as above, and Visual Studio or its Build Tools (2019 is enough) with "Desktop development with C++" and "C++ Clang tools for Windows". Clang, because the engine uses a vector type that Microsoft's compiler doesn't know. CMake and Ninja come with them. In Git Bash:
+You need Node, Git, the VST 3 SDK next to this folder as above, Microsoft's [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (1.0.4443.33, a zip file, unpacked to `../webview2sdk`), and Visual Studio or its Build Tools (2019 is enough) with "Desktop development with C++" and "C++ Clang tools for Windows". Clang, because the engine uses a vector type that Microsoft's compiler doesn't know. CMake and Ninja come with them. In Git Bash:
 
 ```sh
 tests/win.sh build
@@ -32,7 +32,7 @@ The plugin is then in `build/win/Tannhauser Gate Orchestra.vst3`.
 | `tests/compare.sh` | Checks that the C++ engine gives the same samples as `ui/dsp.js` |
 | `tests/clicks.sh` | Searches every setup for clicks (part of `run.sh`) |
 | `tests/fluid.sh` | Checks in every setup that chord changes, short gaps and returning notes stay fluid (part of `run.sh`) |
-| `tests/win.sh` | Everything there is for Windows, about two minutes: builds, validator, reading recordings, several plugins and threads, the comparison with `ui/dsp.js`, chord changes, speed |
+| `tests/win.sh` | Everything there is for Windows, about four minutes: builds, validator, reading recordings, several plugins and threads, the comparison with `ui/dsp.js`, chord changes, speed, and the window. For the window alone, which opens test windows for two minutes: `tests/win.sh window`. For pictures of it, in `build/window`: `tests/win.sh picture` |
 | `tests/speed.sh` | Shows what needs the processor: engine, page and drawing (the engine part is in `run.sh`) |
 | `ninja -C <build folder> plainhost` | Builds the tests that need no window as plain C++, for macOS and Windows. Then `plainhost <test> <plugin>` with `automation`, `wander`, `source`, `mod`, `bend`, or `render` and a number from 1 to 5 |
 | `build/mac/host bend <plugin>` | Measures pitch bend and glide in the sound (part of `run.sh`) |

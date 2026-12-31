@@ -14,11 +14,12 @@ history:
   - "2026-12-31 13:10 hlavamir"
   - "2026-12-31 16:56 hlavamir"
   - "2026-12-31 18:42 hlavamir"
+  - "2026-12-31 21:09 hlavamir"
 ---
 
 # Plugin window
 
-> The window is a web page inside the plugin: HTML, CSS and JavaScript in one file, shown by the system's own web view.
+> The window is a web page inside the plugin: HTML, CSS and JavaScript in one file, shown by the system's own web view: WebKit on macOS, WebView2 on Windows.
 
 ## Why a web page
 
@@ -50,9 +51,21 @@ The mouse position comes from the system, not from the page, because positions i
 ## Living inside a host
 
 - Only arrows, page up and down, tab, return, escape and delete stay in the window. Delete removes [modulation](modulation.md); in the host it would delete the plugin. All other keys go on to the host, so the space bar still starts the song.
-- Class names are unusually long. Objective-C classes share one name space in the host, and two plugins with the same class name would get in each other's way.
+- On a Mac, class names are unusually long. Objective-C classes share one name space in the host, and two plugins with the same class name would get in each other's way.
 - If the system ends the page's process, the page is loaded again.
+
+## On Windows
+
+The web view is Microsoft's WebView2. It is part of Windows 11. If it is missing, the window says so and links to the download; the sound works without it.
+
+- **It starts late.** The browser comes up step by step, about half a second in all, and the window may be closed at any point of it. Everything the browser may still call holds a small object that knows whether the window is still there. If one is left when the host unloads the plugin, the code stays in memory.
+- **Pixels and points.** Windows hosts count in pixels. The page, the song and all limits count in points, so a song from a Mac opens at the same size. How many pixels a point has comes from the host, or from Windows if the host says nothing. If the size in the song doesn't fit on the screen, the window opens smaller, and the song keeps its size until somebody changes it.
+- **Keys.** The browser reports shortcuts to the plugin by itself, but not letters and space. A short script, added in front of the page, catches those. Both go to the host's window as if it had the focus.
+- **Covered windows.** The browser goes on drawing when another window covers it completely, for about 14% of a processor core. So the plugin looks for itself, four times a second, and lets the page's pictures wait.
+- **Its folder.** The browser needs one, in the user's local application data. It runs in private mode, so nothing the user does stays there. Hosts can only share a browser if they treat high resolutions alike, so there is one folder for each kind of host.
+- **The file dialog** runs on a thread of its own. The host goes on, and may even close the window or unload the plugin meanwhile.
+- **Resizing** lays the page out anew at every step. The stretched picture of the Mac version has not been needed so far.
 
 ## In the code
 
-[src/view_mac.mm](../../../src/view_mac.mm) is the window, [ui/plugin.js](../../../ui/plugin.js) the bridge on the page's side, [ui/ui.js](../../../ui/ui.js) the interface, [tools/build_ui.js](../../../tools/build_ui.js) puts it into one file.
+[src/view_mac.mm](../../../src/view_mac.mm) and [src/view_win.cpp](../../../src/view_win.cpp) are the window, [src/bridge.h](../../../src/bridge.h) what they share, [ui/plugin.js](../../../ui/plugin.js) the bridge on the page's side, [ui/ui.js](../../../ui/ui.js) the interface, [tools/build_ui.js](../../../tools/build_ui.js) puts it into one file.
