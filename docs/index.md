@@ -10,8 +10,8 @@ How the plugin works and why it is built this way. New here? Start with [the plu
 - [Resonant bodies](wiki/entities/resonant-bodies.md) — string, metal, glass, choir, breath
 - [Space guard](wiki/entities/space-guard.md) — keeps players from piling up
 - [Sound source](wiki/entities/sound-source.md) — another track, the synth or the sampler
-- [MIDI input](wiki/entities/midi-input.md) — notes, pedal and wheel, from the track or a keyboard
-- [Launch Control XL 3](wiki/entities/launch-control.md) — how the hardware controller is connected
+- [MIDI input](wiki/entities/midi-input.md) — notes, pedal and wheel, from the track
+- [Host parameters and controllers](wiki/entities/host-parameters.md) — what the host can move, and why only that
 - [Chord listener](wiki/entities/chord-listener.md) — finds the chord when there is no MIDI
 - [Chord display](wiki/entities/chord-display.md) — chord names and Camelot codes
 - [Setups](wiki/entities/setups.md) — the five orchestras and Surprise me

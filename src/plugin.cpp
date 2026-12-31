@@ -1,8 +1,5 @@
 #include "plugin.h"
-#include "midi.h"
 #include "view.h"
-#include <dispatch/dispatch.h>
-#include <pthread.h>
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
@@ -31,8 +28,7 @@ class Param : public Parameter {         // a row of the table in params.h
         const int p = playerOf(ix); const std::string t = p < 0 ? d.title : std::to_string(p + 1) + " " + d.title;
         UString(info.title, 128).fromAscii(t.c_str()); UString(info.shortTitle, 128).fromAscii(d.title); info.units[0] = 0;
         info.id = idOf(ix); info.unitId = unit; info.stepCount = d.kind == kLin || d.kind == kLog ? 0 : (int32)(d.hi - d.lo);
-        info.flags = (ix == mFilm ? ParameterInfo::kIsHidden : ParameterInfo::kCanAutomate) | (ix == mBypass      // the film look became fixed; its place in saved projects stays
-             ? ParameterInfo::kIsBypass : 0) | (d.kind == kChoice ? ParameterInfo::kIsList : 0);
+        info.flags = (isHosted(ix) ? ParameterInfo::kCanAutomate : 0) | (d.kind == kChoice ? ParameterInfo::kIsList : 0);
         info.defaultNormalizedValue = valueNormalized = toNorm(d, factory(ix));
     }
     void toString(ParamValue n, String128 s) const SMTG_OVERRIDE { UString(s, 128).fromAscii(text(d, fo::toPlain(d, n)).c_str()); }
@@ -65,7 +61,6 @@ Plugin::Plugin() {
     for (int i = 0; i < NPAR; i++) pv[i] = factory(i);
     for (auto& t : telemetry) t = 0;
     for (int i = 0; i < 2; i++) latch[i] = current[i] = 0;
-    for (auto& k : keyBuf) k = 0;
     std::memset(down, 0, sizeof down); std::memset(pedal, 0, sizeof pedal); std::memset(caught, 0, sizeof caught); std::fill(gone, gone + 128, 0.);
 }
 
@@ -77,7 +72,9 @@ tresult PLUGIN_API Plugin::initialize(FUnknown* context) {
     processContextRequirements.needTempo().needTransportState().needProjectTimeMusic().needTimeSignature();
     addUnit(new Vst::Unit(STR16("Orchestra"), kRootUnitId, kNoParentUnitId));
     for (int p = 1; p <= NP; p++) { String128 n; UString(n, 128).fromAscii(("Player " + std::to_string(p)).c_str()); addUnit(new Vst::Unit(n, p, kRootUnitId)); }
-    for (int i = 0; i < NPAR; i++) parameters.addParameter(new Param(i, i < NM ? kRootUnitId : playerOf(i) + 1));
+    std::vector<int> order; for (int k = 0; k < NHOST + 2; k++) order.push_back(hosted(k));      // first what the host may see, see getParameterCount
+    for (int i = 0; i < NPAR; i++) if (std::find(order.begin(), order.end(), i) == order.end()) order.push_back(i);
+    for (int i : order) parameters.addParameter(new Param(i, i < NM ? kRootUnitId : playerOf(i) + 1));
     return kResultOk;
 }
 
@@ -87,22 +84,17 @@ tresult PLUGIN_API Plugin::setBusArrangements(SpeakerArrangement* in, int32 nIn,
 
 tresult PLUGIN_API Plugin::setupProcessing(ProcessSetup& s) { return SingleComponentEffect::setupProcessing(s); }
 
-static void onMain(Plugin* p, void (*f)(Plugin*)) {
-    if (pthread_main_np()) { f(p); return; }
-    struct Job { Plugin* p; void (*f)(Plugin*); }; ((IAudioProcessor*)p)->addRef();
-    dispatch_async_f(dispatch_get_main_queue(), new Job{p, f}, [](void* v) { Job* j = (Job*)v; j->f(j->p); ((IAudioProcessor*)j->p)->release(); delete j; });
-}
-tresult PLUGIN_API Plugin::terminate() { midi::remove(this); return SingleComponentEffect::terminate(); }
+tresult PLUGIN_API Plugin::terminate() { return SingleComponentEffect::terminate(); }
 
 tresult PLUGIN_API Plugin::setActive(TBool state) {
     if (state) {
         if (!eng) eng = std::make_unique<Orchestra>();
         eng->prepare(processSetup.sampleRate, 7); ear.prepare(processSetup.sampleRate); N = eng->N;       // same start every time, so exports repeat
         for (auto* b : {inL, inR, outL, outR}) std::fill(b, b + MAXBLOCK, 0.f);
-        src.prepare(processSetup.sampleRate, 11); done = 0; wheel = bent = 0; bend0 = bend1 = 1; outside = pv[mSound].load() < .5; clicked[0] = clicked[1] = 0; clock = 0; std::fill(struck, struck + 128, INT64_MIN / 2); std::memset(striker, 0, sizeof striker);
+        src.prepare(processSetup.sampleRate, 11); done = 0; wheel = bent = 0; bend0 = bend1 = 1; outside = pv[mSound].load() < .5; clicked[0] = clicked[1] = 0;
         entered.n = 0; since = 9; fill = 0; seen = 0; shrink = silence = 0; want.n = 0; hushed = false; rolling = false; std::memset(down, 0, sizeof down); std::memset(pedal, 0, sizeof pedal); std::memset(caught, 0, sizeof caught);
     }
-    if (state) { midiSeen = viaKeys = false; foot = false; midiAge = 0; keyR.store(keyW.load()); onMain(this, midi::add); } else onMain(this, midi::remove);
+    if (state) { midiSeen = false; midiAge = 0; }
     ready = state; return SingleComponentEffect::setActive(state);
 }
 
@@ -128,33 +120,11 @@ void Plugin::event(const Event& e) {
 void Plugin::note(int ch, int pitch, bool on, double vel) {
     if (pitch < 0 || pitch > 127) return;
     inside();
-    if (on) {      // the same key may arrive twice, through the host and directly: play it once
-        const int8_t way = ch == KEYS; const int64_t now = clock + fill; const bool twin = striker[pitch] != way && now - struck[pitch] < .06 * processSetup.sampleRate;
-        if (!twin) { play(pitch, vel, fill); struck[pitch] = now; striker[pitch] = way; }
-    }
-    if (on) { hushed = false; for (int n = 0; n < 128; n++) if (caught[n] && !held(n)) caught[n] = false; caught[pitch] = true; gone[pitch] = 0; if (keep) latch[0] = latch[1] = 0; }      // a new key replaces what was only latched
-    bool& d = down[ch][pitch]; if (d && !on && (sustain || foot)) pedal[pitch] = true;
+    if (on) { play(pitch, vel, fill); hushed = false; for (int n = 0; n < 128; n++) if (caught[n] && !held(n)) caught[n] = false; caught[pitch] = true; gone[pitch] = 0; if (keep) latch[0] = latch[1] = 0; }      // a new key replaces what was only latched
+    bool& d = down[ch][pitch]; if (d && !on && sustain) pedal[pitch] = true;
     d = on; if (on) pedal[pitch] = false;
     if (!on) src.release([this](int n) { return sounding(n); });
-    midiAge = 0; if (on) { midiSeen.store(true, std::memory_order_relaxed); viaKeys.store(ch == KEYS, std::memory_order_relaxed); }
-}
-
-// Notes and pedal from the keyboard that is connected directly.
-void Plugin::keys() {
-    uint32_t r = keyR.load(std::memory_order_relaxed); const uint32_t w = keyW.load(std::memory_order_acquire);
-    for (; r != w; r++) {
-        const uint32_t m = keyBuf[r & 255].load(std::memory_order_relaxed); const int st = m >> 16 & 0xf0, a = m >> 8 & 127, b = m & 127;
-        if (st == 0x90 || st == 0x80) note(KEYS, a, st == 0x90 && b > 0, b / 127.);
-        else if (st == 0xe0) turnWheel(((b << 7 | a) - 8192) / 8192.);
-        else if (a == 64) { foot = b >= 64; letGo(); }
-        else if (a == 120 || a == 123) { std::memset(down[KEYS], 0, sizeof down[KEYS]); foot = false; letGo(); std::memset(caught, 0, sizeof caught); }
-    }
-    keyR.store(r, std::memory_order_release);
-}
-void Plugin::keyIn(uint8_t s, uint8_t a, uint8_t b) {
-    const int k = s & 0xf0; if ((s & 15) == 9 || (k != 0x80 && k != 0x90 && k != 0xb0 && k != 0xe0) || (k == 0xb0 && a != 64 && a != 120 && a != 123)) return;      // channel 10 is drum pads
-    const uint32_t w = keyW.load(std::memory_order_relaxed); if (w - keyR.load(std::memory_order_acquire) >= 256) return;
-    keyBuf[w & 255].store((uint32_t)s << 16 | (uint32_t)a << 8 | b, std::memory_order_relaxed); keyW.store(w + 1, std::memory_order_release);
+    midiAge = 0; if (on) midiSeen.store(true, std::memory_order_relaxed);
 }
 
 // Work out which chord the players should follow right now.
@@ -234,7 +204,10 @@ tresult PLUGIN_API Plugin::process(ProcessData& d) {
         auto* q = pc->getParameterData(i); if (!q) continue;
         const int ix = ixOf(q->getParameterId()); int32 at; ParamValue v; const int32 c = q->getPointCount();
         if (ix == mBend) { wq = q; wn = c; }
-        if (ix >= 0 && c > 0 && q->getPoint(c - 1, at, v) == kResultTrue) put(ix, toPlain(def(ix), v));
+        if (ix < 0 || c <= 0 || q->getPoint(c - 1, at, v) != kResultTrue) continue;
+        if (!isPlace(ix)) { put(ix, toPlain(def(ix), v)); if (isFilter(ix)) { const int k = NM + playerOf(ix) * NQ; put(k + qPlace, placeOf(pv[k + qHp].load(), pv[k + qLp].load())); } continue; }
+        const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; double a = pv[hp].load(), b = pv[lp].load();      // what the window just sent comes back here too: nothing to do
+        if (!(shaping.load() >> playerOf(ix) & 1) && std::fabs(v - pv[ix].load()) > 1e-6 && moveTo(a, b, v)) { put(hp, a); put(lp, b); put(ix, v); }
     }
     const auto turned = [&](int32 until) { for (; wk < wn; wk++) { int32 at; ParamValue v; if (wq->getPoint(wk, at, v) != kResultTrue) continue; if (at > until) return; turnWheel(clampd(v * 2 - 1, -1, 1)); } };
     if (d.numSamples <= 0) turned(INT32_MAX);
@@ -242,7 +215,7 @@ tresult PLUGIN_API Plugin::process(ProcessData& d) {
     float* oL = d.outputs[0].channelBuffers32[0]; float* oR = d.outputs[0].numChannels > 1 ? d.outputs[0].channelBuffers32[1] : nullptr; if (!oL) return kResultOk;
     d.outputs[0].silenceFlags = 0;
     if (!ready || !eng) { std::fill(oL, oL + d.numSamples, 0.f); if (oR) std::fill(oR, oR + d.numSamples, 0.f); return kResultOk; }
-    FlushDenormals guard; refresh(); keys();
+    FlushDenormals guard; refresh();
     // Song position of the first sample of this buffer. While the transport stands still the engine counts on by itself.
     double at = 0, per = 0; bool runs = false; const bool roll = d.processContext && d.processContext->state & ProcessContext::kPlaying;
     if (rolling && !roll && sst.sound != kExternal) { inside(); unlatch(); }      // stopping the song must also stop a latched chord
@@ -267,7 +240,7 @@ tresult PLUGIN_API Plugin::process(ProcessData& d) {
         float l = iL ? iL[i] : 0, r = iR ? iR[i] : 0; if (!std::isfinite(l)) l = 0; if (!std::isfinite(r)) r = 0;      // the buffers may be shared: read before writing
         outside += ((sst.sound == kExternal ? 1 : 0) - outside) * .003; const float x = (float)(outside > .9999 ? 1 : outside < 1e-4 ? 0 : outside);
         inL[fill] = l * x; inR[fill] = r * x; oL[i] = outL[fill]; if (oR) oR[i] = outR[fill];
-        if (++fill == N) { inside(); fill = done = 0; clock += N; if (runs) eng->beat = at + i * per; block(); nextBend(); }      // the last sample: the first may still lie before a jump of the song
+        if (++fill == N) { inside(); fill = done = 0; if (runs) eng->beat = at + i * per; block(); nextBend(); }      // the last sample: the first may still lie before a jump of the song
     }
     for (; e < ne; e++) if (got || d.inputEvents->getEvent(e, ev) == kResultOk) { got = false; event(ev); }
     turned(INT32_MAX);
@@ -283,12 +256,12 @@ tresult PLUGIN_API Plugin::getState(IBStream* s) {
     if (!s) return kInvalidArgument;
     IBStreamer w(s, kLittleEndian); const std::string n = setupName(); const auto h = heldKeys();
     if (!w.writeInt32(MAGIC) || !w.writeInt32(VERSION) || !w.writeInt32(NPAR)) return kResultFalse;
-    for (int i = 0; i < NPAR; i++) if (!w.writeInt32((int32)idOf(i)) || !w.writeDouble(i == mSustain || i == mBend ? 0 : pv[i].load())) return kResultFalse;
+    for (int i = 0; i < NPAR; i++) if (!w.writeInt32((int32)idOf(i)) || !w.writeDouble(i == mSustain || i == mBend || isPlace(i) ? 0 : pv[i].load())) return kResultFalse;
     w.writeInt32((int32)n.size()); for (char c : n) w.writeInt8(c);
     w.writeInt32((int32)h.size()); for (int k : h) w.writeInt32(k);
     w.writeInt32(uiW); w.writeInt32(uiH);
-    const std::string k = keyboard(); w.writeInt32((int32)k.size()); for (char c : k) w.writeInt8(c);
-    w.writeInt32(wantPanel); const std::string f = recording().path; writeText(w, f);
+    writeText(w, "off"); w.writeInt32(1);      // up to 1.7: a keyboard and a controller connected directly
+    const std::string f = recording().path; writeText(w, f);
     Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; }
     w.writeInt32(q.any ? NPAR : 0); if (q.any) { for (int i = 0; i < NPAR; i++) w.writeInt32((int32)idOf(i)), w.writeDouble(q.v[i]); writeText(w, q.name); writeText(w, q.path); }
     return kResultOk;
@@ -302,13 +275,14 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
         if (ix >= 0) in.push_back({ix, v}); }
     for (int i = 0; i < NPAR; i++) put(i, factory(i));
     for (auto& [ix, v] : in) if (std::isfinite(v)) put(ix, within(def(ix), v));
-    for (int i = 0; i < NPAR; i++) setParamNormalized(idOf(i), toNorm(def(i), pv[i].load()));
+    for (int p = 0; p < NP; p++) { const int k = NM + p * NQ; put(k + qPlace, placeOf(pv[k + qHp].load(), pv[k + qLp].load())); }
+    for (int i = 0; i < NPAR; i++) set(i, toNorm(def(i), pv[i].load()));
     int32 len = 0; if (r.readInt32(len) && len >= 0 && len < 200) { std::string t(len, ' '); for (char& c : t) { int8 b = 0; r.readInt8(b); c = b; } if (t == "Future orchestra") t = "Full orchestra"; std::lock_guard<std::mutex> l(nameLock); name = t; }
     std::vector<int> h; int32 c = 0; if (r.readInt32(c) && c >= 0 && c <= 128) for (int32 i = 0; i < c; i++) { int32 k; if (r.readInt32(k)) h.push_back(k); }
     uint64_t l[2] = {}; for (int k : h) if (k >= 0 && k < 128) l[k / 64] |= 1ull << (k % 64);
     latch[0] = l[0]; latch[1] = l[1];
     int32 w = 0, hh = 0; if (r.readInt32(w) && r.readInt32(hh) && w > 0 && w < 8000 && hh > 0 && hh < 8000) { uiW = std::min(UI_MAX_W, std::max(UI_MIN_W, std::min(w, (int32)(hh * 1.3 + 1)))); uiH = heightFor(uiW); }
-    len = 0; if (r.readInt32(len) && len > 0 && len < 200) { std::string t(len, ' '); for (char& ch : t) { int8 b = 0; r.readInt8(b); ch = b; } int32 p = 1; const bool got = r.readInt32(p); { std::lock_guard<std::mutex> g(nameLock); kb = t; } if (got) wantPanel = p != 0; onMain(this, [](Plugin*) { midi::refresh(); }); }
+    { std::string keyboard; int32 panel; if (readText(r, keyboard, 200)) r.readInt32(panel); }      // no longer used, see getState
     len = 0; std::string f; if (r.readInt32(len) && len > 0 && len < 4096) for (int32 i = 0; i < len; i++) { int8 b = 0; if (!r.readInt8(b)) { f.clear(); break; } f += (char)b; }
     if (f != recording().path) loadSample(f, false);
     Stored q; int32 many = 0; if (r.readInt32(many) && many > 0 && many <= 4096) {      // sets from before 1.1 end here
@@ -321,19 +295,36 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
 }
 
 // ---------------------------------------------------------------- interface
+void Plugin::refit(int p) { const int k = NM + p * NQ; const double v = placeOf(shown(k + qHp), shown(k + qLp)); set(k + qPlace, v); put(k + qPlace, v); }
+
+// From the host. Up/Down takes the two filters along, for the window to show.
+tresult PLUGIN_API Plugin::setParamNormalized(ParamID id, ParamValue v) {
+    const int ix = ixOf(id);
+    if (ix < 0 || !isPlace(ix)) { const tresult r = SingleComponentEffect::setParamNormalized(id, v); if (ix >= 0 && isFilter(ix)) { const int k = NM + playerOf(ix) * NQ; set(k + qPlace, placeOf(shown(k + qHp), shown(k + qLp))); } return r; }
+    if (shaping.load() >> playerOf(ix) & 1) return kResultOk;
+    const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; double a = shown(hp), b = shown(lp);
+    if (std::fabs(v - getParamNormalized(id)) > 1e-6 && moveTo(a, b, v)) { set(hp, toNorm(def(hp), a)); set(lp, toNorm(def(lp), b)); }
+    set(ix, v); return kResultOk;
+}
+
 IPlugView* PLUGIN_API Plugin::createView(FIDString n) { return n && FIDStringsEqual(n, ViewType::kEditor) ? makeView(this) : nullptr; }
 
 void Plugin::edit(const std::vector<std::pair<int, double>>& changes, bool bulk, const std::string& n) {
     if (!n.empty()) { std::lock_guard<std::mutex> l(nameLock); name = n; }
+    const auto tell = [&](int ix, double v) {
+        const ParamID id = idOf(ix); const bool isOpen = std::find(open.begin(), open.end(), ix) != open.end(); if (!isOpen) beginEdit(id);
+        performEdit(id, v); if (!touching && !isOpen) endEdit(id); else if (!isOpen) open.push_back(ix);
+    };
+    uint32_t moved = 0; bool inside = false;
     for (auto& [ix, plain] : changes) {
         if (ix < 0 || ix >= NPAR) continue;
-        const ParamID id = idOf(ix); const double v = toNorm(def(ix), plain);
-        if (bulk) { setParamNormalized(id, v); put(ix, toPlain(def(ix), v)); continue; }      // a whole setup: tell the host once, below
-        const bool isOpen = std::find(open.begin(), open.end(), ix) != open.end() || std::any_of(turning.begin(), turning.end(), [i = ix](auto& t) { return t.first == i; }); if (!isOpen) beginEdit(id);
-        setParamNormalized(id, v); put(ix, toPlain(def(ix), v)); performEdit(id, v);
-        if (!touching && !isOpen) endEdit(id); else if (!isOpen) open.push_back(ix);
+        if (isPlace(ix)) continue;      // follows from the filters
+        const double v = toNorm(def(ix), plain); set(ix, v); put(ix, toPlain(def(ix), v)); if (isFilter(ix)) moved |= 1u << playerOf(ix);
+        if (!bulk && isHosted(ix)) tell(ix, v); else inside = true;
     }
-    if (bulk) { if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); setDirty(true); }
+    for (int p = 0; p < NP; p++) if (moved >> p & 1) { const int ix = NM + p * NQ + qPlace; if (touching) shaping |= 1u << p; refit(p); if (!bulk) tell(ix, pv[ix].load()); }
+    if (!bulk && inside) setDirty(true);      // the host cannot know: this parameter is not in its list
+    if (bulk) { if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); setDirty(true); }      // a whole setup: tell the host once
 }
 
 void Plugin::store() {
@@ -348,16 +339,7 @@ std::string Plugin::restore() {
     edit(c, true, q.name); return "Restored what you stored.";
 }
 
-void Plugin::touch(bool d) { touching = d; if (d) return; for (int ix : open) endEdit(idOf(ix)); open.clear(); }
-
-void Plugin::turn(int ix, double plain) {
-    const ParamID id = idOf(ix); const double v = toNorm(def(ix), plain), t = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; auto k = std::find_if(turning.begin(), turning.end(), [&](auto& x) { return x.first == ix; });
-    if (k != turning.end()) k->second = t; else { if (std::find(open.begin(), open.end(), ix) == open.end()) { beginEdit(id); turning.push_back({ix, t}); } }
-    setParamNormalized(id, v); put(ix, toPlain(def(ix), v)); performEdit(id, v);
-}
-void Plugin::settle(double now) { for (size_t i = turning.size(); i--;) if (now - turning[i].second > .5) { endEdit(idOf(turning[i].first)); turning.erase(turning.begin() + (long)i); } }
-std::string Plugin::keyboard() { std::lock_guard<std::mutex> l(nameLock); return kb; }
-void Plugin::setKeyboard(const std::string& k) { { std::lock_guard<std::mutex> l(nameLock); kb = k; } midi::refresh(); setDirty(true); }
+void Plugin::touch(bool d) { touching = d; if (d) return; for (int ix : open) endEdit(idOf(ix)); open.clear(); shaping = 0; }
 
 void Plugin::hold(const std::vector<int>& notes) {
     uint64_t l[2] = {}; for (int k : notes) if (k >= 0 && k < 128) l[k / 64] |= 1ull << (k % 64);

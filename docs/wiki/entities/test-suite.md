@@ -2,10 +2,11 @@
 title: "Test suite"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 11:37 hlavamir"
 ---
 
 # Test suite
@@ -20,7 +21,8 @@ Commands are in [DEVELOPMENT.md](../../DEVELOPMENT.md#commands). This page says 
 |---|---|
 | Steinberg's validator | Does it follow the rules of VST3? 47 tests |
 | `host render` | Levels, tuning, silence, state, odd buffer sizes, listening |
-| `host midi` | Pedal, latch, direct keyboard, controller |
+| `host automation` | Does the host see the right parameters, and does Up/Down keep a player's shape? |
+| `host latch` | What do the players follow after the keys are let go? |
 | `host source` | Synth and sampler, saved recordings |
 | `host bend` | Pitch bend and glide, measured in cents |
 | `host wander` | Does a wandering player move on the beat, and in the right order? |
@@ -40,7 +42,6 @@ Commands are in [DEVELOPMENT.md](../../DEVELOPMENT.md#commands). This page says 
 - **Test tones must not share overtones.** A detector that decides which of four notes is playing gets confused when one is the octave or twelfth of another.
 - **Snapshots of a web page are no proof** of what is on the screen: they paint a background even where the window shows through. The resize test reads the real screen.
 - **"It fits" needs the longest values.** The window test tries every chord name and the longest entries in each column, and checks that no neighbour is squeezed.
-- Tests use a pretend keyboard and controller, never the real MIDI ports, so nothing reaches other programs.
 
 Measuring doesn't replace listening. Whether a release or a pattern feels right is decided by ear.
 

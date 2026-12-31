@@ -37,25 +37,19 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     Steinberg::tresult PLUGIN_API getMidiControllerAssignment(Steinberg::int32 bus, Steinberg::int16 ch, Steinberg::Vst::CtrlNumber cc, Steinberg::Vst::ParamID& id) SMTG_OVERRIDE;
 
     // --- for the interface; call from the main thread only ---
+    Steinberg::int32 PLUGIN_API getParameterCount() SMTG_OVERRIDE { return NHOST + 2; }      // the others come after these in the list
+    Steinberg::tresult PLUGIN_API setParamNormalized(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue v) SMTG_OVERRIDE;
     double shown(int ix) { return toPlain(def(ix), getParamNormalized(idOf(ix))); }
     void edit(const std::vector<std::pair<int, double>>& changes, bool bulk, const std::string& name);
     void touch(bool down);
     void hold(const std::vector<int>& notes);
-    void turn(int ix, double plain);                    // a hardware control moved
-    void settle(double now);                            // finish hardware gestures that have come to rest
-    std::string keyboard(); void setKeyboard(const std::string& k);      // "auto", "off" or a MIDI input
     void store(); std::string restore(); std::string storedName();      // one remembered state to come back to. restore() returns what to tell the user
-    bool wantPanel = true;
-    bool handled = false;                               // something on the Launch Control was moved; the window sets this back
-    int picked = -1;                                    // player last touched on the Launch Control; the window selects it and sets this back
-    void keyIn(uint8_t status, uint8_t a, uint8_t b);   // from the MIDI thread
     std::string setupName(); std::vector<int> heldKeys(); std::vector<int> notesNow();
     float tele(int i) const { return telemetry[i].load(std::memory_order_relaxed); }
     float inputLevel() const { return level.load(std::memory_order_relaxed); }
     bool midiHere() const { return midiSeen.load(std::memory_order_relaxed); }
     bool lingering() const { return linger.load(std::memory_order_relaxed); }      // only the latch keeps the chord
     void letGoOfAll() { hold({}); let.store(true); }                               // let go of everything that is not pressed
-    bool direct() const { return viaKeys.load(std::memory_order_relaxed); }
     int uiW = UI_W, uiH = UI_H;
     // the sampler's recording
     struct Recording { std::string path, name; double seconds = 0; bool missing = false, cut = false; std::vector<float> peaks; };
@@ -71,19 +65,19 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
   private:
     // shared between threads
     std::atomic<double> pv[NPAR]; std::atomic<uint32_t> pver{1};
-    std::atomic<float> telemetry[NP * TELE], level{0}; std::atomic<uint64_t> latch[2], current[2]; std::atomic<bool> midiSeen{false}, viaKeys{false}, linger{false}, let{false};
-    std::atomic<uint32_t> keyBuf[256], keyW{0}, keyR{0};      // keyboard to audio thread
+    std::atomic<float> telemetry[NP * TELE], level{0}; std::atomic<uint64_t> latch[2], current[2]; std::atomic<bool> midiSeen{false}, linger{false}, let{false};
+    std::atomic<uint32_t> shaping{0};      // one bit per player whose filters the mouse is changing: what the host says about its place is old news then
     // interface side
-    std::mutex nameLock; std::string name = "Full orchestra"; std::string kb = "off";      // the notes come from the track; a direct line to the keyboard as well would double them
+    std::mutex nameLock; std::string name = "Full orchestra";
     struct Stored { bool any = false; double v[NPAR]; std::string name, path; } kept;      // under nameLock
-    Recording rec; std::atomic<int> recVer{1}; bool touching = false; std::vector<int> open; std::vector<std::pair<int, double>> turning;
+    Recording rec; std::atomic<int> recVer{1}; bool touching = false; std::vector<int> open;
     std::atomic<Sample*> incoming{nullptr}, outgoing{nullptr};      // a new recording for the audio thread, and the one it no longer needs
     // audio side
-    Source src; SourceSet sst; Sample* playing = nullptr; Sample* next = nullptr; int done = 0; double outside = 1; bool rolling = false; uint64_t clicked[2] = {}; int64_t clock = 0, struck[128]; int8_t striker[128];
+    Source src; SourceSet sst; Sample* playing = nullptr; Sample* next = nullptr; int done = 0; double outside = 1; bool rolling = false; uint64_t clicked[2] = {};
     double wheel = 0, range = 2, bent = 0, bend0 = 1, bend1 = 1;      // pitch bend: wheel from -1 to 1, range and bent in semitones, and the pitch factor at both ends of the block being filled
-    std::unique_ptr<Orchestra> eng; Listener ear; Settings st; uint32_t seen = 0; int source = kAuto; bool sustain = false, foot = false, ready = false, keep = true, hushed = false;
+    std::unique_ptr<Orchestra> eng; Listener ear; Settings st; uint32_t seen = 0; int source = kAuto; bool sustain = false, ready = false, keep = true, hushed = false;
     float inL[MAXBLOCK], inR[MAXBLOCK], outL[MAXBLOCK], outR[MAXBLOCK]; int fill = 0, N = 128;
-    static constexpr int KEYS = 16; bool down[17][128], pedal[128];      // 16 channels from the host, then the keyboard
+    static constexpr int KEYS = 16; bool down[KEYS][128], pedal[128];      // per MIDI channel
     bool caught[128]; double gone[128];      // latch: notes that stay after the keys are let go, and how long each has been let go
     NoteList want, entered; double since = 0; double shrink = 0, midiAge = 0, silence = 0;
 
@@ -99,9 +93,10 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     void play(int n, double vel, int at);                // a note for the synth or sampler, at samples into the block
     void turnWheel(double to) { wheel = std::fabs(to) < 5e-4 ? 0 : to; }      // its middle is not exactly in the middle
     void nextBend();
-    void keys();
-    bool held(int n) const { bool h = pedal[n]; for (int k = 0; k <= KEYS && !h; k++) h = down[k][n]; return h; }
-    void letGo() { if (!sustain && !foot) std::memset(pedal, 0, sizeof pedal); }
+    void refit(int player);                             // Up/Down after its filters changed
+    void set(int ix, double norm) { SingleComponentEffect::setParamNormalized(idOf(ix), norm); }      // only this one, without moving others along
+    bool held(int n) const { bool h = pedal[n]; for (int k = 0; k < KEYS && !h; k++) h = down[k][n]; return h; }
+    void letGo() { if (!sustain) std::memset(pedal, 0, sizeof pedal); }
     void follow();
 };
 

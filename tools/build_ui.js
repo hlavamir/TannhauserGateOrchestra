@@ -14,7 +14,7 @@ if (gen) {
   const { PRESETS, SOUND } = new Function(rd('presets.js') + ';return {PRESETS, SOUND}')(), P = PRESETS['Full orchestra'];
   const src = fs.readFileSync(path.join(__dirname, '../src/params.h'), 'utf8'), keys = n => [...src.split(`Def ${n}[] = {`)[1].split('};')[0].matchAll(/\{"(\w+)"/g)].map(m => m[1]);
   const en = { notes: ['all', 'high', 'low', 'mid', 'wander'], body: ['none', 'string', 'metal', 'glass', 'choir', 'breath'], wanderOrder: ['random', 'up', 'down', 'updown', 'downup', 'converge', 'diverge', 'played'], source: ['auto', 'midi', 'listen'], sound: ['external', 'synth', 'sampler'], wave: ['saw', 'square', 'tri', 'sine'], wave2: ['saw', 'square', 'tri', 'sine'] };
-  const val = (o, k) => { const v = k === 'bypass' || k === 'source' || k === 'sustain' || k === 'bend' ? 0 : k === 'latch' ? 1 : o[k]; if (v === undefined) throw Error('no factory value for ' + k); return en[k] && typeof v === 'string' ? en[k].indexOf(v) : +v; };
+  const val = (o, k) => { const v = k === 'place' || k === 'bypass' || k === 'source' || k === 'sustain' || k === 'bend' ? 0 : k === 'latch' ? 1 : o[k]; if (v === undefined) throw Error('no factory value for ' + k); return en[k] && typeof v === 'string' ? en[k].indexOf(v) : +v; };
   const MK = keys('MACRO'), PK = keys('PLAYER');
   put(gen, `// Made by tools/build_ui.js from ui/presets.js. Do not edit.
 #pragma once

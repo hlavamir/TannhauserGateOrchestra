@@ -2,11 +2,12 @@
 title: "Visualizer"
 type: entity
 created: 2026-12-28
-modified: 2026-12-29
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-29 21:08 hlavamir"
+  - "2026-12-31 11:37 hlavamir"
 ---
 
 # Visualizer
@@ -40,9 +41,9 @@ The picture is the most expensive part of the plugin, and the cost is per pictur
 
 ### Calm mode
 
-A window is often left open while the work goes on elsewhere. So when nobody has touched the plugin for 30 seconds, the picture slows down over the next 10 seconds to 10 pictures a second. It does so gradually, so the change doesn't catch the eye. The mouse, the keyboard, a control on the [Launch Control](launch-control.md) or uncovering the window bring it back at once.
+A window is often left open while the work goes on elsewhere. So when nobody has touched the plugin for 30 seconds, the picture slows down over the next 10 seconds to 10 pictures a second. It does so gradually, so the change doesn't catch the eye. The mouse, the keyboard, a movement of its [host parameters](host-parameters.md) or uncovering the window bring it back at once.
 
-- Notes and automation from the host don't count as use, or a playing song would never get calm.
+- Notes don't count as use, or a playing song would never get calm. Movements from the host do, because the plugin can't tell a controller from automation.
 - Only the picture slows down. Knobs, lit keys and the chord are still updated 30 times a second, because that costs little.
 - Afterglow and grain follow the clock, not the number of pictures, so the light moves at the same speed, only less smoothly.
 - There is no setting for it, and no quality levels. Smaller or simpler pictures were measured and save less than fewer pictures.

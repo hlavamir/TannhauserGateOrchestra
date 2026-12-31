@@ -1,0 +1,54 @@
+---
+title: "Host parameters and controllers"
+type: entity
+created: 2026-12-31
+modified: 2026-12-31
+schema_version: "1.4.0"
+history:
+  - "2026-12-31 11:37 hlavamir"
+---
+
+# Host parameters and controllers
+
+> The host sees 48 of the plugin's parameters, sorted so that controllers find them. Mapping is the host's job, not the plugin's.
+
+## The list
+
+| Places | What |
+|---|---|
+| 1 to 8 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
+| 9 to 16 | Up/Down of players 1 to 8 |
+| 17 to 24 | Width of players 1 to 8 |
+| 25 to 32 | Level of players 1 to 8 |
+| 33 to 40 | Solo of players 1 to 8 |
+| 41 to 48 | Players 1 to 8 on or off |
+
+Two more entries carry the sustain pedal and the pitch wheel, see [MIDI input](midi-input.md). They can't be automated.
+
+**Why so few.** Ableton Live fills a plugin's panel by itself only up to 64 parameters. With more, the panel starts empty and every control has to be added by hand. The plugin has over 300, so it shows the ones that are played, and leaves room for 16 more.
+
+**Why this order.** Controllers go through the list in banks of eight. So every bank is one row that belongs together.
+
+Everything else is changed in the window only. It is saved with the song, but can't be automated, and the host doesn't record its changes for undo.
+
+## Up/Down
+
+It moves a [player's](player.md) high-pass and low-pass together. The player keeps its shape and moves through the picture. The value says where it stands between the lowest and the highest place it can reach. So it follows from the two filters: when one of them is changed in the window, the plugin works Up/Down out again and tells the host. It isn't saved for the same reason. A player that already fills the whole range can't move.
+
+## In the window
+
+When the host moves one player, the window selects that player. It stays with it while the movement goes on, so two that move at the same time don't make it jump, and it never does so while the mouse is in use. The plugin can't tell a hand on a controller from automation.
+
+## In the code
+
+`hosted`, `placeOf` and `moveTo` in [src/params.h](../../../src/params.h), `Plugin::setParamNormalized` and `Plugin::process` in [src/plugin.cpp](../../../src/plugin.cpp), `moved` in [ui/plugin.js](../../../ui/plugin.js).
+
+## Open questions
+
+- Does Live count the two entries for pedal and wheel towards its 64? It matters once 16 more are added.
+- Does Live notice that a song has changed when only a parameter outside the list was moved?
+
+## History
+
+- 2026-12-27 → 2026-12-31: the plugin connected to a Novation Launch Control XL 3 by itself, through CoreMIDI. That worked for one controller only, was specific to macOS and went past the host's own mapping. Its layout became the list above.
+- 2026-12-27 → 2026-12-31: the host saw all parameters.

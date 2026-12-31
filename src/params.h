@@ -40,10 +40,11 @@ inline constexpr Def PLAYER[] = {
     {"swell", "Swell", .01, 8, kLog, uSec}, {"entry", "Late entry", 0, 4, kLin, uSec}, {"drift", "Come and go", 0, 1, kLin, uPct},
     {"wanderTime", "Wander time", .1, 30, kLog, uSec}, {"wanderSync", "Wander sync", 0, 1, kSwitch, uNone}, {"wanderBeat", "Wander time synced", 0, NBEAT - 1, kChoice, uNone}, {"wanderChance", "Wander chance", 0, 1, kLin, uPct},
     {"release", "Release", .1, 10, kLog, uSec},
-    {"wanderOrder", "Wander pattern", 0, NORDER - 1, kChoice, uNone}};
+    {"wanderOrder", "Wander pattern", 0, NORDER - 1, kChoice, uNone},
+    {"place", "Up/Down", 0, 1, kLin, uPct}};      // follows from High-pass and Low-pass, and moves both
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
 enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange };      // first of each group
-enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21 };
+enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21, qPlace = 34 };
 enum NotesFrom { kAuto, kMidi, kListen };
 constexpr int UI_W = 1040, UI_H = 860, UI_MIN_W = 728, UI_MAX_W = 2600;      // the window keeps this shape
 inline int heightFor(int w) { return (int)std::lround((double)w * UI_H / UI_W); }
@@ -79,7 +80,22 @@ inline double toNorm(const Def& d, double v) {
     if (!std::isfinite(v)) v = d.lo;
     v = clampd(v, d.lo, d.hi); return clampd(d.kind == kLog ? std::log(v / d.lo) / std::log(d.hi / d.lo) : (v - d.lo) / (d.hi - d.lo), 0, 1);
 }
-inline double factory(int ix) { return ix < NM ? FACTORY_MACROS[ix] : FACTORY_PLAYERS[playerOf(ix)][(ix - NM) % NQ]; }
+
+// What the host sees, in the order of its list. Live fills a plugin's panel by itself only up to 64 parameters, and controllers
+// go through the list in banks of 8, so it is short and sorted by what belongs together. Everything else stays inside the plugin.
+constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qPlace, qWidth, qLevel, qSolo, qOn};
+constexpr int NHM = sizeof HOST_MACROS / sizeof(int), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // then two more that only carry the pedal and the pitch wheel
+inline int hosted(int k) { return k < NHM ? HOST_MACROS[k] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : mBend; }
+inline bool isHosted(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return true; return false; }
+inline bool isPlace(int ix) { return ix >= NM && (ix - NM) % NQ == qPlace; }
+inline bool isFilter(int ix) { return ix >= NM && ((ix - NM) % NQ == qHp || (ix - NM) % NQ == qLp); }
+
+// Up/Down: where a player stands between the lowest and the highest place it can reach without changing its shape.
+struct Reach { double lo, hi; Reach(double hp, double lp) : lo(std::max(20 / hp, 60 / lp)), hi(std::min(8000 / hp, 18000 / lp)) {} bool any() const { return hi > lo * 1.0001; } };
+inline double placeOf(double hp, double lp) { const Reach r(hp, lp); return r.any() ? clampd(-std::log(r.lo) / std::log(r.hi / r.lo), 0, 1) : .5; }
+inline bool moveTo(double& hp, double& lp, double place) { const Reach r(hp, lp); if (!r.any()) return false; const double k = r.lo * std::pow(r.hi / r.lo, clampd(place, 0, 1)); hp *= k; lp *= k; return true; }
+
+inline double factory(int ix) { if (ix < NM) return FACTORY_MACROS[ix]; const double* f = FACTORY_PLAYERS[playerOf(ix)]; return isPlace(ix) ? placeOf(f[qHp], f[qLp]) : f[(ix - NM) % NQ]; }
 
 inline std::string text(const Def& d, double v) {
     char b[48]; const auto f = [&](const char* s, double x) { std::snprintf(b, sizeof b, s, x); return std::string(b); };

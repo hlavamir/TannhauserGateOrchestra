@@ -47,10 +47,9 @@ The [wiki](index.md) explains every part and why it is built that way. A good st
 |---|---|---|
 | `src/engine.h`, `ui/dsp.js` | The sound engine, once in C++ and once in JavaScript | [Sound engine](wiki/entities/sound-engine.md) |
 | `src/source.h`, `src/sample_mac.mm`, `ui/source.js` | Synth and sampler | [Sound source](wiki/entities/sound-source.md) |
-| `src/params.h`, `ui/presets.js` | Every parameter, and the setups | [Parameters](wiki/entities/parameters-and-saved-state.md), [setups](wiki/entities/setups.md) |
+| `src/params.h`, `ui/presets.js` | Every parameter, and the setups | [Parameters](wiki/entities/parameters-and-saved-state.md), [host parameters](wiki/entities/host-parameters.md), [setups](wiki/entities/setups.md) |
 | `src/plugin.cpp` | The VST3 side: notes, latch, state | [Latch and notes](wiki/concepts/latch-and-note-following.md) |
 | `src/detect.h` | Hears chords when no MIDI arrives | [Chord listener](wiki/entities/chord-listener.md) |
-| `src/midi_mac.mm` | Keyboard and Launch Control XL 3 | [MIDI input](wiki/entities/midi-input.md), [Launch Control](wiki/entities/launch-control.md) |
 | `src/view_mac.mm`, `ui/plugin.js` | The window | [Plugin window](wiki/entities/plugin-window.md) |
 | `ui/ui.js`, `ui/film.js`, `ui/chord.js` | Interface, picture, chord names | [Visualizer](wiki/entities/visualizer.md), [chord display](wiki/entities/chord-display.md) |
 | `ui/web.js`, `ui/detect.js` | Only for the browser version | [One engine in two languages](wiki/concepts/one-engine-two-languages.md) |
@@ -61,4 +60,4 @@ When you change something:
 - Only add at the end of the lists in `src/params.h`: saved songs depend on their order.
 - Update the wiki page of the part you changed, in the same commit. The rules are in [AGENTS.md](AGENTS.md).
 
-Tests use a pretend keyboard and controller (`FO_MIDI_TEST`), never real MIDI ports.
+What is planned is in the [task list](tasks/tasks-opened.md). Work that isn't released yet happens on the branch `dev`; built from there, the window shows "dev" after the version.

@@ -64,20 +64,20 @@ The knobs beside the picture change all players together:
 
 **Surprise me** makes up a new orchestra. **Store** remembers everything as it is now, so you can try things and come back with **Restore**. What you stored is saved with your song.
 
-## Launch Control XL 3
+## Controllers and automation
 
-A Novation Launch Control XL 3 in custom mode 4 (factory layout) connects by itself, with no MIDI mapping in your music software.
+Your music software sees 48 controls, in this order:
 
-| Control | CC | Does |
-|---|---|---|
-| Top encoders | 13-20 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
-| Middle encoders | 21-28 | Move players 1-8 up and down |
-| Bottom encoders | 29-36 | Stereo width of players 1-8 |
-| Faders | 5-12 | Level of players 1-8 |
-| Upper buttons | 37-44 | Solo players 1-8 |
-| Lower buttons | 45-52 | Players 1-8 on or off |
+| Controls | Does |
+|---|---|
+| 1-8 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
+| 9-16 | Move players 1-8 up and down |
+| 17-24 | Stereo width of players 1-8 |
+| 25-32 | Level of players 1-8 |
+| 33-40 | Solo players 1-8 |
+| 41-48 | Players 1-8 on or off |
 
-Hold a button longer than 0.6 seconds and it only works while you hold it.
+Automate them, or map any controller to them in your music software. All other settings are changed in the plugin window and saved with your song.
 
 ## Good to know
 

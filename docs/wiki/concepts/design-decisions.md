@@ -2,10 +2,11 @@
 title: "Design decisions"
 type: concept
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 11:37 hlavamir"
 ---
 
 # Design decisions
@@ -23,6 +24,8 @@ history:
 **One shared harmony.** All players follow the same chord, and everything tuned follows it too. That is what makes eight strange sounds one orchestra.
 
 **MIDI before listening.** Working out a chord from sound can go wrong, MIDI can't. So the [chord listener](../entities/chord-listener.md) is only the fallback.
+
+**Mapping belongs to the host.** The plugin once talked to one controller by itself. Now it offers a short, sorted list of [host parameters](../entities/host-parameters.md), and any controller the host knows can use it.
 
 **Collisions are solved per player.** See [Space guard](../entities/space-guard.md).
 

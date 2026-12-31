@@ -31,29 +31,26 @@ $('#latch').onclick = () => { S.macros.latch = latchNow > .5 ? 0 : 1; showSource
 const store = () => { post({ store: 1 }); flash('Stored. Restore brings this back.'); }, restore = () => post({ restore: 1 }); let keptNow = '';
 $('#version').textContent = 'Version ' + version;
 
-// ---------- hardware ----------
-const plainName = n => n.replace(/ MIDI( Out)?$/, ''); let devNow = '', xlNow = 0;
-$('#kbsel').onchange = e => post({ kb: e.target.value });
-$('#xl').onclick = () => { post({ xl: xlNow === 1 ? 1 : 0 }); flash(xlNow === 1 ? 'Launch Control connected. Use custom mode 4.' : 'Launch Control disconnected.'); };
-function showDevices(d) {
-  const k = [d.kb, d.kc, ...d.ki].join('|'); if (k !== devNow) { devNow = k; const s = $('#kbsel'); s.innerHTML = '';
-    s.append(new Option(d.kb === 'auto' && d.kc ? plainName(d.kc) + ' (auto)' : 'Automatic', 'auto')); for (const n of d.ki) s.append(new Option(plainName(n), n));
-    if (d.kb !== 'auto' && d.kb !== 'off' && !d.ki.includes(d.kb)) s.append(new Option(plainName(d.kb) + ' (not connected)', d.kb)); s.append(new Option('Off', 'off')); s.value = d.kb; }
-  if (d.x !== xlNow) { xlNow = d.x; const b = $('#xl'); b.hidden = !d.x; b.setAttribute('aria-pressed', d.x === 2); b.title = ['', 'Click to control this orchestra with it', 'Controls this orchestra in custom mode 4. Click to disconnect', 'Connected, but another mode is selected. Choose custom mode 4 on it'][d.x]; }
+// ---------- changes from the host: automation, or a controller mapped there. The two look the same ----------
+let guided = -1, guidedT = 0;
+function moved(p) {
+  if (!p.length || p.length > 32) return;      // a whole setup
+  used(); const now = performance.now(), who = new Set(); for (let i = 0; i < p.length; i += 2) if (PAR[p[i]]?.[0] >= 0) who.add(PAR[p[i]][0]);
+  if (who.size !== 1) return; const [i] = who;
+  // Selects the player that is being moved, but never while the mouse is busy, and stays with one as long as it keeps moving.
+  if (i === guided || (now - guidedT > 1000 && now - mouseT > 2000)) { if (i !== guided || now - guidedT > 1000) select(i); guided = i; guidedT = now; }
 }
 
 // Called about 30 times a second: r = per player [level, pan, lp, hp, width, distance, 8 energies, 8 guard dB],
-// s = player just touched on the Launch Control (or -1), t = anything on it was moved, n = notes in use, h = held keys, m = MIDI has arrived, q = input level, k = name of the stored setup, p = parameters changed by the host
+// n = notes in use, h = held keys, m = MIDI has arrived, q = input level, k = name of the stored setup, p = parameters changed by the host
 FO.tick = d => {
-  if (d.t) used();      // a control moved by hand, unlike automation, which arrives in p
-  if (d.s >= 0 && d.s !== sel) select(d.s);
   if (d.p && d.p.length) {
     let redraw = d.p.length > 60;
     for (let i = 0; i < d.p.length; i += 2) { const p = PAR[d.p[i]]; if (!p) continue; writeP(p, d.p[i + 1]); sent[d.p[i]] = readP(p); if (ENUM[p[1]] || ['on', 'solo', 'octave', 'bypass', 'wanderSync', 'loop'].includes(p[1])) redraw = true; }
     if (redraw) { const was = dirty; buildAll(); dirty = was; } else { painters.forEach(f => f()); macroPainters.forEach(f => f()); }
-    showSource();
+    showSource(); moved(d.p);
   }
-  showDevices(d); if (d.k !== keptNow) canRestore(keptNow = d.k);
+  if (d.k !== keptNow) canRestore(keptNow = d.k);
   if (d.name && d.name !== presetName && !dirty && performance.now() > nameT) {      // not while a choice made here is still on its way
     presetName = d.name; showName(); }
   if (d.r) rep = { quiet: d.q, players: Array.from({ length: 8 }, (_, i) => { const a = d.r.slice(i * 22, i * 22 + 22); return { lev: a[0], pan: a[1], lp: a[2], hp: a[3], w: a[4], dist: a[5], E: a.slice(6, 14), db: a.slice(14) }; }) };
@@ -66,8 +63,8 @@ FO.tick = d => {
   if (performance.now() < flashT) return;
   if (!isOutside()) { const empty = S.macros.sound === 'sampler' && !recording.peaks.length, u = empty ? recording.missing ? `The recording ${recording.name} is missing. Load it again in Sound source.` : 'The sampler is empty. Load a recording in Sound source, or drop one on this window.' : latched.size ? 'Playing the keys you clicked.' : d.l ? 'Latch is holding your last chord.' : d.n.length ? 'Playing your notes.' : 'Play some notes, or click the keys below.'; if ($('#msg').textContent !== u) say(u); return; }
   const midi = srcNow === 'midi' || srcNow === 'auto' && d.m, t = latched.size ? 'Players follow the keys you clicked.'
-    : midi && !d.m ? 'Waiting for notes. Play your keyboard, or send MIDI here from Live.'
-    : d.q < 1e-7 ? 'No sound coming in. Choose a track in the Sidechain section of this device in Live.' : midi ? d.d ? 'Following your keyboard.' : 'Following your MIDI notes.' : d.n.length ? 'Listening. Lit keys are the notes I hear.' : 'Listening for a chord.';
+    : midi && !d.m ? 'Waiting for notes. Send MIDI to this track in Live.'
+    : d.q < 1e-7 ? 'No sound coming in. Choose a track in the Sidechain section of this device in Live.' : midi ? 'Following your MIDI notes.' : d.n.length ? 'Listening. Lit keys are the notes I hear.' : 'Listening for a chord.';
   if ($('#msg').textContent !== t) say(t);
 };
 { const g = el('div'); g.id = 'grip'; g.title = 'Drag to resize'; document.body.append(g); document.body.classList.add('plugin');

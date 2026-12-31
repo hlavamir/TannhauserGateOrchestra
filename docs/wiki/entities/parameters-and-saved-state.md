@@ -2,19 +2,20 @@
 title: "Parameters and saved state"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 11:37 hlavamir"
 ---
 
 # Parameters and saved state
 
-> One table defines all 320 parameters; songs store them by number, so later versions can add to them.
+> One table defines every parameter; songs store them by number, so later versions can add to them.
 
 ## The table
 
-[src/params.h](../../../src/params.h) lists each parameter once: 48 for the whole orchestra and 34 for each of the eight [players](player.md). The table gives the key, the name shown in the host, the range, the kind (linear, logarithmic, switch, choice, whole steps) and the unit. The host's parameters, the saved state and the window are all made from it.
+[src/params.h](../../../src/params.h) lists each parameter once: 48 for the whole orchestra and 35 for each of the eight [players](player.md), 328 in all. The table gives the key, the name shown in the host, the range, the kind (linear, logarithmic, switch, choice, whole steps) and the unit. The saved state and the window are made from it, and so is the short list of [host parameters](host-parameters.md).
 
 The starting values come from the setup "Full orchestra" in [ui/presets.js](../../../ui/presets.js). A build step writes them into `src/generated.h`, so they exist in one place only.
 
@@ -23,7 +24,7 @@ The starting values come from the setup "Full orchestra" in [ui/presets.js](../.
 ## What a song stores
 
 1. A mark, the version of the format, and all parameters as pairs of number and plain value.
-2. The name of the setup, keys clicked in the window, window size, chosen keyboard, whether the controller is wanted, and the path of the sampler's recording.
+2. The name of the setup, keys clicked in the window, window size, two unused fields (up to 1.7 a keyboard and a controller), and the path of the sampler's recording.
 3. The state kept with **Store**, if there is one.
 
 Plain values instead of 0 to 1 mean that a range can be widened later without shifting old songs. When an older song opens, parameters it doesn't know get the starting value, and missing parts at the end are skipped. New parameters are therefore chosen so that their starting value sounds like the version before, for example glide off and the wander pattern Random.
@@ -37,6 +38,7 @@ One complete state can be kept inside the plugin and brought back, recording inc
 ## Changes in the format
 
 - **Version 2** replaced a knob called "Original", which added the unprocessed sound, with Dry/Wet. Old values are converted so that the balance stays the same.
+- "Up/Down" follows from the two filters and is saved as 0.
 - The parameter "Film look" is hidden. The look became fixed, but its place in the table has to stay.
 
 ## In the code

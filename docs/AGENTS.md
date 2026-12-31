@@ -10,7 +10,7 @@ repo_path: ".."                     # the wiki sits inside the code repository
 python: "python3"                   # hint: the command that last ran tools/wiki.py — see Tools
 type: schema
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 link_style: "markdown"
 categories: {parties: none, summaries: none, assets: none}
 check_skip:                         # links from pages to the code beside the wiki (see Local decisions)
@@ -31,12 +31,14 @@ This folder is an **LLM-maintained knowledge wiki** following Andrej Karpathy's 
 ├── schema/              # on-demand modules — read only when the operation needs them:
 │   ├── lock.md          #   wiki.lock protocol details and manual fallback
 │   ├── lint.md          #   the Lint operation
-│   └── maintain.md      #   the Maintain operation
+│   ├── maintain.md      #   the Maintain operation
+│   └── tasks.md         #   the task list
 ├── tools/               # mechanical helper: wiki.py (entry point) + one wiki_*.py per operation (see Tools)
 ├── index.md             # catalog of pages — browse it; search first
 ├── glossary.md          # generated A–Z list of the project's own terms and their old names
 ├── log/YYYY-MM.md       # append-only one-line timeline, one file per month
 ├── wiki-maintenance.md  # structural backlog + changelog (Maintain)
+├── tasks/               # the task list: ideas → opened → in progress → closed (schema/tasks.md)
 ├── raw/                 # immutable sources — read, never edited
 └── wiki/
     ├── entities/        # project-internal named artifacts
@@ -142,6 +144,9 @@ Regroup `wiki/` by another axis (time, module, client) only when the domain clea
 - **Lint** — are the facts across pages consistent? Incremental by default: only pages changed since the last lint, compared with the pages they share a new source with or link to. Contradictions are resolved live (rule 2, otherwise ask the user), never filed for later. Say "lint all" for a full sweep. Steps: `schema/lint.md`.
 - **Maintain** — is the structure sound? Runs `check`, files findings in `wiki-maintenance.md`'s **Open tasks** (where the owner can also write plain-language structural instructions), and works through every open task until each is closed or waiting on the user. Steps: `schema/maintain.md`.
 
+### Task list
+`tasks/` holds the project's work items: `ideas.md` → `tasks-opened.md` → `tasks-in-progress.md` → `tasks-closed.md`. Read `schema/tasks.md` before adding, moving or closing an item. The task pages are not wiki pages: no frontmatter, not in the index; they link into the wiki, and what an item teaches goes into the wiki's pages when it closes.
+
 ## Navigation
 
 - **`index.md`** — catalog grouped by category, one line per page: `- <link> — <short clause>`, at most 120 characters. Summaries and raw files stay out (pages reach summaries through `sources:`, the log links them). Past 300 lines, Maintain splits it into `index/<category>.md` files linked from `index.md`.
@@ -165,5 +170,6 @@ Regroup `wiki/` by another axis (time, module, client) only when the domain clea
 - **Names:** pages are signed with the GitHub name `hlavamir`, never with a person's name.
 - **Folders:** only `entities/` (parts of the plugin) and `concepts/` (ideas and decisions). No `parties/`, `summaries/` or `assets/`; diagrams are Mermaid blocks inside the pages.
 - **Sources:** the source of almost every fact is the code. Pages link to it under "In the code" with relative links such as `../../../src/engine.h`. `check` can't follow links out of the wiki, hence `check_skip:` — look at them yourself when files move.
-- **Not here:** no task list, no saved conversations.
+- **Not here:** no saved conversations.
+- 2026-12-31: the owner wants a task list after all (template option). It is public like everything here, so rule 12 applies to it too.
 - **Division of work:** the [README](../README.md) is for people who play, [DEVELOPMENT.md](DEVELOPMENT.md) holds build and test commands, [CHANGELOG.md](../CHANGELOG.md) says what changed when, and this wiki explains how and why. Don't repeat one in another.

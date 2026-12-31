@@ -2,10 +2,11 @@
 title: "Tannhäuser Gate Orchestra (the plugin)"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 11:37 hlavamir"
 ---
 
 # Tannhäuser Gate Orchestra (the plugin)
@@ -30,8 +31,9 @@ flowchart LR
 ```
 
 - **The sound:** the [sound engine](sound-engine.md) with its [players](player.md), [resonant bodies](resonant-bodies.md) and the [Space guard](space-guard.md). What the players work with comes from the [sound source](sound-source.md).
-- **The notes:** MIDI from the track, [a keyboard connected directly](midi-input.md), or the [chord listener](chord-listener.md) when there is no MIDI. [Latch](../concepts/latch-and-note-following.md) decides how long they stay.
+- **The notes:** [MIDI from the track](midi-input.md), or the [chord listener](chord-listener.md) when there is no MIDI. [Latch](../concepts/latch-and-note-following.md) decides how long they stay.
 - **The window:** a [web page inside the plugin](plugin-window.md) with the [visualizer](visualizer.md) and the [chord display](chord-display.md).
+- **What the host can move:** the 48 [host parameters](host-parameters.md), with any controller mapped there.
 - **What is remembered:** [parameters and saved state](parameters-and-saved-state.md), and the [setups](setups.md) that come with it.
 
 ## Name
@@ -55,4 +57,4 @@ Why it is built this way is in [design decisions](../concepts/design-decisions.m
 ## Open questions
 
 - It was made for and tried in Ableton Live 12. How it behaves in other hosts is not known.
-- There is no Windows or Audio Unit version. The engine has nothing in it that is specific to macOS; the window, the MIDI connection and the reading of audio files do.
+- There is no Windows or Audio Unit version. The engine has nothing in it that is specific to macOS; the window and the reading of audio files do.

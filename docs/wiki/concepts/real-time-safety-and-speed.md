@@ -2,11 +2,12 @@
 title: "Real-time safety and speed"
 type: concept
 created: 2026-12-28
-modified: 2026-12-29
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-29 21:08 hlavamir"
+  - "2026-12-31 11:37 hlavamir"
 ---
 
 # Real-time safety and speed
@@ -18,7 +19,6 @@ history:
 At 48 kHz a block lasts 2.7 ms. If its calculation takes longer once, there is a click. So the audio thread doesn't allocate memory, doesn't take locks and doesn't call the system.
 
 - Parameters, levels and notes pass between the threads as single atomic values.
-- Notes from a [directly connected keyboard](../entities/midi-input.md) go through a ring buffer without locks.
 - A new recording is loaded elsewhere and handed over as a pointer. The audio thread fades the voices that use the old one, swaps, and hands the old one back to be deleted.
 - Large calculations are cut into portions, such as the Fourier transform of the [chord listener](../entities/chord-listener.md).
 - Extremely small numbers in fading tails are treated as zero, because many processors calculate them slowly.

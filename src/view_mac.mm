@@ -4,7 +4,6 @@
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
 #include "plugin.h"
-#include "midi.h"
 #include "view.h"
 
 namespace fo { class View; }
@@ -72,7 +71,7 @@ class View : public Vst::EditorView {
             WKWebViewConfiguration* c = [WKWebViewConfiguration new]; c.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
             std::string t = "window.FO={enums:"; t += ENUMS_JSON; t += ",params:[";
             for (int i = 0; i < NPAR; i++) t += (i ? ",[" : "[") + std::to_string(playerOf(i)) + ",\"" + def(i).key + "\"]";
-            t += "],version:\"" FO_VERSION "\"};";
+            t += "],version:\"" FO_VERSION; if (*FO_TAG) t += " " FO_TAG; t += "\"};";
             [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:@(t.c_str()) injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
             [c.userContentController addScriptMessageHandler:bridge name:@"fo"];
             page = NSMakeSize(rect.getWidth(), rect.getHeight()); const NSRect all = NSMakeRect(0, 0, page.width, page.height); CGColorRef dark = [NSColor colorWithSRGBRed:.047 green:.047 blue:.051 alpha:1].CGColor;
@@ -104,11 +103,10 @@ class View : public Vst::EditorView {
         if (!web.window || !(web.window.occlusionState & NSWindowOcclusionStateVisible)) return;
         @autoreleasepool {
             NSMutableArray *p = [NSMutableArray new], *r = [NSMutableArray new];
-            for (int i = 0; i < NPAR; i++) { const double v = plug->shown(i); if (!(std::fabs(v - known[i]) < 1e-9)) { known[i] = v; [p addObject:@(i)]; [p addObject:@(v)]; } }
+            for (int i = 0; i < NPAR; i++) { const double v = plug->shown(i); if (!isPlace(i) && !(std::fabs(v - known[i]) < 1e-9)) { known[i] = v; [p addObject:@(i)]; [p addObject:@(v)]; } }
             for (int i = 0; i < NP * TELE; i++) { const float v = plug->tele(i); [r addObject:@(std::isfinite(v) ? v : 0.f)]; }
             const auto list = [](const std::vector<int>& v) { NSMutableArray* a = [NSMutableArray new]; for (int k : v) [a addObject:@(k)]; return a; };
-            if (!names || ++ticks % 30 == 0) { NSMutableArray* a = [NSMutableArray new]; for (auto& n : midi::inputs()) [a addObject:@(n.c_str()) ?: @"?"]; names = a; }
-            NSMutableDictionary* d = [@{@"p": p, @"r": r, @"n": list(plug->notesNow()), @"h": list(plug->heldKeys()), @"m": @(plug->midiHere()), @"q": @(plug->inputLevel()), @"d": @(plug->direct()), @"l": @(plug->lingering()), @"ki": names, @"kb": @(plug->keyboard().c_str()) ?: @"", @"kc": @(midi::keyboardOf(plug).c_str()) ?: @"", @"x": @(midi::panel(plug)), @"name": @(plug->setupName().c_str()) ?: @"", @"k": @(plug->storedName().c_str()) ?: @"Setup", @"s": @(plug->picked), @"t": @(plug->handled)} mutableCopy]; plug->picked = -1; plug->handled = false;
+            NSMutableDictionary* d = [@{@"p": p, @"r": r, @"n": list(plug->notesNow()), @"h": list(plug->heldKeys()), @"m": @(plug->midiHere()), @"q": @(plug->inputLevel()), @"l": @(plug->lingering()), @"name": @(plug->setupName().c_str()) ?: @"", @"k": @(plug->storedName().c_str()) ?: @"Setup"} mutableCopy];
             if (const int k = plug->recordingVersion(); k != knownRec) { knownRec = k; const auto q = plug->recording(); NSMutableArray* a = [NSMutableArray new]; for (float x : q.peaks) [a addObject:@(std::round(x * 1000) / 1000)]; d[@"rec"] = @{@"name": @(q.name.c_str()) ?: @"?", @"path": @(q.path.c_str()) ?: @"?", @"seconds": @(q.seconds), @"missing": @(q.missing), @"peaks": a}; }
             if (news) { d[@"say"] = news; news = nil; }
             NSData* j = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil]; if (!j) return;
@@ -130,8 +128,6 @@ class View : public Vst::EditorView {
         if (m[@"restore"]) { const std::string s = plug->restore(); news = @(s.c_str()); }
         if (m[@"release"]) plug->letGoOfAll();
         if (m[@"held"]) { std::vector<int> k; for (double x : nums(m[@"held"])) k.push_back((int)x); plug->hold(k); }
-        if ([m[@"kb"] isKindOfClass:[NSString class]]) plug->setKeyboard([m[@"kb"] UTF8String]);
-        if (m[@"xl"]) midi::usePanel(plug, [m[@"xl"] boolValue]);
         if ([m[@"grip"] isKindOfClass:[NSNumber class]]) grip([m[@"grip"] intValue]);
         const auto s = nums(m[@"size"]); if (s.size() == 1) ask(s[0]);
     }
@@ -189,7 +185,7 @@ class View : public Vst::EditorView {
     Plugin* plug;      // kept alive by EditorView
     ZeysTannhauserGateWeb* web = nil; ZeysTannhauserGateBridge* bridge = nil; NSTimer* timer = nil; ZeysTannhauserGateRoot* root = nil; NSView* box = nil; NSImageView* cover = nil; NSTimer* quiet = nil;
     NSSize page = {}; NSPoint from = {}; double fromW = 0; bool gripping = false; int turn = 0, laid = 0;      // page: the size the page is laid out for
-    NSArray* names = nil; NSString* news = nil; int ticks = 0, knownRec = 0; double known[NPAR];
+    NSString* news = nil; int knownRec = 0; double known[NPAR];
 };
 
 IPlugView* makeView(Plugin* p) { return new View(p); }
@@ -202,7 +198,7 @@ IPlugView* makeView(Plugin* p) { return new View(p); }
 // The page never leaves. A clicked link opens in the user's browser; tests only get to know about it.
 static void openOutside(NSURL* u) {
     if (![u.scheme isEqualToString:@"https"]) return;
-    if (std::getenv("FO_MIDI_TEST")) [NSNotificationCenter.defaultCenter postNotificationName:@"FOTestLink" object:u.absoluteString]; else [NSWorkspace.sharedWorkspace openURL:u];
+    if (std::getenv("FO_TEST")) [NSNotificationCenter.defaultCenter postNotificationName:@"FOTestLink" object:u.absoluteString]; else [NSWorkspace.sharedWorkspace openURL:u];
 }
 - (void)webView:(WKWebView*)w decidePolicyForNavigationAction:(WKNavigationAction*)a decisionHandler:(void (^)(WKNavigationActionPolicy))h { if (a.navigationType == WKNavigationTypeLinkActivated) openOutside(a.request.URL); h([a.request.URL.scheme isEqualToString:@"about"] ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel); }
 @end
