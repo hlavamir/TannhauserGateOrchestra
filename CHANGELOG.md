@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.2 (2026-12-31)
+
+- The messages in the footer row moved to the left, right after the Launch Control options, and are shorter. L1 to L4 and M stay in their place beside them.
+
 ## 1.9.1 (2026-12-31)
 
 - Modulation: four LFOs and the modulation wheel can move almost every knob, two of them on each. Drag L1 to L4 or M from the row under the keys onto a knob. Drag the label with the right mouse button to set how far it goes; drag it with the left one to another knob, or away to remove it. Rings around the knob show the range and where it is right now.
