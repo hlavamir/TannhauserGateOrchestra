@@ -55,10 +55,12 @@ function moved(p) {
 FO.tick = d => {
   if (d.p && d.p.length) {
     let redraw = d.p.length > 60;
-    for (let i = 0; i < d.p.length; i += 2) { const p = PAR[d.p[i]]; if (!p) continue; writeP(p, d.p[i + 1]); sent[d.p[i]] = readP(p); if (ENUM[p[1]] || ['on', 'solo', 'octave', 'bypass', 'wanderSync', 'arp', 'loop'].includes(p[1])) redraw = true; }
+    for (let i = 0; i < d.p.length; i += 2) { const p = PAR[d.p[i]]; if (!p) continue; writeP(p, d.p[i + 1]); sent[d.p[i]] = readP(p); if (ENUM[p[1]] || ['on', 'solo', 'octave', 'bypass', 'wanderSync', 'arp', 'loop'].includes(p[1]) || /^l\d(Sync|Both)$/.test(p[1])) redraw = true; }
     if (redraw) { const was = dirty; buildAll(); dirty = was; } else { painters.forEach(f => f()); macroPainters.forEach(f => f()); }
     showSource(); moved(d.p);
   }
+  if (d.mod) showMods(d.mod);
+  if (d.v) { srcNowV = d.v; turnsNow = d.y; }
   if (d.k !== keptNow) canRestore(keptNow = d.k);
   if (d.name && d.name !== presetName && !dirty && performance.now() > nameT) {      // not while a choice made here is still on its way
     presetName = d.name; showName(); }

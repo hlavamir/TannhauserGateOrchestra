@@ -8,7 +8,9 @@ const MACROS = { alien: 0, motion: 0, swell: 0, distance: 0, room: 5, guard: .7,
 // The instrument inside. Belongs to the plugin only; choosing a setup leaves it alone.
 const SOUND = { sound: 'synth', wave: 'saw', wave2: 'square', pitch2: -12, detune: 12, blend: .35, sub: .25, noise: 0, synCut: 1800, synRes: .15, synEnv: 1.5, synA: .03, synD: 1.5, synS: .75, synR: .6, synVel: .5, synLevel: .8,
   root: 60, tune: 0, start: 0, end: 1, loop: 1, loopAt: .3, smpCut: 18000, smpRes: 0, smpEnv: 0, smpA: .005, smpD: 1, smpS: 1, smpR: .4, smpVel: .5, smpLevel: .8,
-  glide: .01, bendRange: 2 };
+  glide: .01, bendRange: 2,
+  // the LFOs. Each starts with another shape and speed
+  l1Shape: 'sine', l1Rate: .2, l1Sync: 0, l1Beat: 8, l1Both: 1, l2Shape: 'tri', l2Rate: .07, l2Sync: 0, l2Beat: 10, l2Both: 1, l3Shape: 'noise', l3Rate: .5, l3Sync: 0, l3Beat: 7, l3Both: 1, l4Shape: 'random', l4Rate: 2, l4Sync: 1, l4Beat: 5, l4Both: 1 };
 const mk = (macros, rows) => ({ macros: { ...MACROS, ...macros }, bypass: false, players: rows.map((r, i) => ({ ...BASE, lfoRate: [.05, .07, .09, .06, .12, .15, .11, .08][i], panRate: [.03, .05, .04, .035, .07, .09, .06, .045][i], ampRate: [.035, .043, .051, .059, .067, .075, .083, .091][i], ...(r.notes === 'wander' ? ROAM : {}), release: r.notes === 'low' ? 2.5 : BASE.release, ...r })) }); // different LFO speeds, so nobody moves in lockstep
 const PRESETS = {
   'Full orchestra': mk({}, [

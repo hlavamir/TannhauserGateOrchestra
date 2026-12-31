@@ -8,6 +8,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 13:28 hlavamir"
+  - "2026-12-31 17:05 hlavamir"
 ---
 
 # Design decisions
@@ -31,6 +32,8 @@ history:
 **Collisions are solved per player.** See [Space guard](../entities/space-guard.md).
 
 **Continuity before everything.** The result should flow, without sudden breaks, whatever the hands do. See [fluid chord changes](fluid-chord-changes.md).
+
+**Modulation stays outside the engine.** The LFOs change the settings before the engine sees them, see [modulation](../entities/modulation.md). So both versions of the engine stay as they are, and a knob, the host and automation all keep the value that was set.
 
 **Old songs keep opening.** Parameters are only added, never moved, see [parameters and saved state](../entities/parameters-and-saved-state.md).
 

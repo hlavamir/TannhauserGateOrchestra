@@ -117,10 +117,10 @@ static int P(const char* k, int player) { for (int i = player < 0 ? 0 : NM + pla
 
 static int render(VST3::Hosting::Module::Ptr m, int part) {
     if (part == 1) { Inst p(m);
-      CHECK(p.ctl->getParameterCount() == NHOST + 2, "%d parameters for the host", p.ctl->getParameterCount());
+      CHECK(p.ctl->getParameterCount() == NLIST, "%d parameters for the host", p.ctl->getParameterCount());
       bool ok = true; std::string bad; for (int i = 0; i < NPAR; i++) for (double n = 0; n <= 1; n += .05) { String128 s = {}; p.ctl->getParamStringByValue(idOf(i), n, s); ParamValue b = -1; if (p.ctl->getParamValueByString(idOf(i), s, b) != kResultOk) { ok = false; bad = def(i).key; continue; } String128 s2 = {}; p.ctl->getParamStringByValue(idOf(i), b, s2); if (std::char_traits<char16>::compare(s, s2, 20) && std::fabs(b - n) > .03) { ok = false; bad = def(i).key; } }
       CHECK(ok, "typed values read back as shown %s", bad.c_str());
-      FUnknownPtr<IMidiMapping> mm(p.ctl); ParamID id = 0; CHECK(mm && mm->getMidiControllerAssignment(0, 3, kCtrlSustainOnOff, id) == kResultOk && id == idOf(mSustain), "sustain pedal mapped"); CHECK(mm->getMidiControllerAssignment(0, 0, kPitchBend, id) == kResultOk && id == idOf(mBend), "pitch wheel mapped"); }
+      FUnknownPtr<IMidiMapping> mm(p.ctl); ParamID id = 0; CHECK(mm && mm->getMidiControllerAssignment(0, 3, kCtrlSustainOnOff, id) == kResultOk && id == idOf(mSustain), "sustain pedal mapped"); CHECK(mm->getMidiControllerAssignment(0, 0, kPitchBend, id) == kResultOk && id == idOf(mBend), "pitch wheel mapped"); CHECK(mm->getMidiControllerAssignment(0, 0, kCtrlModWheel, id) == kResultOk && id == idOf(mWheel), "modulation wheel mapped"); }
     if (part == 2) {
     std::map<double, Take> rates;
     for (double sr : {44100., 48000., 96000., 192000.}) { Inst p(m); p.go(sr); Take t = play(p, 24, {512}, true); CHECK(finite(t) && t.cpu < 60, "%6.0f Hz: level %.1f dB, cpu %.1f%% of a core, slowest 512-sample call %.2f ms of %.2f", sr, db(rms(t.l, t.l.size() / 4, t.l.size() / 2)), t.cpu, t.worst, 512 / sr * 1000); rates[sr] = t; }
@@ -165,7 +165,9 @@ static int panelOf(Inst& p);
 #include "host_xl3.inc"
 #include "host_wander.inc"
 #include "host_source.inc"
+#include "../src/mod.h"
 #include "host_bend.inc"
+#include "host_mod.inc"
 
 int main(int argc, char** argv) {
     @autoreleasepool {
@@ -182,6 +184,8 @@ int main(int argc, char** argv) {
         if (std::string(argv[1]) == "sourcewindow") return sourceWindow(m, @(argv[3]));
         if (std::string(argv[1]) == "old") return oldTest(m, argv[3]);
         if (std::string(argv[1]) == "source") return sourceTest(m);
+        if (std::string(argv[1]) == "mod") return modTest(m);
+        if (std::string(argv[1]) == "modwindow") return modWindow(m, @(argv[3]));
         if (std::string(argv[1]) == "bend") return bendTest(m);
         if (std::string(argv[1]) == "resize") return resize(m, @(argv[3]));
         if (std::string(argv[1]) == "latch") return latchTest(m);

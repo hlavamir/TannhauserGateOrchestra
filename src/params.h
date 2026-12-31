@@ -27,7 +27,13 @@ inline constexpr Def MACRO[] = {
     {"loop", "Sampler loop", 0, 1, kSwitch, uNone}, {"loopAt", "Sampler loop from", 0, 1, kLin, uPct},
     {"smpCut", "Sampler cutoff", 40, 18000, kLog, uHz}, {"smpRes", "Sampler resonance", 0, 1, kLin, uPct}, {"smpEnv", "Sampler filter envelope", 0, 6, kLin, uOct}, {"smpA", "Sampler attack", .001, 10, kLog, uSec}, {"smpD", "Sampler decay", .01, 15, kLog, uSec},
     {"smpS", "Sampler sustain", 0, 1, kLin, uPct}, {"smpR", "Sampler release", .01, 15, kLog, uSec}, {"smpVel", "Sampler velocity", 0, 1, kLin, uPct}, {"smpLevel", "Sampler level", 0, 1, kLin, uPct},
-    {"glide", "Synth glide", .01, 5, kLog, uGlide}, {"bend", "Pitch bend", -1, 1, kLin, uPct}, {"bendRange", "Pitch bend range", 0, 24, kStep, uRange}};
+    {"glide", "Synth glide", .01, 5, kLog, uGlide}, {"bend", "Pitch bend", -1, 1, kLin, uPct}, {"bendRange", "Pitch bend range", 0, 24, kStep, uRange},
+    // modulation, see mod.h
+    {"l1Shape", "LFO 1 shape", 0, 6, kChoice, uNone}, {"l1Rate", "LFO 1 speed", .01, 20, kLog, uRate}, {"l1Sync", "LFO 1 sync", 0, 1, kSwitch, uNone}, {"l1Beat", "LFO 1 speed synced", 0, NBEAT - 1, kChoice, uNone}, {"l1Both", "LFO 1 bipolar", 0, 1, kSwitch, uNone},
+    {"l2Shape", "LFO 2 shape", 0, 6, kChoice, uNone}, {"l2Rate", "LFO 2 speed", .01, 20, kLog, uRate}, {"l2Sync", "LFO 2 sync", 0, 1, kSwitch, uNone}, {"l2Beat", "LFO 2 speed synced", 0, NBEAT - 1, kChoice, uNone}, {"l2Both", "LFO 2 bipolar", 0, 1, kSwitch, uNone},
+    {"l3Shape", "LFO 3 shape", 0, 6, kChoice, uNone}, {"l3Rate", "LFO 3 speed", .01, 20, kLog, uRate}, {"l3Sync", "LFO 3 sync", 0, 1, kSwitch, uNone}, {"l3Beat", "LFO 3 speed synced", 0, NBEAT - 1, kChoice, uNone}, {"l3Both", "LFO 3 bipolar", 0, 1, kSwitch, uNone},
+    {"l4Shape", "LFO 4 shape", 0, 6, kChoice, uNone}, {"l4Rate", "LFO 4 speed", .01, 20, kLog, uRate}, {"l4Sync", "LFO 4 sync", 0, 1, kSwitch, uNone}, {"l4Beat", "LFO 4 speed synced", 0, NBEAT - 1, kChoice, uNone}, {"l4Both", "LFO 4 bipolar", 0, 1, kSwitch, uNone},
+    {"wheel", "Modulation wheel", 0, 1, kLin, uPct}};
 static_assert(sizeof MACRO / sizeof(Def) < 100);      // player ids start at 100
 inline constexpr Def PLAYER[] = {
     {"on", "On", 0, 1, kSwitch, uNone}, {"solo", "Solo", 0, 1, kSwitch, uNone}, {"level", "Level", 0, 1, kLin, uPct},
@@ -45,8 +51,10 @@ inline constexpr Def PLAYER[] = {
     {"arp", "Arp", 0, 1, kSwitch, uNone},
     {"decay", "Decay", .01, 15, kLog, uSec}, {"sus", "Sustain", 0, 1, kLin, uPct}, {"ampRate", "Amp LFO speed", .01, 8, kLog, uRate}};
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
-enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange };      // first of each group
+enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange, mLfo, mWheel = mLfo + 20 };      // first of each group
 enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21, qSwell = 25, qEntry, qDrift, qTime, qSync, qBeat, qChance, qPlace = 34 };
+constexpr int NLFO = 4;
+enum LfoShape { kSine4, kTri4, kSquare4, kDown4, kUp4, kNoise4, kRandom4 };
 enum NotesFrom { kAuto, kMidi, kListen };
 constexpr int UI_W = 1360, UI_H = 850, UI_MIN_W = 952, UI_MAX_W = 3400;      // the window keeps this shape
 inline int heightFor(int w) { return (int)std::lround((double)w * UI_H / UI_W); }
@@ -54,6 +62,7 @@ inline int heightFor(int w) { return (int)std::lround((double)w * UI_H / UI_W); 
 inline const char* const CH_SOURCE[] = {"Auto", "MIDI", "Listening"};
 inline const char* const CH_SOUND[] = {"External", "Synth", "Sampler"};
 inline const char* const CH_WAVE[] = {"Saw", "Square", "Triangle", "Sine"};
+inline const char* const CH_LFO[] = {"Sine", "Triangle", "Square", "Saw down", "Saw up", "Noise", "Random"};
 inline const char* const CH_NOTES[] = {"All notes", "Highest", "Lowest", "Middle", "Wandering"};
 inline const char* const CH_BODY[] = {"None", "Giant string", "Bowed metal", "Glass", "Choir", "Breath"};
 
@@ -71,7 +80,7 @@ inline int ixOf(uint32_t id) {
     const int p = (int)(id / 100) - 1, q = id % 100; return p >= 0 && p < NP && q < NQ ? NM + p * NQ + q : -1;
 }
 inline const char* const* choices(const Def& d, int& n) {
-    const std::string k = d.key; n = (int)(d.hi - d.lo) + 1; return k == "source" ? CH_SOURCE : k == "sound" ? CH_SOUND : k == "wave" || k == "wave2" ? CH_WAVE : k == "notes" ? CH_NOTES : k == "wanderBeat" ? CH_BEAT : k == "wanderOrder" ? CH_ORDER : CH_BODY;
+    const std::string k = d.key; n = (int)(d.hi - d.lo) + 1; return k == "source" ? CH_SOURCE : k == "sound" ? CH_SOUND : k == "wave" || k == "wave2" ? CH_WAVE : k == "notes" ? CH_NOTES : k.size() == 7 && k.substr(2) == "Shape" ? CH_LFO : k == "wanderBeat" || (k.size() == 6 && k.substr(2) == "Beat") ? CH_BEAT : k == "wanderOrder" ? CH_ORDER : CH_BODY;
 }
 inline double toPlain(const Def& d, double n) {
     n = clampd(n, 0, 1);
@@ -86,8 +95,9 @@ inline double toNorm(const Def& d, double v) {
 // What the host sees, in the order of its list. Live fills a plugin's panel by itself only up to 64 parameters, and controllers
 // go through the list in banks of 8, so it is short and sorted by what belongs together. Everything else stays inside the plugin.
 constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qLevel, qPlace, qWidth, qSolo, qOn};
-constexpr int NHM = sizeof HOST_MACROS / sizeof(int), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // then two more that only carry the pedal and the pitch wheel
-inline int hosted(int k) { return k < NHM ? HOST_MACROS[k] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : mBend; }
+constexpr int NHM = sizeof HOST_MACROS / sizeof(int), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // then three more that only carry the pedal and the two wheels
+constexpr int NLIST = NHOST + 3;
+inline int hosted(int k) { return k < NHM ? HOST_MACROS[k] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
 inline bool isHosted(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return true; return false; }
 inline bool isPlace(int ix) { return ix >= NM && (ix - NM) % NQ == qPlace; }
 inline bool isFilter(int ix) { return ix >= NM && ((ix - NM) % NQ == qHp || (ix - NM) % NQ == qLp); }
@@ -147,7 +157,7 @@ template <class F> void toSettings(F&& v, Settings& s) {
 template <class F> void toSource(F&& v, SourceSet& s) {
     int k = mSound; const auto n = [&] { return (double)v(k++); }; const auto shape = [&](Shape& q) { q.cut = n(); q.res = n(); q.env = n(); q.a = n(); q.d = n(); q.s = n(); q.r = n(); q.vel = n(); q.level = n(); };
     s.sound = (int)n(); s.wave = (int)n(); s.wave2 = (int)n(); s.pitch2 = (int)n(); s.detune = n(); s.mix = n(); s.sub = n(); s.noise = n(); shape(s.syn);
-    s.root = (int)n(); s.tune = n(); s.start = n(); s.end = n(); s.loop = n() > .5; s.loopAt = n(); shape(s.smp); s.glide = v(mGlide); if (s.glide < NOGLIDE) s.glide = 0;
+    s.root = (int)n(); s.tune = n(); s.from = s.start = n(); s.end = n(); s.loop = n() > .5; s.loopAt = n(); shape(s.smp); s.glide = v(mGlide); if (s.glide < NOGLIDE) s.glide = 0;
 }
 
 }  // namespace fo

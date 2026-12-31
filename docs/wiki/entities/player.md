@@ -11,6 +11,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 14:11 hlavamir"
   - "2026-12-31 14:51 hlavamir"
+  - "2026-12-31 16:56 hlavamir"
 ---
 
 # Player
@@ -43,7 +44,7 @@ The knobs beside the picture don't overwrite the players' settings, they bend th
 | Knob | What it moves |
 |---|---|
 | Alien | Smaller, more scattered and more detuned grains, more reverse and feedback, stronger bodies |
-| Motion | The depth of all LFOs |
+| Motion | The depth of all LFOs of the players, not of [L1 to L4](modulation.md) |
 | Attack | Slower or faster attacks |
 | Distance | All players nearer or further away |
 

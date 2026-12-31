@@ -9,6 +9,7 @@ history:
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 13:28 hlavamir"
   - "2026-12-31 14:51 hlavamir"
+  - "2026-12-31 16:56 hlavamir"
 ---
 
 # Parameters and saved state
@@ -17,7 +18,7 @@ history:
 
 ## The table
 
-[src/params.h](../../../src/params.h) lists each parameter once: 48 for the whole orchestra and 35 for each of the eight [players](player.md), 328 in all. The table gives the key, the name shown in the host, the range, the kind (linear, logarithmic, switch, choice, whole steps) and the unit. The saved state and the window are made from it, and so is the short list of [host parameters](host-parameters.md).
+[src/params.h](../../../src/params.h) lists each parameter once: 69 for the whole orchestra and 39 for each of the eight [players](player.md), 381 in all. The table gives the key, the name shown in the host, the range, the kind (linear, logarithmic, switch, choice, whole steps) and the unit. The saved state and the window are made from it, and so is the short list of [host parameters](host-parameters.md).
 
 The starting values come from the setup "Full orchestra" in [ui/presets.js](../../../ui/presets.js). A build step writes them into `src/generated.h`, so they exist in one place only.
 
@@ -28,14 +29,15 @@ The starting values come from the setup "Full orchestra" in [ui/presets.js](../.
 1. A mark, the version of the format, and all parameters as pairs of number and plain value.
 2. The name of the setup, keys clicked in the window, window size, an unused field (up to 1.7 a keyboard), the channel of the [Launch Control](launch-control.md), and the path of the sampler's recording.
 3. The state kept with **Store**, if there is one.
+4. The [modulation](modulation.md) on the knobs, in use and stored. Older versions stop reading before it, so they still open such a song, without modulation.
 
 Plain values instead of 0 to 1 mean that a range can be widened later without shifting old songs. When an older song opens, parameters it doesn't know get the starting value, and missing parts at the end are skipped. New parameters are therefore chosen so that their starting value sounds like the version before, for example glide off and the wander pattern Random.
 
-The pitch wheel and the sustain pedal are saved as "at rest". A song should not open with a bent pitch.
+The pitch wheel and the sustain pedal are saved as "at rest". A song should not open with a bent pitch. The modulation wheel keeps its place, because it can be part of the sound.
 
 ## Store and Restore
 
-One complete state can be kept inside the plugin and brought back, recording included. Restore leaves alone how you play: Latch, "Notes from", the pedal, the wheel and "Hear original only".
+One complete state can be kept inside the plugin and brought back, recording included. Restore leaves alone how you play: Latch, "Notes from", the pedal, the wheels and "Hear original only".
 
 ## Changes in the format
 

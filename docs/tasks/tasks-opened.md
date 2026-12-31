@@ -1,6 +1,6 @@
 # Opened tasks
 
-Decided, not started. In the order they will be built. Highest number used: 8. See also: [ideas](ideas.md), [in progress](tasks-in-progress.md), [closed](tasks-closed.md).
+Decided, not started. In the order they will be built. Highest number used: 9. See also: [ideas](ideas.md), [in progress](tasks-in-progress.md), [closed](tasks-closed.md).
 
 ### 3. [Chore] Build releases on GitHub
 

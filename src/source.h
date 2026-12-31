@@ -14,7 +14,7 @@ struct Sample { std::vector<float> l, r; double sr = 48000; };      // stereo, e
 struct Shape { double cut = 18000, res = 0, env = 0, a = .01, d = 1, s = 1, r = .4, vel = .5, level = .8; };      // filter, envelope, output
 struct SourceSet {
     int sound = kExternal, wave = kSaw, wave2 = kSquare, pitch2 = -12, root = 60;
-    double detune = 12, mix = .35, sub = .25, noise = 0, tune = 0, start = 0, end = 1, loopAt = .3, glide = 0; bool loop = true;      // glide in seconds, 0 = off
+    double detune = 12, mix = .35, sub = .25, noise = 0, tune = 0, start = 0, end = 1, loopAt = .3, glide = 0, from = 0; bool loop = true;      // glide in seconds, 0 = off. from: where a new note begins, start: where the recording does
     Shape syn, smp;
 };
 
@@ -44,7 +44,7 @@ class Source {
         if (n >= POLY && old) old->kill = true;
         if (!b) { b = &v[0]; for (auto& x : v) if (x.fade * x.e < b->fade * b->e) b = &x; }
         *b = V(); b->note = note; b->held = true; b->kind = st.sound; b->vel = vel; b->born = ++count;
-        if (st.sound == kSampler) b->pos = std::min(st.start, st.end) * (double)(smp->l.size() - 1); else { b->ph[0] = b->ph[1] = rnd(); b->ph[2] = b->ph[3] = rnd(); }
+        if (st.sound == kSampler) b->pos = std::min(st.from, st.end) * (double)(smp->l.size() - 1); else { b->ph[0] = b->ph[1] = rnd(); b->ph[2] = b->ph[3] = rnd(); }
         if (st.sound != kSynth) return 0;
         b->away = cameFrom(note, (int)(b - v), b->born) - note; if (st.glide <= 0) b->away = 0;
         if (b->away) { b->pitch = std::pow(2., b->away / 12); b->near = std::exp(-GLIDE / st.glide * STEP / sr); }

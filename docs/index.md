@@ -17,6 +17,7 @@ How the plugin works and why it is built this way. New here? Start with [the plu
 - [Chord display](wiki/entities/chord-display.md) — chord names and Camelot codes
 - [Tonnetz](wiki/entities/tonnetz.md) — a map in which chords are triangles, with a camera
 - [Setups](wiki/entities/setups.md) — the five orchestras and Surprise me
+- [Modulation](wiki/entities/modulation.md) — four LFOs and the wheel, on any knob
 - [Parameters and saved state](wiki/entities/parameters-and-saved-state.md) — the table, the format, old songs
 - [Plugin window](wiki/entities/plugin-window.md) — a web page inside the plugin
 - [Visualizer](wiki/entities/visualizer.md) — players as lights on film

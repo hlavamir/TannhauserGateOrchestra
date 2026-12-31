@@ -355,7 +355,8 @@ class Orchestra {
       g.pos = pos; g.t = t;
     }
     if (p.grains.length) p.grains = p.grains.filter(g => g.t < g.dur);
-    p.fbl.set(gl); p.fbr.set(gr);
+    if (p.gn > 0 && p.gn !== gn) for (let i = 0; i < N; i++) { const k = p.gn / gn, v = k + (1 - k) * (i + 1) / N; gl[i] *= v; gr[i] *= v; }      // another overlap: change over within the block
+    p.gn = gn; p.fbl.set(gl); p.fbr.set(gr);
     // --- which notes does this player follow ---
     this.roam(p, q); const notes = this.pick(p, q.notes); p.notes = notes;
     const fall = Math.exp(-6.9 * dt / q.release), slowly = Math.exp((p.hold > 0 ? -.7 / q.release : -6.9 / .4) * dt); const heard = w0 + N * .5 - (q.delay + spray * .5 + Math.abs(oct - 1) * sizeS * .5) * sr;      // where on the tape this player is, on average

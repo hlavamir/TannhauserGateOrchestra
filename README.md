@@ -72,6 +72,12 @@ The knobs beside the picture change all players together:
 
 **Surprise me** makes up a new orchestra. **Store** remembers everything as it is now, so you can try things and come back with **Restore**. What you stored is saved with your song.
 
+## Modulation
+
+Almost every knob can move by itself. Under the keys are four LFOs, **L1** to **L4**, and **M**, the modulation wheel. Drag one onto a knob, then drag its label up or down to set how far it goes. A ring around the knob shows the range and where it is right now. Each knob takes two. To remove one, pull its label out sideways, or click it and press Delete.
+
+The **LFOs** tab sets their shape and speed, whether they follow the tempo of your song, and whether they move a knob both ways or only one.
+
 ## Controllers and automation
 
 Your music software sees 48 controls, in this order:

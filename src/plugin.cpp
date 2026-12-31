@@ -63,6 +63,9 @@ constexpr int32 MAGIC = 0x31524f46, VERSION = 3;      // "FOR1"
 Plugin::Plugin() {
     for (int i = 0; i < NPAR; i++) pv[i] = factory(i);
     for (auto& t : telemetry) t = 0;
+    for (auto& k : slots) for (auto& s : k) s = Link();
+    for (auto& v : srcNow) v = 0;
+    for (auto& v : lfoNow) v = 0;
     for (int i = 0; i < 2; i++) latch[i] = current[i] = 0;
     std::memset(down, 0, sizeof down); std::memset(pedal, 0, sizeof pedal); std::memset(caught, 0, sizeof caught); std::fill(gone, gone + 128, 0.);
 }
@@ -75,7 +78,7 @@ tresult PLUGIN_API Plugin::initialize(FUnknown* context) {
     processContextRequirements.needTempo().needTransportState().needProjectTimeMusic().needTimeSignature();
     addUnit(new Vst::Unit(STR16("Orchestra"), kRootUnitId, kNoParentUnitId));
     for (int p = 1; p <= NP; p++) { String128 n; UString(n, 128).fromAscii(("Player " + std::to_string(p)).c_str()); addUnit(new Vst::Unit(n, p, kRootUnitId)); }
-    std::vector<int> order; for (int k = 0; k < NHOST + 2; k++) order.push_back(hosted(k));      // first what the host may see, see getParameterCount
+    std::vector<int> order; for (int k = 0; k < NLIST; k++) order.push_back(hosted(k));      // first what the host may see, see getParameterCount
     for (int i = 0; i < NPAR; i++) if (std::find(order.begin(), order.end(), i) == order.end()) order.push_back(i);
     for (int i : order) parameters.addParameter(new Param(i, i < NM ? kRootUnitId : playerOf(i) + 1));
     return kResultOk;
@@ -100,7 +103,7 @@ tresult PLUGIN_API Plugin::setActive(TBool state) {
         eng->prepare(processSetup.sampleRate, 7); ear.prepare(processSetup.sampleRate); N = eng->N;       // same start every time, so exports repeat
         for (auto* b : {inL, inR, outL, outR}) std::fill(b, b + MAXBLOCK, 0.f);
         src.prepare(processSetup.sampleRate, 11); done = 0; wheel = bent = 0; bend0 = bend1 = 1; outside = pv[mSound].load() < .5; clicked[0] = clicked[1] = 0;
-        entered.n = 0; since = 9; fill = 0; seen = 0; shrink = silence = 0; want.n = 0; hushed = false; rolling = false; std::memset(down, 0, sizeof down); std::memset(pedal, 0, sizeof pedal); std::memset(caught, 0, sizeof caught);
+        entered.n = 0; since = 9; fill = 0; seen = mseen = 0; mod.reset(); beat = 0; onBeat = false; shrink = silence = 0; want.n = 0; hushed = false; rolling = false; std::memset(down, 0, sizeof down); std::memset(pedal, 0, sizeof pedal); std::memset(caught, 0, sizeof caught);
     }
     if (state) { midiSeen = false; midiAge = 0; }
     onMain(this, state ? xl3::add : xl3::remove);
@@ -108,8 +111,8 @@ tresult PLUGIN_API Plugin::setActive(TBool state) {
 }
 
 tresult PLUGIN_API Plugin::getMidiControllerAssignment(int32 bus, int16, CtrlNumber cc, ParamID& id) {
-    if (bus != 0 || (cc != kCtrlSustainOnOff && cc != kPitchBend)) return kResultFalse;
-    id = idOf(cc == kPitchBend ? mBend : mSustain); return kResultTrue;
+    if (bus != 0 || (cc != kCtrlSustainOnOff && cc != kPitchBend && cc != kCtrlModWheel)) return kResultFalse;
+    id = idOf(cc == kPitchBend ? mBend : cc == kCtrlModWheel ? mWheel : mSustain); return kResultTrue;
 }
 
 // ---------------------------------------------------------------- audio
@@ -171,21 +174,37 @@ void Plugin::follow() {
 }
 
 void Plugin::refresh() {
-    const uint32_t v = pver.load(std::memory_order_acquire);
+    const uint32_t v = pver.load(std::memory_order_acquire), a = mver.load(std::memory_order_acquire);
+    if (a != mseen) {
+        mseen = a; if (v == seen) { inside(); for (int i = 0; i < targets; i++) cur[target[i]] = base[target[i]]; }
+        targets = 0; for (int i = 0; i < NPAR; i++) { Links q; for (int k = 0; k < NSLOT; k++) q.s[k] = slots[i][k].load(std::memory_order_relaxed); if (q.any()) { plan[targets] = q; target[targets++] = i; } }
+        if (v == seen) apply();
+    }
     if (v != seen) {
-        inside(); seen = v; toSettings([&](int i) { return pv[i].load(std::memory_order_relaxed); }, st);
+        inside(); seen = v; for (int i = 0; i < NPAR; i++) base[i] = cur[i] = pv[i].load(std::memory_order_relaxed);
+        for (int i = 0; i < NPAR; i++) norm[i] = canMod(i) ? toNorm(def(i), base[i]) : 0;
+        apply();
         source = (int)pv[mSource].load(std::memory_order_relaxed); const bool s = pv[mSustain].load(std::memory_order_relaxed) > .5;
         if (sustain && !s) { sustain = false; letGo(); }
         sustain = s; keep = pv[mLatch].load(std::memory_order_relaxed) > .5;
-        toSource([&](int i) { return pv[i].load(std::memory_order_relaxed); }, sst); src.only(sst.sound); range = pv[mBendRange].load(std::memory_order_relaxed);
+        src.only(sst.sound); range = pv[mBendRange].load(std::memory_order_relaxed);
     }
     // recordings change hands
     if (!next) next = incoming.exchange(nullptr, std::memory_order_acquire);
     if (next && !outgoing.load(std::memory_order_acquire) && src.swap(next)) { outgoing.store(playing, std::memory_order_release); playing = next; next = nullptr; }
 }
 
+void Plugin::apply() {
+    for (int i = 0; i < targets; i++) { const int k = target[i]; cur[k] = mod.moved(def(k), norm[k], plan[i]); }
+    const auto v = [&](int i) { return cur[i]; }; toSettings(v, st); toSource(v, sst); toLfos(v, lfo); sst.start = base[mSampler + 2];      // only where notes begin moves, not the loop
+}
+
 void Plugin::block() {
     refresh();
+    beat = onBeat ? eng->beat : beat + N / processSetup.sampleRate * eng->bpm / 60; mod.advance(N / processSetup.sampleRate, beat, eng->bar, lfo, pv[mWheel].load(std::memory_order_relaxed));
+    if (targets) apply();
+    for (int k = 0; k < NSRC; k++) srcNow[k].store((float)mod.out[k], std::memory_order_relaxed);
+    for (int k = 0; k < NLFO; k++) lfoNow[k].store(mod.x[k], std::memory_order_relaxed);
     if (let.exchange(false)) unlatch();
     // keys clicked in the window play too, and replace a chord that is only latched
     if (sst.sound != kExternal && ((latch[0].load(std::memory_order_relaxed) & ~clicked[0]) || (latch[1].load(std::memory_order_relaxed) & ~clicked[1]))) unlatch();
@@ -234,6 +253,7 @@ tresult PLUGIN_API Plugin::process(ProcessData& d) {
         if (c->state & ProcessContext::kTimeSigValid && c->timeSigNumerator > 0 && c->timeSigDenominator > 0) eng->bar = 4. * c->timeSigNumerator / c->timeSigDenominator;
         runs = c->state & ProcessContext::kPlaying && c->state & ProcessContext::kProjectTimeMusicValid && std::isfinite(c->projectTimeMusic); at = c->projectTimeMusic; per = eng->bpm / 60 / processSetup.sampleRate;
     }
+    onBeat = runs;
     const bool has = d.numInputs > 0 && d.inputs[0].numChannels > 0 && d.inputs[0].channelBuffers32 && d.inputs[0].channelBuffers32[0];
     const uint64 quiet = has ? d.inputs[0].silenceFlags : 3; const int ch = has ? d.inputs[0].numChannels : 0;
     const float* iL = has && !(quiet & 1) ? d.inputs[0].channelBuffers32[0] : nullptr;
@@ -259,6 +279,13 @@ tresult PLUGIN_API Plugin::process(ProcessData& d) {
 // ---------------------------------------------------------------- state: parameter id and plain value, so later versions can add or widen parameters
 static void writeText(IBStreamer& w, const std::string& t) { w.writeInt32((int32)t.size()); for (char c : t) w.writeInt8(c); }
 static bool readText(IBStreamer& r, std::string& t, int32 most) { int32 n = 0; t.clear(); if (!r.readInt32(n) || n < 0 || n >= most) return false; for (int32 i = 0; i < n; i++) { int8 b = 0; if (!r.readInt8(b)) return false; t += (char)b; } return true; }
+// Since 1.9, after everything else: older versions stop reading before it
+static void writeMod(IBStreamer& w, const std::vector<Plugin::Assigned>& a) { w.writeInt32((int32)a.size()); for (auto& x : a) { w.writeInt32((int32)idOf(x.ix)); w.writeInt32(x.place); w.writeInt32(x.s.src); w.writeFloat(x.s.amt); } }
+static std::vector<Plugin::Assigned> readMod(IBStreamer& r) {
+    std::vector<Plugin::Assigned> a; int32 n = 0; if (!r.readInt32(n) || n < 0 || n > 4096) return a;
+    for (int32 i = 0; i < n; i++) { int32 id, place, from; float amt; if (!r.readInt32(id) || !r.readInt32(place) || !r.readInt32(from) || !r.readFloat(amt)) break; a.push_back({ixOf((uint32)id), place, {from, amt}}); }
+    return a;
+}
 static double within(const Def& d, double v) { return d.kind == kLin || d.kind == kLog ? clampd(v, d.lo, d.hi) : std::round(clampd(v, d.lo, d.hi)); }
 
 tresult PLUGIN_API Plugin::getState(IBStream* s) {
@@ -273,6 +300,7 @@ tresult PLUGIN_API Plugin::getState(IBStream* s) {
     const std::string f = recording().path; writeText(w, f);
     Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; }
     w.writeInt32(q.any ? NPAR : 0); if (q.any) { for (int i = 0; i < NPAR; i++) w.writeInt32((int32)idOf(i)), w.writeDouble(q.v[i]); writeText(w, q.name); writeText(w, q.path); }
+    writeMod(w, assigned()); writeMod(w, q.mod);
     return kResultOk;
 }
 
@@ -304,6 +332,7 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
         if (ver < 3) modernize(q.v);
         q.any = q.any && readText(r, q.name, 200) && readText(r, q.path, 4096);
     }
+    fillSlots(readMod(r), true); q.mod = readMod(r);
     { std::lock_guard<std::mutex> l(nameLock); kept = q; }
     return kResultOk;
 }
@@ -341,16 +370,24 @@ void Plugin::edit(const std::vector<std::pair<int, double>>& changes, bool bulk,
     if (bulk) { if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); setDirty(true); }      // a whole setup: tell the host once
 }
 
+void Plugin::assign(const std::vector<Assigned>& changes, bool all) { fillSlots(changes, all); setDirty(true); }
+void Plugin::fillSlots(const std::vector<Assigned>& changes, bool all) {
+    if (all) for (auto& k : slots) for (auto& s : k) s = Link();
+    for (auto& a : changes) if (a.ix >= 0 && a.ix < NPAR && canMod(a.ix) && a.place >= 0 && a.place < NSLOT && a.s.src >= -1 && a.s.src < NSRC && std::isfinite(a.s.amt)) slots[a.ix][a.place] = Link{a.s.src, (float)clampd(a.s.amt, -1, 1)};
+    mver.fetch_add(1, std::memory_order_release);
+}
+std::vector<Plugin::Assigned> Plugin::assigned() { std::vector<Assigned> a; for (int i = 0; i < NPAR; i++) for (int k = 0; k < NSLOT; k++) if (const Link s = slots[i][k].load(); s.src >= 0) a.push_back({i, k, s}); return a; }
+
 void Plugin::store() {
     Stored q; q.any = true; for (int i = 0; i < NPAR; i++) q.v[i] = pv[i].load();
-    q.name = setupName(); q.path = recording().path; { std::lock_guard<std::mutex> l(nameLock); kept = q; } setDirty(true);
+    q.name = setupName(); q.path = recording().path; q.mod = assigned(); { std::lock_guard<std::mutex> l(nameLock); kept = q; } setDirty(true);
 }
 std::string Plugin::storedName() { std::lock_guard<std::mutex> l(nameLock); return kept.any ? kept.name.empty() ? "Setup" : kept.name : ""; }
 std::string Plugin::restore() {
     Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; } if (!q.any) return "Nothing stored yet.";
     if (q.path != recording().path) loadSample(q.path, false);
-    std::vector<std::pair<int, double>> c; for (int i = 0; i < NPAR; i++) if (i != mBypass && i != mSource && i != mSustain && i != mLatch && i != mBend) c.push_back({i, q.v[i]});      // how you play it is not part of the sound
-    edit(c, true, q.name); return "Restored what you stored.";
+    std::vector<std::pair<int, double>> c; for (int i = 0; i < NPAR; i++) if (i != mBypass && i != mSource && i != mSustain && i != mLatch && i != mBend && i != mWheel) c.push_back({i, q.v[i]});      // how you play it is not part of the sound
+    assign(q.mod, true); edit(c, true, q.name); return "Restored what you stored.";
 }
 
 void Plugin::touch(bool d) { touching = d; if (d) return; for (int ix : open) endEdit(idOf(ix)); open.clear(); shaping = 0; }

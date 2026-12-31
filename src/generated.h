@@ -1,7 +1,7 @@
 // Made by tools/build_ui.js from ui/presets.js. Do not edit.
 #pragma once
 namespace fo {
-inline constexpr double FACTORY_MACROS[] = {0,0,0,0,5,0.7,1,0.8,0.8,0,0,0,1,1,0,1,-12,12,0.35,0.25,0,1800,0.15,1.5,0.03,1.5,0.75,0.6,0.5,0.8,60,0,0,1,1,0.3,18000,0,0,0.005,1,1,0.4,0.5,0.8,0.01,0,2};
+inline constexpr double FACTORY_MACROS[] = {0,0,0,0,5,0.7,1,0.8,0.8,0,0,0,1,1,0,1,-12,12,0.35,0.25,0,1800,0.15,1.5,0.03,1.5,0.75,0.6,0.5,0.8,60,0,0,1,1,0.3,18000,0,0,0.005,1,1,0.4,0.5,0.8,0.01,0,2,0,0.2,0,8,1,1,0.07,0,10,1,5,0.5,0,7,1,6,2,1,5,1,0};
 inline constexpr double FACTORY_PLAYERS[8][39] = {
     {1,0,0.74,2,-1,1,0.5,3,0.25,400,4,0.1,0.15,0,0,30,260,0.1,0.05,0.3,0,0.1,0.1,0.03,0,1.6,0,0.2,4,1,5,1,2.5,0,0,0,1,1,0.035},
     {1,0,0.7,2,0,4,0.5,1.5,0.6,220,4,0.1,0.15,0,0,80,900,0.25,0.07,0.7,0.4,0.2,0.3,0.05,0,3,0,0.2,4,1,5,1,2.5,0,0,0,1,1,0.043},
@@ -11,5 +11,5 @@ inline constexpr double FACTORY_PLAYERS[8][39] = {
     {1,0,0.62,1,1,3,0.9,3.5,0.5,220,4,0.35,0.15,0,0.3,600,8000,0.1,0.15,0.3,0.75,0.2,0.5,0.09,0.2,2.2,0,0.55,4,1,5,1,4,0,0,0,1,1,0.075},
     {1,0,0.62,1,1,1,0.7,1.6,0.8,220,4,0.1,0.15,0,0,400,6500,0.1,0.11,0.3,-0.35,0.3,0.45,0.06,0,3.6,0,0.4,4,1,5,1,4,0,0,0,1,1,0.083},
     {1,0,0.55,0,2,5,0.6,1.5,0.8,120,6,0.1,0.8,0.3,0,2200,13000,0.1,0.08,0.3,0,1,0.8,0.045,0,5.7,0,0.6,4,1,5,1,4,0,0,0,1,1,0.091}};
-inline constexpr const char* ENUMS_JSON = R"({"notes":["all","high","low","mid","wander"],"body":["none","string","metal","glass","choir","breath"],"wanderOrder":["random","up","down","updown","downup","converge","diverge","played"],"source":["auto","midi","listen"],"sound":["external","synth","sampler"],"wave":["saw","square","tri","sine"],"wave2":["saw","square","tri","sine"]})";
+inline constexpr const char* ENUMS_JSON = R"({"notes":["all","high","low","mid","wander"],"body":["none","string","metal","glass","choir","breath"],"wanderOrder":["random","up","down","updown","downup","converge","diverge","played"],"source":["auto","midi","listen"],"sound":["external","synth","sampler"],"wave":["saw","square","tri","sine"],"wave2":["saw","square","tri","sine"],"l1Shape":["sine","tri","square","down","up","noise","random"],"l2Shape":["sine","tri","square","down","up","noise","random"],"l3Shape":["sine","tri","square","down","up","noise","random"],"l4Shape":["sine","tri","square","down","up","noise","random"]})";
 }

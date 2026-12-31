@@ -16,7 +16,7 @@ namespace fo { class View; }
 @implementation ZeysTannhauserGateWeb
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { return YES; }
 - (BOOL)performKeyEquivalent:(NSEvent*)e { return NO; }      // Cmd+Z, Cmd+S and friends belong to the host
-static BOOL ours(NSEvent* e) { switch (e.keyCode) { case 123: case 124: case 125: case 126: case 116: case 121: case 48: case 36: case 53: return YES; } return NO; }      // arrows, page up/down, tab, return, escape
+static BOOL ours(NSEvent* e) { switch (e.keyCode) { case 123: case 124: case 125: case 126: case 116: case 121: case 48: case 36: case 53: case 51: case 117: return YES; } return NO; }      // arrows, page up/down, tab, return, escape. Delete too, always: it frees modulation here, and in Live it would delete the device
 - (void)keyDown:(NSEvent*)e { if (ours(e)) [super keyDown:e]; else [self.nextResponder keyDown:e]; }      // space must still start Live
 - (void)keyUp:(NSEvent*)e { if (ours(e)) [super keyUp:e]; else [self.nextResponder keyUp:e]; }
 // Audio files dropped on the window, from Finder or from Live's browser
@@ -71,7 +71,7 @@ class View : public Vst::EditorView {
             bridge = [ZeysTannhauserGateBridge new]; bridge.view = this;
             WKWebViewConfiguration* c = [WKWebViewConfiguration new]; c.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
             std::string t = "window.FO={enums:"; t += ENUMS_JSON; t += ",params:[";
-            for (int i = 0; i < NPAR; i++) t += (i ? ",[" : "[") + std::to_string(playerOf(i)) + ",\"" + def(i).key + "\"]";
+            for (int i = 0; i < NPAR; i++) t += (i ? ",[" : "[") + std::to_string(playerOf(i)) + ",\"" + def(i).key + "\"," + (canMod(i) ? "1]" : "0]");
             t += "],version:\"" FO_VERSION; if (*FO_TAG) t += " " FO_TAG; t += "\"};";
             [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:@(t.c_str()) injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
             [c.userContentController addScriptMessageHandler:bridge name:@"fo"];
@@ -96,7 +96,7 @@ class View : public Vst::EditorView {
         [web loadHTMLString:h ?: @"<body style='background:#111;color:#ddd;font:14px sans-serif;padding:40px'>The interface file is missing. Install Tannhäuser Gate Orchestra again.</body>" baseURL:nil];
     }
     void loaded() {
-        std::fill(known, known + NPAR, NAN); knownRec = 0; [timer invalidate]; __weak ZeysTannhauserGateBridge* b = bridge;
+        std::fill(known, known + NPAR, NAN); knownRec = 0; knownMod = 0; [timer invalidate]; __weak ZeysTannhauserGateBridge* b = bridge;
         timer = [NSTimer timerWithTimeInterval:1. / 30 repeats:YES block:^(NSTimer*) { if (b && b.view) b.view->tick(); }];
         [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes]; tick();
     }
@@ -109,6 +109,8 @@ class View : public Vst::EditorView {
             const auto list = [](const std::vector<int>& v) { NSMutableArray* a = [NSMutableArray new]; for (int k : v) [a addObject:@(k)]; return a; };
             NSMutableDictionary* d = [@{@"p": p, @"r": r, @"n": list(plug->notesNow()), @"h": list(plug->heldKeys()), @"m": @(plug->midiHere()), @"q": @(plug->inputLevel()), @"l": @(plug->lingering()), @"name": @(plug->setupName().c_str()) ?: @"", @"k": @(plug->storedName().c_str()) ?: @"Setup"} mutableCopy];
             if (const int k = plug->recordingVersion(); k != knownRec) { knownRec = k; const auto q = plug->recording(); NSMutableArray* a = [NSMutableArray new]; for (float x : q.peaks) [a addObject:@(std::round(x * 1000) / 1000)]; d[@"rec"] = @{@"name": @(q.name.c_str()) ?: @"?", @"path": @(q.path.c_str()) ?: @"?", @"seconds": @(q.seconds), @"missing": @(q.missing), @"peaks": a}; }
+            { NSMutableArray *a = [NSMutableArray new], *b = [NSMutableArray new]; for (int k = 0; k < NSRC; k++) [a addObject:@(plug->sourceNow(k))]; for (int k = 0; k < NLFO; k++) [b addObject:@(plug->turns(k))]; d[@"v"] = a; d[@"y"] = b; }
+            if (const uint32_t k = plug->assignments(); k != knownMod) { knownMod = k; NSMutableArray* a = [NSMutableArray new]; for (auto& x : plug->assigned()) [a addObjectsFromArray:@[@(x.ix), @(x.place), @(x.s.src), @(x.s.amt)]]; d[@"mod"] = a; }
             if (ticks++ % 30 == 0) unit = xl3::here(); d[@"x"] = @[@(unit), @(plug->panel.load())];
             if (news) { d[@"say"] = news; news = nil; }
             NSData* j = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil]; if (!j) return;
@@ -123,6 +125,10 @@ class View : public Vst::EditorView {
             const auto v = nums(m[@"set"]); std::vector<std::pair<int, double>> c; for (size_t i = 0; i + 1 < v.size(); i += 2) c.push_back({(int)v[i], v[i + 1]});
             NSString* n = [m[@"name"] isKindOfClass:[NSString class]] ? m[@"name"] : @""; plug->edit(c, [m[@"bulk"] boolValue], n.UTF8String);
             for (auto& x : c) if (x.first >= 0 && x.first < NPAR) known[x.first] = plug->shown(x.first);      // the page already shows these
+        }
+        if (m[@"mod"]) {
+            const auto v = nums(m[@"mod"]); std::vector<Plugin::Assigned> c; for (size_t i = 0; i + 3 < v.size(); i += 4) c.push_back({(int)v[i], (int)v[i + 1], {(int32_t)v[i + 2], (float)v[i + 3]}});
+            const bool same = knownMod == plug->assignments(); plug->assign(c, [m[@"all"] boolValue]); if (same) knownMod = plug->assignments();      // the page already shows these
         }
         if (m[@"load"]) choose();
         if (m[@"touch"]) plug->touch([m[@"touch"] boolValue]);
@@ -188,7 +194,7 @@ class View : public Vst::EditorView {
     Plugin* plug;      // kept alive by EditorView
     ZeysTannhauserGateWeb* web = nil; ZeysTannhauserGateBridge* bridge = nil; NSTimer* timer = nil; ZeysTannhauserGateRoot* root = nil; NSView* box = nil; NSImageView* cover = nil; NSTimer* quiet = nil;
     NSSize page = {}; NSPoint from = {}; double fromW = 0; bool gripping = false; int turn = 0, laid = 0;      // page: the size the page is laid out for
-    NSString* news = nil; int knownRec = 0, ticks = 0; bool unit = false; double known[NPAR];
+    NSString* news = nil; int knownRec = 0, ticks = 0; uint32_t knownMod = 0; bool unit = false; double known[NPAR];
 };
 
 IPlugView* makeView(Plugin* p) { return new View(p); }

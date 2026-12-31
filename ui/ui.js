@@ -20,11 +20,12 @@ const TABS = {
   Filter: [['hp', 'High-pass', 20, 8000, 40, hz, 1], ['lp', 'Low-pass', 60, 18000, 6000, hz, 1], ['res', 'Resonance', 0, 1, .1, pct], ['lfoRate', 'LFO speed', .01, 8, .1, rate, 1], ['lfoDepth', 'LFO depth', 0, 3, .3, x => x.toFixed(1) + ' oct']],
   Space: [['pan', 'Position', -1, 1, 0, panTxt], ['width', 'Width', 0, 1, .4, pct], ['distance', 'Distance', 0, 1, .35, pct], ['panRate', 'Pan LFO speed', .01, 4, .06, rate, 1], ['panDepth', 'Pan LFO depth', 0, 1, 0, pct]],
 };
-const EXTRA = {};      // tabs that are not about players: name -> function that fills the space below
+const EXTRA = {};      // tabs that are not about players: name -> function that fills the space below. With .last it comes after the others
+let attach = (w, o, player, def) => {}, forget = all => {}, eachFrame = () => {};      // for mod.js, which only the plugin has: a knob was made, the settings of all players were replaced (or everything), a picture is drawn
 const WTIME = [['wanderTime', 'Time', .1, 30, 4, sec, 1], ['wanderBeat', 'Time', 0, 11, 5, v => BEAT[v], 0, 1]];      // free, synced
 const MAC = [['alien', 'Alien', -1, 1, 0, bi], ['motion', 'Motion', -1, 1, 0, bi], ['swell', 'Attack', -1, 1, 0, bi], ['distance', 'Distance', -1, 1, 0, bi],
   ['room', 'Room length', 1, 15, 5, sec, 1], ['guard', 'Space guard', 0, 1, .7, pct], ['mix', 'Dry/Wet', 0, 1, 1, pct], ['volume', 'Volume', 0, 1, .8, pct]];
-const MAC_HELP = { alien: 'From recognisable instrument to unknown one. Moves all players, each by a different amount.', motion: 'Scales the depth of every LFO.', swell: 'Makes all players fade in slower or faster.', distance: 'Moves the whole orchestra closer or further away.', room: 'How long the shared room rings.', guard: 'Turns players down only where they collide in pitch range and stereo position.', mix: 'From only the original sound (0%) to only the orchestra (100%).', volume: 'Output volume.' };
+const MAC_HELP = { alien: 'From recognisable instrument to unknown one. Moves all players, each by a different amount.', motion: 'Scales the depth of the players\' own LFOs.', swell: 'Makes all players fade in slower or faster.', distance: 'Moves the whole orchestra closer or further away.', room: 'How long the shared room rings.', guard: 'Turns players down only where they collide in pitch range and stereo position.', mix: 'From only the original sound (0%) to only the orchestra (100%).', volume: 'Output volume.' };
 const FILM = .8;      // strength of the film look
 
 let S = copy(PRESETS['Full orchestra']), tab = 'Notes', sel = 0, hov = -1, rep = null, dirty = true, presetName = 'Full orchestra';
@@ -60,7 +61,7 @@ function knob(def, get, set, color, size, reset) {
   k.onpointerdown = e => { k.setPointerCapture(e.pointerId); let y = e.clientY, n = to(get()); k.onpointermove = m => { n = lim(n + (y - m.clientY) / (m.altKey ? 700 : 170), 0, 1); y = m.clientY; put(n, m.shiftKey); }; k.onpointerup = k.onpointercancel = () => { k.onpointermove = null; }; };
   k.ondblclick = e => { set(reset(), e.shiftKey); draw(); changed(); };
   k.onkeydown = e => { const d = { ArrowUp: .02, ArrowRight: .02, ArrowDown: -.02, ArrowLeft: -.02, PageUp: .1, PageDown: -.1 }[e.key]; if (d) { e.preventDefault(); put(to(get()) + (whole ? Math.sign(d) * Math.max(Math.abs(d), 1 / (b - a)) : d), e.shiftKey); } };
-  draw(); return { k, out, draw };
+  draw(); return { k, out, draw, at: () => lim(to(get()), 0, 1) };
 }
 
 // ---------- rows ----------
@@ -75,7 +76,7 @@ function buildRows() {
     const os = el('div', 'os'), on = el('button', 'onb'), so = el('button', 'solo', 'Solo');
     on.setAttribute('aria-pressed', p.on); on.setAttribute('aria-label', `Player ${i + 1} on`); const flip = () => { p.on = !p.on; on.setAttribute('aria-pressed', p.on); r.classList.toggle('off', !p.on); changed(); }; for (const b of [on, no, nm]) { b.title = 'Switch this player on or off'; b.onclick = flip; }      // number and name work like the button
     so.setAttribute('aria-pressed', p.solo); so.onclick = () => { p.solo = !p.solo; so.setAttribute('aria-pressed', p.solo); changed(); }; os.append(on, so);
-    const mkKnob = d => { const o = knob(d, () => p[d[0]], (v, all) => { if (all) { const dv = d[6] ? v / p[d[0]] : v - p[d[0]]; S.players.forEach(q => q[d[0]] = lim(d[6] ? q[d[0]] * dv : q[d[0]] + dv, d[2], d[3])); painters.forEach(f => f()); } else p[d[0]] = v; }, col(i), 30, () => (PRESETS[presetName] || PRESETS['Full orchestra']).players[i][d[0]]); o.k.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); o.k.title = 'Shift-drag to move all players. Double-click to reset.'; painters.push(o.draw); const w = el('div', 'kn'); w.append(o.k, o.out); return w; };
+    const mkKnob = d => { const o = knob(d, () => p[d[0]], (v, all) => { if (all) { const dv = d[6] ? v / p[d[0]] : v - p[d[0]]; S.players.forEach(q => q[d[0]] = lim(d[6] ? q[d[0]] * dv : q[d[0]] + dv, d[2], d[3])); painters.forEach(f => f()); } else p[d[0]] = v; }, col(i), 30, () => (PRESETS[presetName] || PRESETS['Full orchestra']).players[i][d[0]]); o.k.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); o.k.title = 'Shift-drag to move all players. Double-click to reset.'; painters.push(o.draw); const w = el('div', 'kn'); w.append(o.k, o.out); attach(w, o, i, d); return w; };
     const lv = el('div', 'lv'), mt = el('div', 'mt'), bar = el('i'); bar.style.background = col(i); mt.append(bar); meters.push(bar); lv.append(mkKnob(['level', 'Level', 0, 1, .7, pct]), mt);
     const c = el('div', 'ctl ' + tab.toLowerCase()), roams = []; let time, order, arp; const roam = () => { const w = p.notes === 'wander'; roams.forEach(x => { x.style.visibility = w || p.arp ? '' : 'hidden'; }); if (order) order.style.visibility = w ? '' : 'hidden'; if (arp) arp(w); };      // only a player that takes steps shows when, only a wandering one in which order
     for (const d of TABS[tab]) {
@@ -98,10 +99,11 @@ const ICONS = {
   Grains: [[4, 5, 1.3], [9, 3.4, .9], [13.4, 6.2, 1.2], [7.6, 8.4, 1.4], [3.2, 11, .9], [11.6, 11.2, 1.3], [7, 13.6, 1]].map(([x, y, r]) => `<circle class="dot" cx="${x}" cy="${y}" r="${r}"/>`).join(''),
   Filter: '<path d="M2 7h5c1.4 0 1.7-2.6 3-2.6 2.1 0 2.2 5.6 5 9.2"/>',
   Space: '<circle class="dot" cx="8.5" cy="8.5" r="1.3"/><path d="M5.7 5.4a4.4 4.4 0 0 0 0 6.2M11.3 5.4a4.4 4.4 0 0 1 0 6.2M3.3 3a7.8 7.8 0 0 0 0 11M13.7 3a7.8 7.8 0 0 1 0 11"/>',
+  LFOs: '<path d="M1.8 8.5 5 4l5 9 3.2-4.5h2"/>',
   Timing: '<circle cx="8.5" cy="8.5" r="6.2"/><path d="M8.5 4.8v3.7l2.5 1.7"/>',
 }, icon = (inside, c = '') => `<svg class="ic ${c}" viewBox="0 0 17 17" aria-hidden="true">${inside}</svg>`;
-function buildTabs() { const T = $('#tabs'); T.innerHTML = ''; for (const t of [...Object.keys(EXTRA), ...Object.keys(TABS)]) { const b = el('button', '', t); b.insertAdjacentHTML('afterbegin', icon(ICONS[t])); b.insertAdjacentHTML('beforeend', icon('<path d="M6.5 4.5l4 4-4 4"/>', 'go')); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.onclick = () => { tab = t; buildTabs(); buildRows(); }; T.append(b); } }
-function buildMacros() { const M = $('#macros'); M.innerHTML = ''; macroPainters = []; for (const d of MAC) { const o = knob(d, () => S.macros[d[0]], v => { S.macros[d[0]] = v; }, '', 58, () => d[4]); macroPainters.push(o.draw); o.k.setAttribute('aria-label', d[1]); const w = el('div', 'mk'); w.title = MAC_HELP[d[0]] + ' Double-click to reset.'; w.append(o.k, el('b', '', d[1]), o.out); M.append(w); } }
+function buildTabs() { const T = $('#tabs'); T.innerHTML = ''; const more = l => Object.keys(EXTRA).filter(t => !!EXTRA[t].last === l); for (const t of [...more(false), ...Object.keys(TABS), ...more(true)]) { const b = el('button', '', t); b.insertAdjacentHTML('afterbegin', icon(ICONS[t])); b.insertAdjacentHTML('beforeend', icon('<path d="M6.5 4.5l4 4-4 4"/>', 'go')); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.onclick = () => { tab = t; buildTabs(); buildRows(); }; T.append(b); } }
+function buildMacros() { const M = $('#macros'); M.innerHTML = ''; macroPainters = []; for (const d of MAC) { const o = knob(d, () => S.macros[d[0]], v => { S.macros[d[0]] = v; }, '', 58, () => d[4]); macroPainters.push(o.draw); o.k.setAttribute('aria-label', d[1]); const w = el('div', 'mk'); w.title = MAC_HELP[d[0]] + ' Double-click to reset.'; w.append(o.k, el('b', '', d[1]), o.out); attach(w, o, -1, d); M.append(w); } }
 function buildAll() { buildTabs(); buildRows(); buildMacros(); showName(); $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); }
 
 // ---------- keyboard ----------
@@ -123,14 +125,14 @@ for (const n in PRESETS) $('#preset').append(new Option(n, n));
 const SURPRISE = 'Surprise', showName = () => { const s = $('#preset'); for (const o of [...s.options]) if (!PRESETS[o.value]) o.remove(); if (!PRESETS[presetName]) s.prepend(new Option(presetName === 'Random' ? SURPRISE : presetName, presetName)); s.value = presetName; };
 $('#store').onclick = () => { if (dirty) { dirty = false; persist(); } store(); }; $('#restore').onclick = () => { if (dirty) { dirty = false; persist(); } restore(); };
 const canRestore = name => { const b = $('#restore'); b.disabled = !name; b.title = name ? `Back to what you stored (${name})` : 'Nothing stored yet'; }; canRestore('');
-$('#preset').onchange = e => { if (!PRESETS[e.target.value]) return; presetName = e.target.value; showName(); const old = S.macros; S = copy(PRESETS[presetName]); for (const k of ['volume', 'mix', ...Object.keys(SOUND)]) if (k in old) S.macros[k] = old[k]; buildAll(); };
+$('#preset').onchange = e => { if (!PRESETS[e.target.value]) return; presetName = e.target.value; showName(); const old = S.macros; S = copy(PRESETS[presetName]); for (const k of ['volume', 'mix', ...Object.keys(SOUND)]) if (k in old) S.macros[k] = old[k]; forget(true); buildAll(); };
 const roll = () => { const n = 1 + Math.floor(Math.random() * 6), at = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; $('#pips').innerHTML = at.map(k => `<circle class="dot" cx="${5 + k % 3 * 3.5}" cy="${5 + Math.floor(k / 3) * 3.5}" r="1.15"/>`).join(''); }; roll();
 $('#rand').onclick = () => { roll();
   const r = (a, b) => a + Math.random() * (b - a), of = a => a[Math.floor(Math.random() * a.length)], seat = [[-1, 28, 280], [-1, 60, 700], [0, 90, 1600], [0, 180, 3000], [0, 300, 5000], [1, 450, 7000], [1, 800, 9000], [2, 2200, 13000]], side = Math.random() < .5 ? 1 : -1;
   S.players.forEach((p, i) => { const s = seat[i], wide = i === 3 || i === 7; Object.assign(p, copy(BASE), { solo: false, notes: i < 2 ? 'low' : of(['all', 'high', 'mid', 'wander', 'wander']), octave: s[0], body: of(['none', 'string', 'metal', 'glass', 'choir', 'breath', 'metal', 'glass']), amount: r(.4, 1), ring: r(.5, 6), tone: r(.2, .9),
     size: Math.exp(r(Math.log(40), Math.log(700))), density: r(1.5, 6), delay: r(0, .6), spray: r(.05, 1), reverse: Math.random() < .3 ? r(.2, 1) : 0, feedback: Math.random() < .4 ? r(.2, .6) : 0, hp: s[1] * r(.8, 1.3), lp: s[2] * r(.7, 1.4), res: r(0, .4), lfoRate: Math.exp(r(-3.2, -1)), lfoDepth: r(0, 1.3),
     pan: i === 0 || wide ? 0 : side * (i % 2 ? 1 : -1) * r(.25, .9), width: wide ? 1 : r(.1, .35), panDepth: i > 3 ? r(0, .3) : 0, panRate: Math.exp(r(-3.6, -1.6)), distance: wide ? r(.6, .9) : r(.1, .6), swell: Math.exp(r(-1.5, 1.4)) + (i ? r(0, 2.2) : 0), release: i < 2 ? r(1.5, 3) : r(2.5, 7), drift: r(.1, .7), ampRate: Math.exp(r(-3.4, -2.3)), level: i > 5 ? .58 : .7 });
-    if (p.notes === 'wander') Object.assign(p, { wanderTime: Math.exp(r(-.5, 2.2)), wanderSync: Math.random() < .4 ? 1 : 0, wanderBeat: of([2, 5, 7, 8, 9]), wanderChance: r(.5, 1), wanderOrder: of(['random', 'random', 'random', 'up', 'down', 'updown', 'converge', 'played']) }); }); presetName = SURPRISE; buildAll(); };
+    if (p.notes === 'wander') Object.assign(p, { wanderTime: Math.exp(r(-.5, 2.2)), wanderSync: Math.random() < .4 ? 1 : 0, wanderBeat: of([2, 5, 7, 8, 9]), wanderChance: r(.5, 1), wanderOrder: of(['random', 'random', 'random', 'up', 'down', 'updown', 'converge', 'played']) }); }); presetName = SURPRISE; forget(false); buildAll(); };
 
 // ---------- stage ----------
 const cv = $('#stage'), g = cv.getContext('2d'); let W = 0, H = 0; const F0 = 21, F1 = 18000, BZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000];
@@ -187,7 +189,7 @@ function frame() {
   { const i = hov >= 0 ? hov : sel, p = S.players[i]; g.textAlign = 'left'; g.fillStyle = '#e6dfce'; g.fillText(`${i + 1}  ${nameOf(p)},  ${hz(p.hp)} to ${hz(p.lp)}`, px(-1) + 10, U - 12); }
   if (worst > 1.5) { g.textAlign = 'right'; g.fillStyle = '#d9a62b'; g.fillText(`Space guard easing overlaps, up to ${worst.toFixed(0)} dB`, px(1) - 10, U - 12); }
   if (rep) meters.forEach((m, i) => { const v = lim(loud(i), 0, 1).toFixed(2); if (v !== m.v) { m.v = v; m.style.transform = `scaleX(${v})`; } });
-  next();
+  eachFrame(); next();
 }
 const FONT = '500 11.5px "Avenir Next","Helvetica Neue",system-ui,sans-serif', SMALL = FONT.replace('11.5', '9.5');
 const OCTAVES = [27.5, 55, 110, 220, 440, 880, 1760, 3520, 7040, 14080];      // the A of every octave

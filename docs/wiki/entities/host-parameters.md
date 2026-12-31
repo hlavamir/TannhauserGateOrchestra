@@ -12,6 +12,7 @@ history:
   - "2026-12-31 13:28 hlavamir"
   - "2026-12-31 14:11 hlavamir"
   - "2026-12-31 15:43 hlavamir"
+  - "2026-12-31 16:56 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -29,7 +30,7 @@ history:
 | 33 to 40 | Solo of players 1 to 8 |
 | 41 to 48 | Players 1 to 8 on or off |
 
-Two more entries carry the sustain pedal and the pitch wheel, see [MIDI input](midi-input.md). They can't be automated.
+Three more entries carry the sustain pedal, the pitch wheel and the modulation wheel, see [MIDI input](midi-input.md). They can't be automated.
 
 **Why so few.** Ableton Live fills a plugin's panel by itself only up to 64 parameters. With more, the panel starts empty and every control has to be added by hand. The plugin has over 300, so it shows the ones that are played, and leaves room for 16 more.
 
@@ -59,7 +60,7 @@ Live saves MIDI mappings with the song only, not with a rack or a device. A temp
 
 ## Open questions
 
-- Does Live count the two entries for pedal and wheel towards its 64? It matters once 16 more are added.
+- Does Live count the three entries for pedal and wheels towards its 64? It matters once 16 more are added.
 
 ## History
 

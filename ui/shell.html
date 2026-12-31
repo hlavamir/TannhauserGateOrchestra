@@ -103,6 +103,23 @@ button[aria-pressed=true],button[aria-selected=true]{color:var(--ink)}
 .cap{position:absolute;left:10px;right:10px;top:2px;display:flex;gap:12px;align-items:center;font-size:12px;pointer-events:none;z-index:4}.cap .fn{flex:1;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cap button{pointer-events:auto;color:var(--ink);padding:3px 0}.cap button:hover{color:var(--gold)}
 .smp .sync{margin-top:5px;padding:0;text-align:center;line-height:1.35;font-weight:500}.dimmed canvas,.dimmed .v{opacity:.35}
 .ext{max-width:560px;padding-top:20px;color:var(--dim)}.ext p{margin:0 0 10px;color:var(--ink)}.ext ol{margin:0 0 16px;padding-left:20px;line-height:1.7}.ext .lv{gap:14px}.ext .mt i{background:var(--gold)}
+/* modulation: the sources under the keys, the places at every knob, the rings around it */
+.chips{display:flex;gap:4px;margin-left:-5px}.chips>:last-child{margin-left:10px}
+.chip{position:relative;padding:1px 5px;color:var(--c);font-weight:600;font-size:12.5px;cursor:grab;touch-action:none}.chip:hover{color:var(--c);filter:brightness(1.25)}
+.ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;padding:2px 8px;border-radius:9px;background:var(--c);color:#0c0c0d;font-weight:600;font-size:12.5px;transform-origin:0 0;box-shadow:0 4px 14px #000000a6}.ghost.away{opacity:.45}
+body.arm,body.arm *{cursor:grabbing!important}
+.kc{position:relative;display:block;flex:none;line-height:0}.ring{position:absolute;pointer-events:none}
+.slots{display:flex;gap:3px;align-items:center;opacity:0;pointer-events:none}.has>.slots,.has .kt>.slots,.arm .slots{opacity:1;pointer-events:auto}
+.sl{padding:0 3px;min-width:18px;height:14px;line-height:14px;border-radius:5px;font-size:11px;font-weight:600;color:var(--c);cursor:ns-resize;touch-action:none;text-align:center}.sl:hover{color:var(--c);background:#e6dfce1c}
+.sl.sel{background:var(--c);color:#0c0c0d}.sl.free{cursor:default;background:none}.sl.free::after{content:"";display:inline-block;width:7px;height:7px;border:1px solid var(--dim);border-radius:50%;opacity:.7}
+.kt{display:flex;flex-direction:column;min-width:0}.kt .slots{height:0;margin-left:-3px;transition:height .12s}.has .kt .slots,.arm .kt .slots{height:14px}.lv .kt{width:37px}
+.mk{position:relative}.mk>.slots{height:0;align-items:flex-start}
+.over .k{filter:brightness(1.5)}.over .slots .free::after{background:var(--ink);opacity:1}.arm [data-mod] .v{color:var(--ink)}
+.lfos{display:grid;grid-template-columns:1fr 1fr;gap:20px 40px}
+.lfo{display:grid;grid-template-columns:minmax(0,1fr) 88px;grid-template-rows:30px 128px;gap:4px 14px;align-items:center}
+.lfo header{display:flex;gap:22px;margin:0;grid-column:1/-1}.lfo header .chip{font-size:15px;padding:2px 5px;margin-left:-5px}.lfo select{color:var(--ink);min-width:104px}.lfo .sync{padding:2px 0}
+.lfo .well{height:128px;border-radius:9px}.lfo canvas.wv{position:absolute;inset:0;width:100%;height:100%}.lfo .mk{align-self:start;padding-top:12px}
+.now{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff8e6;z-index:4}
 body.drop::after{content:"";position:fixed;inset:6px;border:1px dashed var(--gold);border-radius:8px;pointer-events:none;z-index:20}
 body.plugin{user-select:none;-webkit-user-select:none}
 body.drop .stage{outline:1px dashed var(--gold);outline-offset:6px}

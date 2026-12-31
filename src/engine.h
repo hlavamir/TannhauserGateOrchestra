@@ -95,7 +95,8 @@ struct Old { double x[32], g; Tone tone; bool cut, brief; };   // a note the foc
 struct Player {
     int i = 0;
     std::vector<float> bl, br;
-    Grain grains[MAXGRAINS]; int ng = 0; double next = 0;
+    Grain grains[MAXGRAINS]; int ng = 0; double next = 0, gn = 0;      // gn: how loud a grain is with this overlap
+   
     float gl[MAXBLOCK], gr[MAXBLOCK], fbl[MAXBLOCK], fbr[MAXBLOCK], x[MAXBLOCK], ol[MAXBLOCK], oR[MAXBLOCK];
     double fo[32], fx[4], fm; Tone tone; Old old[OLD];      // the note in focus and the ones it has left
     Slot slots[SLOTS];
@@ -110,7 +111,7 @@ struct Player {
     NoteList notes; int64_t from, begin; double gone;      // from, begin: tape position of the last change of notes and the one before; gone: how much of them left
 
     void reset(int idx, size_t len, int comb, Rng& rnd) {
-        i = idx; bl.assign(len, 0); br.assign(len, 0); ng = 0; next = 0;
+        i = idx; bl.assign(len, 0); br.assign(len, 0); ng = 0; next = 0; gn = 0;
         for (auto* b : {gl, gr, fbl, fbr, x, ol, oR}) std::fill(b, b + MAXBLOCK, 0.f);
         std::fill(fo, fo + 32, 0.); std::fill(fx, fx + 4, 0.); fm = 0; tone = Tone(); for (auto& o : old) o = Old();
         std::fill(bm, bm + NB, 0.); bg = bodyWet = res = fb = 0; bodyDry = resG = 1; lv = -1; warm = false;
@@ -381,7 +382,8 @@ class Orchestra {
             g.pos = pos; g.t = t;
         }
         { int o = 0; for (int c = 0; c < p.ng; c++) if (p.grains[c].t < p.grains[c].dur) { if (o != c) p.grains[o] = p.grains[c]; o++; } p.ng = o; }
-        std::copy(gl, gl + N, p.fbl); std::copy(gr, gr + N, p.fbr);
+        if (p.gn > 0 && p.gn != gn) for (int i = 0; i < N; i++) { const double k = p.gn / gn, v = k + (1 - k) * (i + 1) / N; gl[i] = (float)(gl[i] * v); gr[i] = (float)(gr[i] * v); }      // another overlap: change over within the block
+        p.gn = gn; std::copy(gl, gl + N, p.fbl); std::copy(gr, gr + N, p.fbr);
         // --- which notes does this player follow ---
         roam(p, q); pick(p, q.notes, picked); p.notes = picked; const NoteList& nl = p.notes;
         const double fall = std::exp(-6.9 * dt / q.release), slowly = std::exp((p.hold > 0 ? -.7 / q.release : -6.9 / .4) * dt); const double heard = (double)w0 + N * .5 - (q.delay + spray * .5 + std::fabs(oct - 1) * sizeS * .5) * sr;      // where on the tape this player is, on average

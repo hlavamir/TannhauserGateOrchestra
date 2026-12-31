@@ -8,15 +8,16 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 13:28 hlavamir"
+  - "2026-12-31 16:56 hlavamir"
 ---
 
 # MIDI input
 
-> How notes, pedal and pitch wheel reach the players: always from the host's track.
+> How notes, pedal and wheels reach the players: always from the host's track.
 
 ## From the track
 
-The plugin is an instrument, so the host sends it the notes of its track. The sustain pedal and the pitch wheel arrive as parameters, because VST3 has no plain controller messages: the plugin tells the host which parameter belongs to which controller. Wheel movements take effect on their exact sample.
+The plugin is an instrument, so the host sends it the notes of its track. The sustain pedal, the pitch wheel and the modulation wheel arrive as parameters, because VST3 has no plain controller messages: the plugin tells the host which parameter belongs to which controller. Movements of the pitch wheel take effect on their exact sample. The modulation wheel does nothing until it is put on a knob, see [modulation](modulation.md).
 
 ## What happens to the notes
 
