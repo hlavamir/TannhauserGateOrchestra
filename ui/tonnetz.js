@@ -32,6 +32,13 @@ function netVoice(points, now) {
   const o = [...stay]; for (const x of n) if (!o.some(k => k % 12 === x)) { let k = 48 + x; while (mid - k > 6) k += 12; o.push(k); } if (n.length === 3) o.push(36 + n[0]);
   return [...new Set(o)].sort((a, b) => a - b);
 }
+// Which notes go when a point, line or triangle is taken away from what is lit. Triangles beside it stay whole: they keep the corners they share with it.
+// In the middle of a row every corner is needed. Then only one goes, the one that breaks the fewest others.
+function netDrop(points, lit) {
+  const ours = points.map(p => netNote(...p)), on = new Set(lit.map(p => p.join())), beside = [];
+  for (const [a, b] of lit) for (const T of [[[a, b], [a + 1, b], [a, b + 1]], [[a, b], [a + 1, b], [a + 1, b - 1]]]) if (T.every(p => on.has(p.join()))) { const n = T.map(p => netNote(...p)); if (!ours.every(x => n.includes(x))) beside.push(n); }
+  const need = ours.map(x => beside.filter(n => n.includes(x)).length), least = Math.min(...need); return least ? [ours[need.lastIndexOf(least)]] : ours.filter((_, i) => !need[i]);
+}
 // The view: the camera glides after the chord like something on a soft spring. It is drawn only while something changes.
 const net = { x: .5, y: -.29, zoom: 1, vx: 0, vy: 0, vz: 0, to: [.5, -.29, 1], lit: new Map(), names: ROOTS[0], sharp: false, notes: [], root: -1, stale: true, size: 0, pick: null, keys: [], mouse: null, over: [], raf: 0, last: 0 };
 const SHARPS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], NET = 68, LAZY = 3.4;      // NET: length of a side in layout pixels, LAZY: how fast the camera follows
@@ -78,11 +85,11 @@ function netDraw(k, sharp, step) {      // canvas, canvas pixels per layout pixe
 // ---------- a second keyboard: click plays, Shift-click adds or takes away, a click on what was clicked before stops it ----------
 const netAt = ([x, y], S) => netHit((x - S / 2) / NET / net.zoom + net.x, (y - S / 2) / NET / net.zoom + net.y);
 function netPlay(points, add) {
-  const now = net.pick ? net.keys : chordNow, lit = [...net.lit].filter(([, l]) => l.to).map(([k]) => k.split(',').map(Number)), has = n => net.notes.includes(n), fresh = points.filter(p => !has(netNote(...p))), ours = points.map(p => netNote(...p));
+  const now = net.pick ? net.keys : chordNow, lit = [...net.lit].filter(([, l]) => l.to).map(([k]) => k.split(',').map(Number)), has = n => net.notes.includes(n), fresh = points.filter(p => !has(netNote(...p)));
   let keys, pick;
   if (add && net.notes.length) {
     if (fresh.length) { pick = [...lit, ...fresh]; const mid = now.filter(k => k >= 48); keys = [...now, ...netVoice(fresh, mid.length ? [lim(Math.round(mid.reduce((s, k) => s + k, 0) / mid.length), 50, 76)] : []).filter(k => k >= 48 && fresh.some(p => netNote(...p) === k % 12))]; }
-    else { pick = lit.filter(p => !ours.includes(netNote(...p))); keys = now.filter(k => !ours.includes(k % 12)); }
+    else { const gone = netDrop(points, lit); pick = lit.filter(p => !gone.includes(netNote(...p))); keys = now.filter(k => !gone.includes(k % 12)); }
   } else if (net.pick && !fresh.length && net.notes.length === points.length) { pick = []; keys = []; }
   else { pick = points; keys = netVoice(points, now); }
   net.pick = pick.length ? pick : null; net.keys = [...new Set(keys)].sort((a, b) => a - b); clearTimeout(chordT); netChord(net.keys, readChord(net.keys)); holdKeys(net.keys);

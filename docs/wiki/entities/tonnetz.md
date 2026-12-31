@@ -7,6 +7,7 @@ schema_version: "1.4.0"
 history:
   - "2026-12-31 12:26 hlavamir"
   - "2026-12-31 13:00 hlavamir"
+  - "2026-12-31 15:04 hlavamir"
 ---
 
 # Tonnetz
@@ -33,7 +34,7 @@ The map has a drawing loop of its own that runs as fast as the screen, but only 
 
 ## A second keyboard
 
-A click plays what lies under the mouse: a note, a line (two notes) or a triangle (a chord). Shift-click adds it to what is playing, or takes it away if it is already there. A second click on the same place stops it.
+A click plays what lies under the mouse: a note, a line (two notes) or a triangle (a chord). Shift-click adds it to what is playing, or takes it away if it is already there. Triangles beside it stay whole: of two triangles side by side, taking one away removes only the note the other one doesn't need. A second click on the same place stops it.
 
 - **As few voices as possible move.** Notes that sound already stay on their key, new ones come in close by. From C to A minor two of three voices stay.
 - **A triangle also plays its root in the bass**, for the players that follow the lowest note.
