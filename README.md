@@ -44,7 +44,7 @@ The Tonnetz is also a second keyboard: click a note, a line or a triangle to pla
 
 ## Shape the players
 
-The picture shows where every player sits, from left to right and from low to high. Drag a player to move it. Click its number or name in the list to switch it on or off. Double-click a knob to reset it, and hold Shift while you drag one in the list to move all players.
+The picture shows where every player sits, from left to right and from low to high. Drag a player to move it: sideways changes its place in the stereo picture, up or down shifts its high-pass and low-pass together. That makes it brighter or darker, but the notes it plays stay the same. Click its number or name in the list to switch it on or off. Double-click a knob to reset it, and hold Shift while you drag one in the list to move all players.
 
 ![The Notes tab](docs/notes.jpg)
 
@@ -80,7 +80,7 @@ Your music software sees 48 controls, in this order:
 |---|---|
 | 1-8 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
 | 9-16 | Level of players 1-8 |
-| 17-24 | Move players 1-8 up and down |
+| 17-24 | Up/Down of players 1-8: shifts the high-pass and low-pass together, so the player sounds darker or brighter |
 | 25-32 | Stereo width of players 1-8 |
 | 33-40 | Solo players 1-8 |
 | 41-48 | Players 1-8 on or off |
@@ -94,7 +94,7 @@ A Novation Launch Control XL 3 can also control everything at once, with no mapp
 | Control | CC | Does |
 |---|---|---|
 | Top encoders | 13-20 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
-| Middle encoders | 21-28 | Move players 1-8 up and down |
+| Middle encoders | 21-28 | Up/Down of players 1-8: shifts the high-pass and low-pass together, so the player sounds darker or brighter |
 | Bottom encoders | 29-36 | Stereo width of players 1-8 |
 | Faders | 5-12 | Level of players 1-8 |
 | Upper buttons | 37-44 | Solo players 1-8 |

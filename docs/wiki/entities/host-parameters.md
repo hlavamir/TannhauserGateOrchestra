@@ -11,6 +11,7 @@ history:
   - "2026-12-31 13:18 hlavamir"
   - "2026-12-31 13:28 hlavamir"
   - "2026-12-31 14:11 hlavamir"
+  - "2026-12-31 15:43 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -38,7 +39,7 @@ Everything else is changed in the window only. It is saved with the song, but ca
 
 ## Up/Down
 
-It moves a [player's](player.md) high-pass and low-pass together. The player keeps its shape and moves through the picture. The value says where it stands between the lowest and the highest place it can reach. So it follows from the two filters: when one of them is changed in the window, the plugin works Up/Down out again and tells the host. It isn't saved for the same reason. A player that already fills the whole range can't move.
+It moves a [player's](player.md) high-pass and low-pass together, so the player lets through a lower or a higher part of the sound: darker or brighter, but with the same notes. The player keeps its shape and moves through the picture. The value says where it stands between the lowest and the highest place it can reach. So it follows from the two filters: when one of them is changed in the window, the plugin works Up/Down out again and tells the host. It isn't saved for the same reason. A player that already fills the whole range can't move.
 
 ## In the window
 
