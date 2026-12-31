@@ -12,6 +12,16 @@ cmake -S . -B build/mac -G Ninja && ninja -C build/mac plugin
 
 The plugin is then in `build/mac/Tannhauser Gate Orchestra.vst3`. Inside the window its name is written with "ä", everywhere else with "a".
 
+### On Windows
+
+Not finished: there is no window yet. You need Node, Git, the VST 3 SDK next to this folder as above, and Visual Studio or its Build Tools (2019 is enough) with "Desktop development with C++" and "C++ Clang tools for Windows". Clang, because the engine uses a vector type that Microsoft's compiler doesn't know. CMake and Ninja come with them. In Git Bash:
+
+```sh
+tests/win.sh build
+```
+
+The plugin is then in `build/win/Tannhauser Gate Orchestra.vst3`.
+
 ## Commands
 
 | Command | Does |
@@ -22,6 +32,7 @@ The plugin is then in `build/mac/Tannhauser Gate Orchestra.vst3`. Inside the win
 | `tests/compare.sh` | Checks that the C++ engine gives the same samples as `ui/dsp.js` |
 | `tests/clicks.sh` | Searches every setup for clicks (part of `run.sh`) |
 | `tests/fluid.sh` | Checks in every setup that chord changes, short gaps and returning notes stay fluid (part of `run.sh`) |
+| `tests/win.sh` | Everything there is for Windows, about two minutes: builds, validator, reading recordings, several plugins and threads, the comparison with `ui/dsp.js`, chord changes, speed |
 | `tests/speed.sh` | Shows what needs the processor: engine, page and drawing (the engine part is in `run.sh`) |
 | `build/mac/host bend <plugin>` | Measures pitch bend and glide in the sound (part of `run.sh`) |
 | `build/mac/host old <plugin> <older plugin>` | Do songs saved with an older version open and sound the same |
@@ -46,7 +57,7 @@ The [wiki](index.md) explains every part and why it is built that way. A good st
 | Files | What | Wiki page |
 |---|---|---|
 | `src/engine.h`, `ui/dsp.js` | The sound engine, once in C++ and once in JavaScript | [Sound engine](wiki/entities/sound-engine.md) |
-| `src/source.h`, `src/sample_mac.mm`, `ui/source.js` | Synth and sampler | [Sound source](wiki/entities/sound-source.md) |
+| `src/source.h`, `src/sample_mac.mm`, `src/sample_win.cpp`, `ui/source.js` | Synth and sampler | [Sound source](wiki/entities/sound-source.md) |
 | `src/params.h`, `ui/presets.js` | Every parameter, and the setups | [Parameters](wiki/entities/parameters-and-saved-state.md), [host parameters](wiki/entities/host-parameters.md), [setups](wiki/entities/setups.md) |
 | `src/plugin.cpp` | The VST3 side: notes, latch, state | [Latch and notes](wiki/concepts/latch-and-note-following.md) |
 | `src/detect.h` | Hears chords when no MIDI arrives | [Chord listener](wiki/entities/chord-listener.md) |
