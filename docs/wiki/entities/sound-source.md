@@ -2,10 +2,11 @@
 title: "Sound source"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 19:55 hlavamir"
 ---
 
 # Sound source
@@ -32,7 +33,7 @@ The edges of saw and square are smoothed (polyBLEP), so high notes don't produce
 
 ## Sampler
 
-One recording of up to two minutes, in any format macOS can read. It is dropped onto the window or chosen from a dialog.
+One recording of up to two minutes, in any format the system can read. macOS and Windows both know WAV, FLAC, MP3 and M4A; AIFF and CAF only macOS does, so a song that uses one finds no recording on Windows. It is dropped onto the window or chosen from a dialog.
 
 - When it is loaded by hand, its pitch is found with the YIN method at the loudest place and only accepted if two measurements agree. Otherwise the root note is set to middle C, and the ear decides.
 - The loop melts its end into its beginning with a crossfade.
@@ -47,8 +48,9 @@ Notes start on their exact sample inside a block. The result does not depend on 
 
 ## In the code
 
-[src/source.h](../../../src/source.h) for both, [src/sample_mac.mm](../../../src/sample_mac.mm) reads files, [ui/source.js](../../../ui/source.js) is the tab.
+[src/source.h](../../../src/source.h) for both, [src/sample_mac.mm](../../../src/sample_mac.mm) and [src/sample_win.cpp](../../../src/sample_win.cpp) read files, [ui/source.js](../../../ui/source.js) is the tab.
 
 ## Open questions
 
+- Should Windows learn to read AIFF? The format is simple enough to do it without a library.
 - Should recordings be stored inside the song? Then nothing could go missing, but songs would grow a lot.

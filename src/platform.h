@@ -3,6 +3,7 @@
 #pragma once
 
 namespace fo {
+struct MainThread { MainThread(); ~MainThread(); };      // every plugin holds one for as long as it lives. On Windows the main thread is the one that made the first of them
 bool onMainThread();
 void runOnMain(void (*f)(void*), void* v);      // some time later, on the thread that also runs the window. Callable from any thread
 double uptime();                                // seconds, from any fixed moment. Never jumps

@@ -1,6 +1,7 @@
 #pragma once
 #include "detect.h"
 #include "mod.h"
+#include "platform.h"
 #include "public.sdk/source/vst/vstsinglecomponenteffect.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
@@ -71,6 +72,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     REFCOUNT_METHODS(SingleComponentEffect)
 
   private:
+    MainThread here;
     // shared between threads
     std::atomic<double> pv[NPAR]; std::atomic<uint32_t> pver{1}; std::atomic<Link> slots[NPAR][NSLOT]; std::atomic<uint32_t> mver{1}; std::atomic<float> srcNow[NSRC]; std::atomic<double> lfoNow[NLFO];
     std::atomic<float> telemetry[NP * TELE], level{0}; std::atomic<uint64_t> latch[2], current[2]; std::atomic<bool> midiSeen{false}, linger{false}, let{false};

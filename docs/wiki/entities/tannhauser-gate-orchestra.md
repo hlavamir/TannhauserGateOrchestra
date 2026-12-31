@@ -9,6 +9,7 @@ history:
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 15:55 hlavamir"
   - "2026-12-31 19:30 hlavamir"
+  - "2026-12-31 19:55 hlavamir"
 ---
 
 # Tannhäuser Gate Orchestra (the plugin)
@@ -59,4 +60,4 @@ Why it is built this way is in [design decisions](../concepts/design-decisions.m
 ## Open questions
 
 - It was made for and tried in Ableton Live 12. How it behaves in other hosts is not known.
-- There is no Audio Unit version, and the one for Windows is being written. Only four things differ between the systems, each in a file of its own: the window, the reading of audio files, the direct connection to a Launch Control, and a few calls to the system in `src/platform.h`. What the page and the plugin tell each other is shared.
+- There is no Audio Unit version, and the one for Windows is being written. Only four things differ between the systems, each in a file of its own: the window, the reading of audio files, the direct connection to a Launch Control, and a few calls to the system in `src/platform.h`. On Windows it builds, passes the validator and makes sound, but has no window yet. The main thread there is the one on which the host makes the first plugin; a hidden window on it receives what other threads hand over. What the page and the plugin tell each other is shared.
