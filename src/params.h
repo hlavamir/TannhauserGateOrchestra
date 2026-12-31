@@ -83,7 +83,7 @@ inline double toNorm(const Def& d, double v) {
 
 // What the host sees, in the order of its list. Live fills a plugin's panel by itself only up to 64 parameters, and controllers
 // go through the list in banks of 8, so it is short and sorted by what belongs together. Everything else stays inside the plugin.
-constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qPlace, qWidth, qLevel, qSolo, qOn};
+constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qLevel, qPlace, qWidth, qSolo, qOn};
 constexpr int NHM = sizeof HOST_MACROS / sizeof(int), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // then two more that only carry the pedal and the pitch wheel
 inline int hosted(int k) { return k < NHM ? HOST_MACROS[k] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : mBend; }
 inline bool isHosted(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return true; return false; }

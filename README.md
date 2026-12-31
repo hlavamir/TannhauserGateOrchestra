@@ -18,7 +18,7 @@ A free VST3 instrument for macOS that turns one sound into an orchestra from the
 
 4. Restart your music software and put the plugin on a MIDI track.
 
-In Ableton Live 12 you can also use the Instrument Rack from the zip, `Tannhauser Gate Orchestra.adg`. It has the eight main knobs on its macros.
+In Ableton Live 12 you can also use the Instrument Rack from the zip, `Tannhauser Gate Orchestra.adg`. It has the main knobs and the level of each player on its 16 macros.
 
 It was made for and tried in Ableton Live 12. Other VST3 hosts should work, but nobody has tested them yet.
 
@@ -77,9 +77,9 @@ Your music software sees 48 controls, in this order:
 | Controls | Does |
 |---|---|
 | 1-8 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
-| 9-16 | Move players 1-8 up and down |
-| 17-24 | Stereo width of players 1-8 |
-| 25-32 | Level of players 1-8 |
+| 9-16 | Level of players 1-8 |
+| 17-24 | Move players 1-8 up and down |
+| 25-32 | Stereo width of players 1-8 |
 | 33-40 | Solo players 1-8 |
 | 41-48 | Players 1-8 on or off |
 

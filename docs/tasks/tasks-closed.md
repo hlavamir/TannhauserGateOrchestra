@@ -5,7 +5,7 @@ Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](task
 ### 2. [Feature] Instrument Rack for Live
 
 **Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Not released yet, will be part of 1.8.0.
-A rack with the eight main knobs on its macros, in `racks/`. `tools/release.sh` puts it into the download after `tools/rack.py` has checked it for folder paths.
+A rack with the main knobs and the level of each player on its 16 macros, in `racks/`. `tools/release.sh` puts it into the download after `tools/rack.py` has checked it for folder paths.
 
 ### 1. [Feature] Map controllers in the host
 

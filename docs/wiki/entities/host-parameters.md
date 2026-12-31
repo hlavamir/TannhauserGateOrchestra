@@ -8,6 +8,7 @@ history:
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 12:26 hlavamir"
   - "2026-12-31 13:00 hlavamir"
+  - "2026-12-31 13:18 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -19,9 +20,9 @@ history:
 | Places | What |
 |---|---|
 | 1 to 8 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
-| 9 to 16 | Up/Down of players 1 to 8 |
-| 17 to 24 | Width of players 1 to 8 |
-| 25 to 32 | Level of players 1 to 8 |
+| 9 to 16 | Level of players 1 to 8 |
+| 17 to 24 | Up/Down of players 1 to 8 |
+| 25 to 32 | Width of players 1 to 8 |
 | 33 to 40 | Solo of players 1 to 8 |
 | 41 to 48 | Players 1 to 8 on or off |
 
@@ -29,7 +30,7 @@ Two more entries carry the sustain pedal and the pitch wheel, see [MIDI input](m
 
 **Why so few.** Ableton Live fills a plugin's panel by itself only up to 64 parameters. With more, the panel starts empty and every control has to be added by hand. The plugin has over 300, so it shows the ones that are played, and leaves room for 16 more.
 
-**Why this order.** Controllers go through the list in banks of eight. So every bank is one row that belongs together.
+**Why this order.** Controllers go through the list in banks of eight. So every bank is one row that belongs together. The first two are the most important ones, because some controllers reach no more than 16: the main knobs, then the level of each player.
 
 Everything else is changed in the window only. It is saved with the song, but can't be automated, and the host doesn't record its changes for undo.
 
@@ -49,7 +50,7 @@ When the host moves one player, the window selects that player. It stays with it
 
 Tried in Live 12 on 2026-12-31: the panel fills by itself with all 48, a Launch Control XL 3 in its DAW mode moves the selected device with its two upper rows of encoders and shows the names, and Live notices when a setting outside the list has changed.
 
-A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the eight main knobs on its macros. [tools/rack.py](../../../tools/rack.py) names the macros and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some.
+A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the same first 16 on its macros, so a controller finds them no matter whether the rack or the plugin in it is selected. Live keeps a list of the parameters in the rack, in its own order. [tools/rack.py](../../../tools/rack.py) puts that list and the macros right, and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some.
 
 Live saves MIDI mappings with the song only, not with a rack or a device. A template set or a controller that follows the selected device gets around that.
 
