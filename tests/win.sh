@@ -25,9 +25,10 @@ cl json build/json & p=$!; cl compare build/compare/run & q=$!; cl fluid build/f
 build/compare/run | tr -d '\r' > build/compare/keys; node tests/clicks.js build/compare/keys build/fluid || exit 1
 # Alone and before the rest, while nothing disturbs it and the processor is still cool
 for i in 0 1 2 3 4; do echo "setup $i  $(build/fluid/speed build/fluid/setup$i 10)"; done
-ALL="chord tonnetz bend mod wander source render1 render2 render3 render4 render5 automation json validator recordings plugin fluid0 fluid1 fluid2 fluid3 fluid4 same1 same2 same3 same4 same5 same6 same7 same8"
+sh tests/win.sh render2 > $O/render2.log 2>&1 || touch $O/render2.bad      # measures the processor, too
+ALL="chord tonnetz bend mod wander source render1 render3 render4 render5 automation json validator recordings plugin fluid0 fluid1 fluid2 fluid3 fluid4 same1 same2 same3 same4 same5 same6 same7 same8"
 echo $ALL | tr ' ' '\n' | xargs -P 6 -I{} sh -c 'sh tests/win.sh {} > build/out/{}.log 2>&1 || touch build/out/{}.bad'
-for i in $ALL; do [ $i = validator ] && grep -a Result $O/$i.log || cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
+for i in render2 $ALL; do [ $i = validator ] && grep -a Result $O/$i.log || cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
 fi
 # The windows one after another, so that none covers the other. The first two don't mind
 sh tests/win.sh many > $O/many.log 2>&1 & p=$!; sh tests/win.sh sizes > $O/sizes.log 2>&1 & q=$!; wait $p || touch $O/many.bad; wait $q || touch $O/sizes.bad

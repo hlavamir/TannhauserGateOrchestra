@@ -7,7 +7,7 @@ V=$(tr -d '\r\n' < VERSION); N="Tannhauser Gate Orchestra"; D="build/release/$N 
 [ -z "$(git status --porcelain)" ] || { echo "There are changes that are not committed. Commit them first." >&2; exit 1; }
 B=$(git branch --show-current); [ "$B" = main ] || echo "This is the branch \"$B\", so the window shows its name after the version. Fine for trying, not for a release."
 mkdir -p build/release; rm -rf "$D" "$Z"
-sh tests/win.sh > build/release.log 2>&1 || { grep -aE "FAIL|error" build/release.log; die "The checks failed (build/release.log)."; }
+sh tests/win.sh > build/release.log 2>&1 || { grep -aE "^FAIL|error:" build/release.log; die "The checks failed (build/release.log)."; }
 mkdir "$D" && cp -R "build/win/$N.vst3" "$D/" && cp LICENSE THIRD-PARTY.md "$D/" || die "Could not collect the files."
 { printf '\357\273\277'; sed 's/\r*$/\r/' docs/INSTALL-Windows.txt; } > "$D/Install.txt"      # as every editor on Windows understands it, umlauts included
 if grep -qaiE "$(whoami | sed 's/.*[\\+]//')|[a-z]:[\\/](users|repositories)" "$D/$N.vst3/Contents/x86_64-win/$N.vst3"; then die "The plugin holds a path of this computer."; fi
