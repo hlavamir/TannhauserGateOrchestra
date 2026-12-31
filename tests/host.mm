@@ -1,4 +1,4 @@
-// A small VST3 host for testing.
+// A small VST3 host for testing. The tests without a window are plain C++ and run on Windows too, see host.cpp.
 //   host render <plugin.vst3> <1..5>      checks: 1 state, 2 sample rates, 3 repeatability, 4 silence, 5 listening
 //   host automation <plugin.vst3>         what the host sees and moves
 //   host wander <plugin.vst3>             when wandering players change notes, against a pretend song position
@@ -11,11 +11,13 @@
 //   host latch <plugin.vst3>              what the players follow after the keys are let go
 //   host ui <plugin.vst3> <out-prefix>    opens the window off screen, drives it, saves pictures
 //   host speed <plugin.vst3>              how much of a processor core the sound and the window need
+#ifdef __OBJC__
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 #include <libproc.h>
 #include <mach/mach_time.h>
+#endif
 #include "steps.h"
 #include "../src/detect.h"
 #include "public.sdk/source/common/memorystream.h"
@@ -33,6 +35,8 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <functional>
 #include <map>
 using namespace Steinberg; using namespace Steinberg::Vst; using namespace fo;
@@ -157,39 +161,58 @@ static void listen() {
     }
 }
 
-int ui(VST3::Hosting::Module::Ptr m, NSString* prefix);
-static int panelOf(Inst& p);
-#include "host_ui.inc"
-#include "host_speed.inc"
-#include "host_live.inc"
-#include "host_xl3.inc"
+#include "host_auto.inc"
 #include "host_wander.inc"
 #include "host_source.inc"
 #include "../src/mod.h"
 #include "host_bend.inc"
 #include "host_mod.inc"
+#ifdef __OBJC__      // everything with a window
+int ui(VST3::Hosting::Module::Ptr m, NSString* prefix);
+static int panelOf(Inst& p);
+static bool seen(NSWindow* w) {      // the plugin tells its page nothing while nobody can see it
+    const auto now = [&] { return (w.occlusionState & NSWindowOcclusionStateVisible) != 0; }; for (int i = 0; i < 100 && !now(); i++) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.05]];
+    if (!now()) std::printf("The window is covered or the display is off. Run this again with the test window visible.\n"); return now();
+}
+#include "host_ui.inc"
+#include "host_speed.inc"
+#include "host_live.inc"
+#include "host_xl3.inc"
+#include "host_sourcewindow.inc"
+#include "host_modwindow.inc"
+static int withWindow(const std::string& what, VST3::Hosting::Module::Ptr m, const char* out) {      // -1: it is not one of these
+    @autoreleasepool {
+        if (what == "ui") return ui(m, @(out));
+        if (what == "xl3") return xl3Test(m);
+        if (what == "unit") return unitTest(m);
+        if (what == "pictures") return pictures(m, @(out));
+        if (what == "sourcewindow") return sourceWindow(m, @(out));
+        if (what == "modwindow") return modWindow(m, @(out));
+        if (what == "resize") return resize(m, @(out));
+        if (what == "latch") return latchTest(m);
+        if (what == "speed") return speedTest(m);
+        return -1;
+    }
+}
+#endif
 
 int main(int argc, char** argv) {
-    @autoreleasepool {
-        if (argc < 3) return 2;
-        if (std::string(argv[1]) != "unit") setenv("FO_TEST", std::string(argv[1]) == "pictures" ? "1" : "xl3", 1);      // links do not open the browser, and a pretend Launch Control instead of real MIDI ports. Not in the pictures
-        std::string err; auto m = VST3::Hosting::Module::create(argv[2], err); if (!m) { std::printf("cannot load: %s\n", err.c_str()); return 1; }
-        PluginContextFactory::instance().setPluginContext(owned(new HostApplication()));
-        if (std::string(argv[1]) == "ui") return ui(m, @(argv[3]));
-        if (std::string(argv[1]) == "automation") return automationTest(m);
-        if (std::string(argv[1]) == "xl3") return xl3Test(m);
-        if (std::string(argv[1]) == "unit") return unitTest(m);
-        if (std::string(argv[1]) == "wander") return wanderTest(m);
-        if (std::string(argv[1]) == "pictures") return pictures(m, @(argv[3]));
-        if (std::string(argv[1]) == "sourcewindow") return sourceWindow(m, @(argv[3]));
-        if (std::string(argv[1]) == "old") return oldTest(m, argv[3]);
-        if (std::string(argv[1]) == "source") return sourceTest(m);
-        if (std::string(argv[1]) == "mod") return modTest(m);
-        if (std::string(argv[1]) == "modwindow") return modWindow(m, @(argv[3]));
-        if (std::string(argv[1]) == "bend") return bendTest(m);
-        if (std::string(argv[1]) == "resize") return resize(m, @(argv[3]));
-        if (std::string(argv[1]) == "latch") return latchTest(m);
-        if (std::string(argv[1]) == "speed") return speedTest(m);
-        const int part = argc > 3 ? atoi(argv[3]) : 0; if (part == 5) listen(); else render(m, part); std::printf("%d failed\n", fails); return fails;
-    }
+    if (argc < 3) return 2;
+    const std::string what = argv[1]; const char* more = argc > 3 ? argv[3] : "";
+#ifdef __OBJC__
+    if (what != "unit") setenv("FO_TEST", what == "pictures" ? "1" : "xl3", 1);      // links do not open the browser, and a pretend Launch Control instead of real MIDI ports. Not in the pictures
+#endif
+    std::string err; auto m = VST3::Hosting::Module::create(argv[2], err); if (!m) { std::printf("cannot load: %s\n", err.c_str()); return 1; }
+    PluginContextFactory::instance().setPluginContext(owned(new HostApplication()));
+#ifdef __OBJC__
+    if (const int r = withWindow(what, m, more); r >= 0) return r;
+#endif
+    if (what == "automation") return automationTest(m);
+    if (what == "wander") return wanderTest(m);
+    if (what == "old") return oldTest(m, more);
+    if (what == "source") return sourceTest(m);
+    if (what == "mod") return modTest(m);
+    if (what == "bend") return bendTest(m);
+    if (what != "render") { std::printf("no such test here: %s\n", what.c_str()); return 2; }
+    const int part = std::atoi(more); if (part == 5) listen(); else render(m, part); std::printf("%d failed\n", fails); return fails;
 }
