@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every check there is for Windows, in Git Bash, about four minutes. "tests/win.sh build" only builds.
+# Every check there is for Windows, in Git Bash, about five minutes. "tests/win.sh build" only builds.
 # Its last part opens test windows for two minutes. They lie on top but don't take the focus, apart from a file dialog. "tests/win.sh window" runs that part alone.
 cd "$(dirname "$0")/.." || exit 1; O=build/out; B="build/win/Tannhauser Gate Orchestra.vst3"; W() { cygpath -w "$PWD/$1"; }
 same() { node tests/compare.js build/compare/keys "build/compare/$1.bin" "$2" || return 1; r=$(build/compare/run "build/compare/$1.bin"); c=$?; printf '%-18s %s\n' "$2" "$r"; return $c; }
@@ -8,12 +8,15 @@ case "$1" in      # one check, called from below
   recordings) exec build/win/wintest recordings "$(W build/recordings)" ;;
   plugin) exec build/win/wintest plugin "$(W "$B")" "$(W build/sampler)" ;;
   json) exec build/json ;;
+  chord|tonnetz) exec node "tests/$1.js" ;;
+  render?) exec build/win/plainhost render "$(cygpath -m "$PWD/$B")" "${1#render}" ;;      # with "/", or Steinberg's loader finds no name in the path
+  automation|wander|source|mod|bend) exec build/win/plainhost "$1" "$(cygpath -m "$PWD/$B")" ;;
   basics|sizes|closing|many|load|picture|aware|unaware) exec build/win/windowtest "$(W "$B")" "$(W build/window)" "$1" ;;
   fluid?) build/fluid/fluid "build/fluid/setup${1#fluid}" > "$O/f${1#fluid}"; grep "ok    fluid" "$O/f${1#fluid}" || { cat "$O/f${1#fluid}"; exit 1; }; exit 0 ;;
   same1) same 1 "Full orchestra"; exit ;; same2) same 2 "Bowed metal"; exit ;; same3) same 3 "Glass choir"; exit ;; same4) same 4 "Slow brass"; exit ;; same5) same 5 "Broken tape"; exit ;; same[678]) same "${1#same}" "fuzz:$((${1#same} - 5))"; exit ;;
 esac
 . tools/win_env.sh; T=$(git branch --show-current 2> /dev/null); [ "$T" = main ] && T=
-cmake -S . -B build/win -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DFO_TAG="$T" > /dev/null && ninja -C build/win plugin validator wintest windowtest || exit 1
+cmake -S . -B build/win -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DFO_TAG="$T" > /dev/null && ninja -C build/win plugin validator wintest windowtest plainhost || exit 1
 [ "$1" = build ] && exit 0
 mkdir -p $O build/compare build/fluid build/window; rm -f $O/*.log $O/*.bad; rc=0
 if [ "$1" != window ]; then
@@ -22,7 +25,7 @@ cl json build/json & p=$!; cl compare build/compare/run & q=$!; cl fluid build/f
 build/compare/run | tr -d '\r' > build/compare/keys; node tests/clicks.js build/compare/keys build/fluid || exit 1
 # Alone and before the rest, while nothing disturbs it and the processor is still cool
 for i in 0 1 2 3 4; do echo "setup $i  $(build/fluid/speed build/fluid/setup$i 10)"; done
-ALL="json validator recordings plugin fluid0 fluid1 fluid2 fluid3 fluid4 same1 same2 same3 same4 same5 same6 same7 same8"
+ALL="chord tonnetz bend mod wander source render1 render2 render3 render4 render5 automation json validator recordings plugin fluid0 fluid1 fluid2 fluid3 fluid4 same1 same2 same3 same4 same5 same6 same7 same8"
 echo $ALL | tr ' ' '\n' | xargs -P 6 -I{} sh -c 'sh tests/win.sh {} > build/out/{}.log 2>&1 || touch build/out/{}.bad'
 for i in $ALL; do [ $i = validator ] && grep -a Result $O/$i.log || cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
 fi
