@@ -170,11 +170,11 @@ static void listen() {
 #ifdef __OBJC__      // everything with a window
 int ui(VST3::Hosting::Module::Ptr m, NSString* prefix);
 static int panelOf(Inst& p);
+#include "host_ui.inc"
 static bool seen(NSWindow* w) {      // the plugin tells its page nothing while nobody can see it
-    const auto now = [&] { return (w.occlusionState & NSWindowOcclusionStateVisible) != 0; }; for (int i = 0; i < 100 && !now(); i++) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.05]];
+    const auto now = [&] { return (w.occlusionState & NSWindowOcclusionStateVisible) != 0; }; for (int i = 0; i < 100 && !now(); i++) spin(.05);
     if (!now()) std::printf("The window is covered or the display is off. Run this again with the test window visible.\n"); return now();
 }
-#include "host_ui.inc"
 #include "host_speed.inc"
 #include "host_live.inc"
 #include "host_xl3.inc"
