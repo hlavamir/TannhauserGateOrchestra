@@ -10,6 +10,7 @@ history:
   - "2026-12-31 13:00 hlavamir"
   - "2026-12-31 13:18 hlavamir"
   - "2026-12-31 13:28 hlavamir"
+  - "2026-12-31 14:11 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -20,7 +21,7 @@ history:
 
 | Places | What |
 |---|---|
-| 1 to 8 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
+| 1 to 8 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
 | 9 to 16 | Level of players 1 to 8 |
 | 17 to 24 | Up/Down of players 1 to 8 |
 | 25 to 32 | Width of players 1 to 8 |

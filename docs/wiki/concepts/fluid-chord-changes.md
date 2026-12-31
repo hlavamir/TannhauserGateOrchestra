@@ -2,10 +2,11 @@
 title: "Fluid chord changes"
 type: concept
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 14:11 hlavamir"
 ---
 
 # Fluid chord changes
@@ -22,7 +23,7 @@ Until version 1.2.0 a new chord replaced the old one almost at once. That sounde
 
 Once the keys change, the input contains only the new chord. But the old one is still on every player's tape. For as long as the release lasts, each new grain gets a **twin** that reads the tape from just before the change. The twins get quieter, the new grains louder. Bodies let the old notes ring on, and the note focus keeps resonators for up to three notes it has left.
 
-The player's loudness is always the louder of the two, the fading old sound or the rising new one. So there is no hole in between, even with a slow swell.
+The player's loudness is always the louder of the two, the fading old sound or the rising new one. So there is no hole in between, even with a slow attack.
 
 ## Short gaps
 

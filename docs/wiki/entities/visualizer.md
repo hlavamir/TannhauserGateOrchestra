@@ -8,6 +8,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-29 21:08 hlavamir"
   - "2026-12-31 11:37 hlavamir"
+  - "2026-12-31 14:11 hlavamir"
 ---
 
 # Visualizer
@@ -17,11 +18,11 @@ history:
 ## Reading the picture
 
 - **Across:** the place in the stereo picture. **Up:** frequency, with lines at the A of every octave (27.5, 55, 110, 220, 440 Hz and so on), which says more to a musician than 100, 1k and 10k.
-- Each [player](player.md) is a light in its own two colours. Its box reaches from its high-pass to its low-pass and is as wide as the player.
+- Each [player](player.md) is a light in its own two colours. Together the eight are white light taken apart by a lens: from infrared over red, orange and yellow to white in the middle, and on over cyan and blue to ultraviolet. Green is missing, because in such a picture it stays inside the white. Where warm and cold players overlap, their light adds up to white again. Its box reaches from its high-pass to its low-pass and is as wide as the player.
 - **Brightness** is loudness, band by band. **Out of focus** means far away. **Streaks and sparks** are scattered or thin grains. The **afterglow** is as long as the room.
 - Hatched marks show where the [Space guard](space-guard.md) is turning a player down.
 
-It shows what is really sounding, including LFOs, not where the knobs stand. Players can be dragged: that moves their position and both filters.
+It shows what is really sounding, including LFOs, not where the knobs stand. A player that is off, or an engine that rests, has nothing to show, so then the outline follows the knobs. Players can be dragged: that moves their position and both filters.
 
 ## The film look
 

@@ -2,13 +2,14 @@
 title: "Wandering and patterns"
 type: concept
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 term: "Wandering"
 definition: "A player that follows one note at a time and moves through the chord by itself"
 coined: "2026-12-28 (version 1.0.0)"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 14:11 hlavamir"
 ---
 
 # Wandering and patterns
@@ -17,7 +18,7 @@ history:
 
 ## When it moves
 
-- **Free:** about every *Wander time*, each time between half and one and a half times as long. It breathes instead of ticking.
+- **Free:** about every *Time*, each time between half and one and a half times as long. It breathes instead of ticking.
 - **Sync:** exactly on the beat grid of the song, from 1/16 to 8 bars, with triplets and dotted notes. It follows tempo, time signature and jumps in the song. While the song stands still it keeps counting at the last tempo.
 - **Chance:** how likely it is to move at each of these moments. At 100% it takes every step.
 
@@ -36,12 +37,21 @@ history:
 
 After a chord change the player stays on its note if it can, and the pattern goes on from there. After silence it begins at its beginning.
 
+## Arp for the others
+
+Any other player can have an **Arp** too, with the same Time, Sync and Chance. It has no pattern, because it has nothing to choose from: the highest, lowest or middle player repeats its note, and one that follows all notes repeats the chord. A wandering player is an arpeggiator by nature, so the switch is fixed there.
+
+- Each step is held for half its length and then released. **Attack** and **Release** shape it, but the attack takes at most 0.4 of a step, and a release at most one and a half steps. So even a slow, soft player still pulses at 1/16.
+- A step that Chance leaves out is a rest.
+- New notes start at once and don't wait for the next step.
+- After the keys are up, the sound fades without further steps.
+
 ## A detail
 
 Notes left by the player's own moves are released faster than notes that leave the chord, within 0.4 seconds at most. With long releases a fast pattern would otherwise turn into a cluster of the whole chord.
 
-A strict arpeggio: Sync on, Chance 100%, a short swell, no late entry, little delay and scatter.
+A strict arpeggio: Sync on, Chance 100%, a short attack, no late entry, little delay and scatter.
 
 ## In the code
 
-`Orchestra::roam`, `seat` and `onward` in [src/engine.h](../../../src/engine.h). `host wander` measures timing and order in the sound, see [test suite](../entities/test-suite.md).
+`Orchestra::roam`, `seat`, `onward`, and "repeats" in `Orchestra::player`, in [src/engine.h](../../../src/engine.h). `host wander` measures timing and order in the sound, see [test suite](../entities/test-suite.md).

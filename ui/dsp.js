@@ -77,6 +77,7 @@ class PadSynth {                      // stand-in for the Peak: 3 detuned saws +
 
 // How often a synced wanderer may move, in quarter notes. The last four are bars.
 const BEATS = [.25, 1 / 3, .5, 2 / 3, .75, 1, 1.5, 2, 4, 8, 16, 32], BARS = 8;
+const repeats = q => !!q.arp && q.notes !== 'wander';      // plays its note or chord again at every step. A wanderer moves by itself
 class Player {
   constructor(sr, i, len) {
     this.sr = sr; this.i = i;
@@ -102,7 +103,7 @@ class Player {
     this.dl = 0; this.dr = 0; this.eF = 0; this.lvlG = 1;
     this.sw = 0; this.wait = 0; this.low = 1; this.hold = 0; this.moved = false; this.rise = 1; this.from = 0; this.begin = 0; this.gone = 0;      // tape position of the last change of notes and the one before; how much of them left
     this.ph = Math.random(); this.pph = Math.random(); this.drift = Math.random() * TAU;
-    this.wander = (Math.random() * 97) | 0; this.turn = 0; this.start = -512000; this.wanderT = 0; this.step = 0; this.stepLen = 0; this.level = 0; this.on = 0;
+    this.wander = (Math.random() * 97) | 0; this.turn = 0; this.start = -512000; this.wanderT = 0; this.step = 0; this.stepLen = 0; this.span = 0; this.gate = 0; this.env = 1; this.pulse = 1; this.level = 0; this.on = 0;
     this.hp = 40; this.lp = 8000; this.pan = 0; this.w = .5; this.dist = .3; this.g = 0; this.amt = 0;
     this.notes = [];
     this.k = 0.6 + 0.8 * ((i * 5 + 3) % 8) / 7;       // how strongly this player follows the macros
@@ -185,26 +186,29 @@ class Orchestra {
       const q = this.state.players[p.i]; if (p.notes.length && s.includes(p.notes[0])) p.wander = s.indexOf(p.notes[0]);      // a wanderer stays on its note if it can
       const rung = p.hold > .03, anew = off ? this.idle : !rung; if (anew && s.length) p.start = this.w;
       if (q.wanderOrder !== 'random' && s.length && this.landing(p)) { p.turn = 0; p.wander = this.seat(q.wanderOrder, 0); p.wanderT = q.wanderTime; }      // a pattern begins at its beginning, even if the fingers land one by one
+      if (repeats(q) && s.length && this.landing(p)) p.wanderT = q.wanderTime;
       const now = this.pick(p, q.notes), left = s.length ? p.notes.filter(n => !now.includes(n)).length : p.notes.length, fresh = s.length ? now.filter(n => !p.notes.includes(n)).length : 0;
       if (left || fresh) p.moved = off && this.landing(p);
       if (off && left && !this.gap) { p.begin = p.from; p.from = this.w; p.gone = left / p.notes.length; p.hold = Math.max(p.hold, p.sw); }
       if (!s.length) continue;
       const share = anew ? 1 : fresh / now.length, low = 1 - .65 * share, wait = q.entry * Math.random() * .3 + q.entry * .85 + Math.max(0, this.state.macros.swell) * p.k * 1.4;
-      if (share > 0) { p.low = p.wait > 0 ? Math.min(p.low, low) : low; p.wait = wait; } else if (!off) p.wait = 0;
+      if (share > 0) { p.low = p.wait > 0 ? Math.min(p.low, low) : low; p.wait = wait; p.span = this.stepTime(q); p.gate = p.span * .5; } else if (!off) p.wait = 0;
       if (!off && rung) p.rise = Math.min(p.rise, p.hold);
       if (this.idle && !rung) p.sw = 0;
     }
   }
 
   // Free: about every wanderTime seconds, each time a little different. Synced: exactly on the beat grid.
-  // At each of these moments the player moves to another note of the chord with the set chance.
+  // At each of these moments the player moves to another note of the chord with the set chance. Players that repeat play theirs again instead.
+  stepTime(q) { return q.wanderSync ? BEATS[q.wanderBeat] * (q.wanderBeat >= BARS ? this.bar / 4 : 1) * 60 / this.bpm : q.wanderTime; }
   roam(p, q) {
     let due = false; const n = this.notes.length;
     if (q.wanderSync) {
       const len = BEATS[q.wanderBeat] * (q.wanderBeat >= BARS ? this.bar / 4 : 1), s = Math.floor(this.beat / len + 1e-6);
       due = len === p.stepLen && s !== p.step; p.step = s; p.stepLen = len;
     } else { p.stepLen = 0; p.wanderT = Math.min(p.wanderT, q.wanderTime * 1.5) - this.dt; if (p.wanderT <= 0) { due = true; p.wanderT = q.wanderTime * (.5 + Math.random()); } }
-    if (due && Math.random() < q.wanderChance && n > 1) { p.wander = q.wanderOrder !== 'random' ? this.onward(p, q.wanderOrder) : (p.wander % n + 1 + Math.floor(Math.random() * (n - 1))) % n; p.moved = true; }
+    const hit = due && Math.random() < q.wanderChance; if (due) { p.span = q.wanderSync ? this.stepTime(q) : p.wanderT; if (hit) p.gate = p.span * .5; }
+    if (hit && n > 1) { p.wander = q.wanderOrder !== 'random' ? this.onward(p, q.wanderOrder) : (p.wander % n + 1 + Math.floor(Math.random() * (n - 1))) % n; p.moved = true; }
   }
 
   // The fingers of a first chord land one by one. For 80 ms a note the player only passes through does not count: it stops instead of being released.
@@ -302,7 +306,7 @@ class Orchestra {
       const j = (w0 + i) & mask, fb = fb0 + fbs * i;
       bl[j] = sl[i] + Math.tanh(p.fbl[i] * fb); br[j] = srr[i] + Math.tanh(p.fbr[i] * fb);
     }
-    if (!audible && p.on < 1e-4) { p.level = p.hold = 0; p.E.fill(0); p.grains.length = 0; p.fbl.fill(0); p.fbr.fill(0); p.notes = this.pick(p, q.notes); return; }
+    if (!audible && p.on < 1e-4) { p.level = p.hold = 0; p.E.fill(0); p.grains.length = 0; p.fbl.fill(0); p.fbr.fill(0); p.lp = clamp(q.lp, 40, 18000); p.hp = clamp(q.hp, 20, 12000); p.pan = q.pan; p.notes = this.pick(p, q.notes); return; }
     // --- grains ---
     const oct = Math.pow(2, q.octave), sizeS = clamp(q.size / 1000 * Math.pow(2, -m.alien * k * .8), .02, 1);
     const over = q.density, spray = clamp(q.spray + m.alien * .35 * k, 0, 2), cents = 5 + Math.max(0, m.alien) * 28 * k;
@@ -390,7 +394,14 @@ class Orchestra {
     p.hold = p.hold > 1e-3 ? p.hold * fall : 0;
     const dr = clamp(q.drift * mo + extra, 0, .95), come = 1 - dr * (.5 + .5 * Math.sin(p.drift) * Math.cos(p.drift * .37 + p.i));
     p.lv = p.lv < 0 ? q.level : p.lv + (q.level - p.lv) * .12;
-    const G = Math.max(p.sw, p.hold) * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
+    // --- repeats: held for half a step, then released. Attack and release are shortened where the step leaves no room for them ---
+    if (!repeats(q)) { p.env += (1 - p.env) * .04; p.span = 0; }
+    else if (this.notes.length) {
+      if (p.span === 0) { p.span = this.stepTime(q); p.gate = p.span * .5; }
+      p.gate -= dt; p.env += p.gate > 0 ? (1 - p.env) * (1 - Math.exp(-dt * 2.2 / Math.min(att, .4 * p.span))) : -p.env * (1 - Math.exp(-6.9 * dt / Math.min(q.release, 1.5 * p.span)));
+    }
+    p.pulse += (p.env - p.pulse) * .3;
+    const G = Math.max(p.sw, p.hold) * p.pulse * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
     // --- analysis and guard EQ ---
     let es = 0;
     for (let i = 0; i < N; i++) { p.x[i] = (gl[i] + gr[i]) * .5; const s = (gl[i] - gr[i]) * .5; es += p.x[i] * p.x[i] + s * s; }

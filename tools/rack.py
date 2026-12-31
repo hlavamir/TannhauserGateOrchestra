@@ -8,7 +8,7 @@ Live writes folder paths into some files, and the plugin's own state inside can 
 """
 import gzip, re, struct, sys
 
-MACROS = ["Alien", "Motion", "Swell", "Distance", "Room length", "Space guard", "Dry/Wet", "Volume"] + [f"{p} Level" for p in range(1, 9)]
+MACROS = ["Alien", "Motion", "Attack", "Distance", "Room length", "Space guard", "Dry/Wet", "Volume"] + [f"{p} Level" for p in range(1, 9)]
 # The ids of all parameters the host sees, in its order, see hosted() in src/params.h: main knobs, then level, up/down, width, solo and on of the eight players
 ORDER = list(range(1, 9)) + [p * 100 + q for q in (2, 34, 21, 1, 0) for p in range(1, 9)]
 SETTINGS = re.compile(r"<PluginParameterSettings .*?</PluginParameterSettings>", re.S)

@@ -2,10 +2,11 @@
 title: "Sound engine"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 14:11 hlavamir"
 ---
 
 # Sound engine
@@ -24,7 +25,7 @@ Settings change once per block and are then drawn as a ramp across it, so moving
 
 ```mermaid
 flowchart LR
-  A[Tape] --> B[Grains, octave] --> C[Note focus] --> D[Body] --> E[High-pass, low-pass] --> F[Auto level, swell] --> G[Space guard EQ] --> H[Pan, width] --> I[Distance]
+  A[Tape] --> B[Grains, octave] --> C[Note focus] --> D[Body] --> E[High-pass, low-pass] --> F[Auto level, envelope] --> G[Space guard EQ] --> H[Pan, width] --> I[Distance]
   B -- feedback --> A
   I --> J[Direct sound]
   I --> K[Shared room]
@@ -35,7 +36,7 @@ flowchart LR
 3. **Note focus.** A player that follows a single note runs its sound through eight narrow resonators at that note's harmonics. A note can't be cut cleanly out of a chord, so this brings it forward and lets some of the rest through.
 4. **Body.** One of the [resonant bodies](resonant-bodies.md), tuned to the player's notes.
 5. **Filters.** A high-pass, then a low-pass with resonance and an LFO.
-6. **Auto level and swell.** A player that is filtered down to a thin slice is raised, so it is still heard. Swell and late entry decide how it comes in.
+6. **Auto level and envelope.** A player that is filtered down to a thin slice is raised, so it is still heard. Late entry, attack and release decide how it comes in and leaves, and an [arp](../concepts/wandering-and-patterns.md) repeats that at every step.
 7. **Space guard EQ.** Eight bands, turned down where players collide, see [Space guard](space-guard.md).
 8. **Place.** Pan, width and distance. A distant player is darker, sends more to the room and has less direct sound.
 

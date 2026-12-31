@@ -2,6 +2,16 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 6. [Feature] Direct connection to the Launch Control XL 3, as a choice
+
+**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Not released yet, will be part of 1.8.0.
+The [connection](../wiki/entities/launch-control.md) is back, off by default, with a choice of the channel.
+
+### 5. [Feature] Tonnetz and a wide window
+
+**Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Not released yet, will be part of 1.8.0.
+A [Tonnetz](../wiki/entities/tonnetz.md) whose camera follows the chord and that can be played with the mouse, and a [layout](../wiki/entities/plugin-window.md) in 16:10 with the tabs as a plain list.
+
 ### 2. [Feature] Instrument Rack for Live
 
 **Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Not released yet, will be part of 1.8.0.

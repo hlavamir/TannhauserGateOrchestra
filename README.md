@@ -62,7 +62,7 @@ The knobs beside the picture change all players together:
 |---|---|
 | Alien | Takes the sound further away from the original |
 | Motion | How much everything moves |
-| Swell | How slowly the players enter |
+| Attack | How slowly the players fade in |
 | Distance | How far away they are |
 | Room length | How long the room rings |
 | Space guard | Eases players that crowd the same range |
@@ -76,7 +76,7 @@ Your music software sees 48 controls, in this order:
 
 | Controls | Does |
 |---|---|
-| 1-8 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
+| 1-8 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
 | 9-16 | Level of players 1-8 |
 | 17-24 | Move players 1-8 up and down |
 | 25-32 | Stereo width of players 1-8 |
@@ -91,7 +91,7 @@ A Novation Launch Control XL 3 can also control everything at once, with no mapp
 
 | Control | CC | Does |
 |---|---|---|
-| Top encoders | 13-20 | Alien, Motion, Swell, Distance, Room length, Space guard, Dry/Wet, Volume |
+| Top encoders | 13-20 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
 | Middle encoders | 21-28 | Move players 1-8 up and down |
 | Bottom encoders | 29-36 | Stereo width of players 1-8 |
 | Faders | 5-12 | Level of players 1-8 |

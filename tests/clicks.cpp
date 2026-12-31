@@ -2,6 +2,7 @@
 // changing chords. A click is a jump that stands out far above everything within 10 ms of it.
 //   clicks <setup file>          setups come from tests/clicks.js
 //   clicks <setup file> wander   every player wanders, ten times a second
+//   clicks <setup file> arp      every player repeats its note or chord, ten times a second, as short and hard as it can
 //   clicks <setup file> move     also turns knobs, the way a controller would
 #include "params.h"
 #include <cstdio>
@@ -9,11 +10,12 @@
 using namespace fo;
 int main(int argc, char** argv) {
     FILE* f = std::fopen(argv[1], "rb"); std::vector<double> v(NPAR); if (!f || std::fread(v.data(), 8, NPAR, f) != (size_t)NPAR) return 2;
-    const bool move = argc > 2 && argv[2][0] == 'm', wander = argc > 2 && !move; const int CH[5][5] = {{48, 55, 60, 63, 67}, {44, 51, 56, 60, 67}, {41, 53, 56, 60, 63}, {43, 50, 55, 58, 65}, {46, 53, 58, 62, 69}}, SECS = wander ? 12 : 30, N = 128; int total = 0; double loudest = -200;
+    const bool move = argc > 2 && argv[2][0] == 'm', arp = argc > 2 && argv[2][0] == 'a', wander = argc > 2 && argv[2][0] == 'w'; const int CH[5][5] = {{48, 55, 60, 63, 67}, {44, 51, 56, 60, 67}, {41, 53, 56, 60, 63}, {43, 50, 55, 58, 65}, {46, 53, 58, 62, 69}}, SECS = wander || arp ? 12 : 30, N = 128; int total = 0; double loudest = -200;
     for (int who = 0; who < NP; who++) {
         auto o = std::make_unique<Orchestra>(); o->prepare(48000, 7); Settings s; std::vector<double> u = v; if (u[NM + who * NQ] < .5) continue;
         for (int i = 0; i < NP; i++) u[NM + i * NQ] = i == who; toSettings([&](int i) { return u[i]; }, s);
         if (wander) { auto& p = s.players[who]; p.notes = kWander; p.wanderTime = .1; p.wanderChance = 1; }
+        if (arp) { auto& p = s.players[who]; if (p.notes == kWander) p.notes = kHigh; p.arp = true; p.wanderTime = .1; p.wanderChance = 1; p.swell = .01; p.release = .1; p.entry = 0; }
         std::vector<float> out; double env[128] = {}, ph[128] = {}; float a[2][128], b[2][128]; const int blocks = SECS * 375;
         for (int k = 0; k < blocks; k++) {
             const int c = k / 1125 % 5; NoteList n; n.n = 5; for (int i = 0; i < 5; i++) n.v[i] = CH[c][i];

@@ -33,8 +33,23 @@ static void patternTest(VST3::Hosting::Module::Ptr m) {
         std::string line; bool ok = true; for (int k = 0; k < n; k++) { line += std::to_string(got[(size_t)k] + 1); if (order) ok &= got[(size_t)k] == want[(size_t)order][(size_t)k % want[(size_t)order].size()]; else if (k) ok &= got[(size_t)k] != got[(size_t)k - 1]; } CHECK(ok, "pattern %s: notes %s, counted from the lowest", CH_ORDER[order], line.c_str());
     }
 }
+// Arp: the other players repeat their note or chord on the beat. Loudness just before a beat against just after it.
+static void arpTest(VST3::Hosting::Module::Ptr m) {
+    const auto play = [&](int follows, int arp, double chance, double attack, double release, int beat) {
+        auto s = std::make_unique<Song>(m); s->on = true; setP(s->p, P("notes", 0), follows); setP(s->p, P("arp", 0), arp); setP(s->p, P("wanderChance", 0), chance); setP(s->p, P("swell", 0), attack); setP(s->p, P("release", 0), release); setP(s->p, P("wanderSync", 0), 1); setP(s->p, P("wanderBeat", 0), beat); s->run(8); return s;
+    };
+    const auto rms = [](Song& s, double at, double len) { double e = 0; const size_t a = (size_t)((at) * 48000) + 192, n = (size_t)(len * 48000); for (size_t i = a; i < a + n; i++) e += s.out[i] * s.out[i]; return std::sqrt(e / n) + 1e-9; };
+    const auto pulse = [&](Song& s, double step, double& depth, double& late, double& even) { depth = 1e9; late = 0; double lo = 1e9, hi = 0; for (double t = 2; t < 7.5; t += step) { const double before = rms(s, t - .012, .01); double top = 0; for (double x = 0; x < step * .6; x += .01) top = std::max(top, rms(s, t + x, .02)); double x = 0; while (rms(s, t + x, .02) < top / 2 && x < step) x += .002; depth = std::min(depth, 20 * std::log10(top / before)); late = std::max(late, x); lo = std::min(lo, top); hi = std::max(hi, top); } even = 20 * std::log10(hi / lo); };
+    double d, l, e; for (auto [follows, what] : std::vector<std::pair<int, const char*>>{{kLow, "lowest"}, {kMid, "middle"}, {kHigh, "highest"}, {kAll, "all notes"}}) { auto s = play(follows, 1, 1, .01, 4, 5); pulse(*s, .5, d, l, e); CHECK(d > 12 && l < .03 && e < 6, "arp, %s: again every 1/4, %.0f dB above what is left of the one before, there after %.0f ms, all within %.1f dB", what, d, l * 1000, e); }
+    { auto s = play(kLow, 1, 1, 4, 10, 0); pulse(*s, .125, d, l, e); CHECK(d > 6 && l < .06, "1/16 with a slow attack and a long release still pulses (%.0f dB, %.0f ms)", d, l * 1000); }
+    { auto a = play(kLow, 1, 1, .01, .15, 7), b = play(kLow, 1, 1, .01, 8, 7); const double x = rms(*a, 3.75, .05) / rms(*a, 3.2, .05), y = rms(*b, 3.75, .05) / rms(*b, 3.2, .05); CHECK(x < .02 && y > .1, "a short release makes it staccato, a long one not (%.0f and %.0f dB)", 20 * std::log10(x), 20 * std::log10(y)); }
+    { auto s = play(kLow, 1, 0, .01, .5, 5); CHECK(rms(*s, 4, 2) < 1e-4, "0%%: only the first one"); }
+    { auto s = play(kLow, 1, .5, .01, .3, 2); int n = 0; for (double t = 1; t < 7.9; t += .25) n += rms(*s, t + .05, .05) > .01; CHECK(n > 6 && n < 22, "50%%: %d of 28 steps", n); }
+    { auto s = play(kLow, 0, 1, .01, 4, 5); double lo = 1e9, hi = 0; for (double t = 2; t < 7.5; t += .02) { const double r = rms(*s, t, .05); lo = std::min(lo, r); hi = std::max(hi, r); } CHECK(hi / lo < 2, "arp off: a held note stays (%.1f dB up and down)", 20 * std::log10(hi / lo)); }
+    { auto a = play(kWander, 0, 1, .01, 4, 5), b = play(kWander, 1, 1, .01, 4, 5); CHECK(a->out == b->out, "a wandering player does not care"); }
+}
 int wanderTest(VST3::Hosting::Module::Ptr m) {
-    patternTest(m);
+    patternTest(m); arpTest(m);
     const auto grid = [&](const char* what, Song& s, size_t from, double len, int want) {
         const auto v = s.changes(from); double lo = 1, hi = -1; for (size_t x : v) { const double b = s.beat[x] / len, late = (b - std::round(b)) * len * 60 / s.bpm; lo = std::min(lo, late); hi = std::max(hi, late); }      // low notes need about 30 ms to ring up, so all come a little late, but equally
         CHECK(std::abs((int)v.size() - want) <= 2 && lo > 0 && hi < .055 && hi - lo < .045, "%s: %d changes, heard %.0f to %.0f ms after the beat", what, (int)v.size(), lo * 1000, hi * 1000);
@@ -57,7 +72,7 @@ int wanderTest(VST3::Hosting::Module::Ptr m) {
     {   // a set saved before these settings existed: everything it holds comes back, the new ones start as the old behaviour
         Inst a(m); setP(a, P("level", 3), .33); setP(a, P("wanderTime", 3), 20); setP(a, P("wanderSync", 3), 1); a.go(48000); std::vector<float> z(512), y(512); a.run(z.data(), y.data(), 512); MemoryStream s; a.comp->getState(&s); const char* d = s.getData(); const int size = (int)s.getSize(); int32 count; memcpy(&count, d + 8, 4);
         std::vector<char> old(d, d + 12); int32 kept = 0; for (int i = 0; i < count; i++) { int32 id; memcpy(&id, d + 12 + i * 12, 4); if (id >= 100 && id % 100 >= 28) continue; old.insert(old.end(), d + 12 + i * 12, d + 24 + i * 12); kept++; } old.insert(old.end(), d + 12 + count * 12, d + size); memcpy(&old[8], &kept, 4);
-        Inst b(m); MemoryStream o(old.data(), (int)old.size()); const auto val = [&](const char* k) { const int i = P(k, 3); return toPlain(def(i), b.ctl->getParamNormalized(idOf(i))); }; const bool ok = b.comp->setState(&o) == kResultOk; CHECK(ok && count - kept == 56 && val("wanderOrder") == kRandom && std::fabs(val("level") - .33) < 1e-6 && std::fabs(val("wanderTime") - 4) < 1e-6 && val("wanderSync") == 0 && std::fabs(val("wanderChance") - .75) < 1e-6, "a set from before opens as it was");
+        Inst b(m); MemoryStream o(old.data(), (int)old.size()); const auto val = [&](const char* k) { const int i = P(k, 3); return toPlain(def(i), b.ctl->getParamNormalized(idOf(i))); }; const bool ok = b.comp->setState(&o) == kResultOk; CHECK(ok && count - kept == 64 && val("wanderOrder") == kRandom && std::fabs(val("level") - .33) < 1e-6 && std::fabs(val("wanderTime") - 4) < 1e-6 && val("wanderSync") == 0 && std::fabs(val("wanderChance") - .75) < 1e-6, "a set from before opens as it was");
     }
     std::printf("%d failed\n", fails); return fails;
 }

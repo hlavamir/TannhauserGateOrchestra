@@ -13,7 +13,7 @@ struct Def { const char* key; const char* title; double lo, hi; Kind kind; Unit 
 
 // Order and position are part of saved projects: only ever append.
 inline constexpr Def MACRO[] = {
-    {"alien", "Alien", -1, 1, kLin, uBi}, {"motion", "Motion", -1, 1, kLin, uBi}, {"swell", "Swell", -1, 1, kLin, uBi}, {"distance", "Distance", -1, 1, kLin, uBi},
+    {"alien", "Alien", -1, 1, kLin, uBi}, {"motion", "Motion", -1, 1, kLin, uBi}, {"swell", "Attack", -1, 1, kLin, uBi}, {"distance", "Distance", -1, 1, kLin, uBi},
     {"room", "Room length", 1, 15, kLog, uSec}, {"guard", "Space guard", 0, 1, kLin, uPct}, {"mix", "Dry/Wet", 0, 1, kLin, uPct},
     {"volume", "Volume", 0, 1, kLin, uPct}, {"film", "Film look", 0, 1, kLin, uPct}, {"bypass", "Hear original only", 0, 1, kSwitch, uNone},
     {"source", "Notes from", 0, 2, kChoice, uNone}, {"sustain", "Sustain pedal", 0, 1, kSwitch, uNone},
@@ -37,11 +37,12 @@ inline constexpr Def PLAYER[] = {
     {"reverse", "Reverse", 0, 1, kLin, uPct}, {"feedback", "Feedback", 0, .85, kLin, uPct},
     {"hp", "High-pass", 20, 8000, kLog, uHz}, {"lp", "Low-pass", 60, 18000, kLog, uHz}, {"res", "Resonance", 0, 1, kLin, uPct}, {"lfoRate", "LFO speed", .01, 8, kLog, uRate}, {"lfoDepth", "LFO depth", 0, 3, kLin, uOct},
     {"pan", "Position", -1, 1, kLin, uPan}, {"width", "Width", 0, 1, kLin, uPct}, {"distance", "Distance", 0, 1, kLin, uPct}, {"panRate", "Pan LFO speed", .01, 4, kLog, uRate}, {"panDepth", "Pan LFO depth", 0, 1, kLin, uPct},
-    {"swell", "Swell", .01, 8, kLog, uSec}, {"entry", "Late entry", 0, 4, kLin, uSec}, {"drift", "Come and go", 0, 1, kLin, uPct},
+    {"swell", "Attack", .01, 8, kLog, uSec}, {"entry", "Late entry", 0, 4, kLin, uSec}, {"drift", "Volume drift", 0, 1, kLin, uPct},
     {"wanderTime", "Wander time", .1, 30, kLog, uSec}, {"wanderSync", "Wander sync", 0, 1, kSwitch, uNone}, {"wanderBeat", "Wander time synced", 0, NBEAT - 1, kChoice, uNone}, {"wanderChance", "Wander chance", 0, 1, kLin, uPct},
     {"release", "Release", .1, 10, kLog, uSec},
     {"wanderOrder", "Wander pattern", 0, NORDER - 1, kChoice, uNone},
-    {"place", "Up/Down", 0, 1, kLin, uPct}};      // follows from High-pass and Low-pass, and moves both
+    {"place", "Up/Down", 0, 1, kLin, uPct},      // follows from High-pass and Low-pass, and moves both
+    {"arp", "Arp", 0, 1, kSwitch, uNone}};
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
 enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange };      // first of each group
 enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21, qPlace = 34 };
@@ -129,7 +130,7 @@ template <class F> void toSettings(F&& v, Settings& s) {
         p.on = n() > .5; p.solo = n() > .5; p.level = n(); p.notes = (int)n(); p.octave = (int)n(); p.body = (int)n(); p.amount = n(); p.ring = n(); p.tone = n();
         p.size = n(); p.density = n(); p.delay = n(); p.spray = n(); p.reverse = n(); p.feedback = n(); p.hp = n(); p.lp = n(); p.res = n(); p.lfoRate = n(); p.lfoDepth = n();
         p.pan = n(); p.width = n(); p.distance = n(); p.panRate = n(); p.panDepth = n(); p.swell = n(); p.entry = n(); p.drift = n();
-        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1);
+        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1); n(); p.arp = n() > .5;
     }
 }
 

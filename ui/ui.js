@@ -1,7 +1,8 @@
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const lim = (x, a, b) => Math.min(b, Math.max(a, x)), copy = x => JSON.parse(JSON.stringify(x));
-const TONE = ['#e8503a', '#ec7a3c', '#dda93a', '#b6b35a', '#3fae9a', '#4a9fd0', '#8583ea', '#dc9ccb'];      // labels and meters
-const LIGHT = [['#ff2410', '#c21030'], ['#ff5a18', '#d0102a'], ['#ffb020', '#ff5a28'], ['#c8c048', '#128878'], ['#10b89a', '#e0d060'], ['#1890f0', '#70e8d8'], ['#4a48f0', '#f080d0'], ['#ffa8e0', '#5a78ff']];
+// White light taken apart by a lens: from infrared over red and yellow to white in the middle, and on over cyan and blue to ultraviolet. No green, it stays inside the white.
+const TONE = ['#c4373f', '#ee5a34', '#f59a48', '#f5dc9e', '#c3ebf5', '#63b6f3', '#5f84f4', '#9a70ec'];      // labels and meters
+const LIGHT = [['#f02a14', '#90081c'], ['#ff5c18', '#f02a0c'], ['#ffa840', '#ff6418'], ['#fff0c8', '#ffac4c'], ['#dcfaff', '#50ccff'], ['#50d0ff', '#1488ff'], ['#1c90ff', '#1c50ff'], ['#3c58ff', '#5a1ed0']];
 const col = i => TONE[i];
 const hz = f => f >= 1000 ? (f / 1000).toFixed(f < 9950 ? 1 : 0) + ' kHz' : Math.round(f) + ' Hz';
 const pct = x => Math.round(x * 100) + '%', sec = x => x < 1 ? Math.round(x * 1000) + ' ms' : x.toFixed(1) + ' s', rate = x => x < 1 ? (1 / x).toFixed(x > .1 ? 1 : 0) + ' s' : x.toFixed(1) + ' Hz';
@@ -12,18 +13,18 @@ const BEAT = ['1/16', '1/8T', '1/8', '1/4T', '1/8D', '1/4', '1/4D', '1/2', '1 ba
 const ORDER = { random: 'Random', up: 'Up', down: 'Down', updown: 'Up Down', downup: 'Down Up', converge: 'Converge', diverge: 'Diverge', played: 'Played' };
 // key, label, min, max, default, format, logarithmic?, whole steps?
 const TABS = {
-  Notes: [['notes', 'Follows', NOTES], ['octave', 'Octave', 'step'], ['wanderOrder', 'Pattern', ORDER], ['wanderTime', 'Wander time', 'time'], ['wanderSync', 'Sync', 'sync'], ['wanderChance', 'Chance', 0, 1, .75, pct]],
+  Notes: [['notes', 'Follows', NOTES], ['octave', 'Octave', 'step'], ['arp', 'Arp', 'arp'], ['wanderOrder', 'Pattern', ORDER], ['wanderTime', 'Time', 'time'], ['wanderSync', 'Sync', 'sync'], ['wanderChance', 'Chance', 0, 1, .75, pct]],
   Character: [['body', 'Resonant body', BODY], ['amount', 'Amount', 0, 1, .6, pct], ['ring', 'Ring', .1, 10, 1.5, sec, 1], ['tone', 'Brightness', 0, 1, .5, pct]],
   Grains: [['size', 'Size', 20, 1000, 220, x => Math.round(x) + ' ms', 1], ['density', 'Overlap', 1, 8, 4, x => x.toFixed(1) + '×'], ['delay', 'Delay', 0, 3, .1, sec], ['spray', 'Scatter', 0, 2, .15, sec], ['reverse', 'Reverse', 0, 1, 0, pct], ['feedback', 'Feedback', 0, .85, 0, pct]],
   Filter: [['hp', 'High-pass', 20, 8000, 40, hz, 1], ['lp', 'Low-pass', 60, 18000, 6000, hz, 1], ['res', 'Resonance', 0, 1, .1, pct], ['lfoRate', 'LFO speed', .01, 8, .1, rate, 1], ['lfoDepth', 'LFO depth', 0, 3, .3, x => x.toFixed(1) + ' oct']],
   Space: [['pan', 'Position', -1, 1, 0, panTxt], ['width', 'Width', 0, 1, .4, pct], ['distance', 'Distance', 0, 1, .35, pct], ['panRate', 'Pan LFO speed', .01, 4, .06, rate, 1], ['panDepth', 'Pan LFO depth', 0, 1, 0, pct]],
-  Timing: [['swell', 'Swell', .01, 8, 1, sec, 1], ['entry', 'Late entry', 0, 4, 0, sec], ['release', 'Release', .1, 10, 4, sec, 1], ['drift', 'Come and go', 0, 1, .2, pct]],
+  Timing: [['entry', 'Late entry', 0, 4, 0, sec], ['swell', 'Attack', .01, 8, 1, sec, 1], ['release', 'Release', .1, 10, 4, sec, 1], ['drift', 'Volume drift', 0, 1, .2, pct]],
 };
 const EXTRA = {};      // tabs that are not about players: name -> function that fills the space below
-const WTIME = [['wanderTime', 'Wander time', .1, 30, 4, sec, 1], ['wanderBeat', 'Wander time', 0, 11, 8, v => BEAT[v], 0, 1]];      // free, synced
-const MAC = [['alien', 'Alien', -1, 1, 0, bi], ['motion', 'Motion', -1, 1, 0, bi], ['swell', 'Swell', -1, 1, 0, bi], ['distance', 'Distance', -1, 1, 0, bi],
+const WTIME = [['wanderTime', 'Time', .1, 30, 4, sec, 1], ['wanderBeat', 'Time', 0, 11, 8, v => BEAT[v], 0, 1]];      // free, synced
+const MAC = [['alien', 'Alien', -1, 1, 0, bi], ['motion', 'Motion', -1, 1, 0, bi], ['swell', 'Attack', -1, 1, 0, bi], ['distance', 'Distance', -1, 1, 0, bi],
   ['room', 'Room length', 1, 15, 5, sec, 1], ['guard', 'Space guard', 0, 1, .7, pct], ['mix', 'Dry/Wet', 0, 1, 1, pct], ['volume', 'Volume', 0, 1, .8, pct]];
-const MAC_HELP = { alien: 'From recognisable instrument to unknown one. Moves all players, each by a different amount.', motion: 'Scales every LFO and how much players come and go.', swell: 'Makes all entries slower or faster.', distance: 'Moves the whole orchestra closer or further away.', room: 'How long the shared room rings.', guard: 'Turns players down only where they collide in pitch range and stereo position.', mix: 'From only the original sound (0%) to only the orchestra (100%).', volume: 'Output volume.' };
+const MAC_HELP = { alien: 'From recognisable instrument to unknown one. Moves all players, each by a different amount.', motion: 'Scales every LFO and the volume drift.', swell: 'Makes all players fade in slower or faster.', distance: 'Moves the whole orchestra closer or further away.', room: 'How long the shared room rings.', guard: 'Turns players down only where they collide in pitch range and stereo position.', mix: 'From only the original sound (0%) to only the orchestra (100%).', volume: 'Output volume.' };
 const FILM = .8;      // strength of the film look
 
 let S = copy(PRESETS['Full orchestra']), tab = 'Notes', sel = 0, hov = -1, rep = null, dirty = true, presetName = 'Full orchestra';
@@ -76,13 +77,14 @@ function buildRows() {
     so.setAttribute('aria-pressed', p.solo); so.onclick = () => { p.solo = !p.solo; so.setAttribute('aria-pressed', p.solo); changed(); }; os.append(on, so);
     const mkKnob = d => { const o = knob(d, () => p[d[0]], (v, all) => { if (all) { const dv = d[6] ? v / p[d[0]] : v - p[d[0]]; S.players.forEach(q => q[d[0]] = lim(d[6] ? q[d[0]] * dv : q[d[0]] + dv, d[2], d[3])); painters.forEach(f => f()); } else p[d[0]] = v; }, col(i), 30, () => (PRESETS[presetName] || PRESETS['Full orchestra']).players[i][d[0]]); o.k.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); o.k.title = 'Shift-drag to move all players. Double-click to reset.'; painters.push(o.draw); const w = el('div', 'kn'); w.append(o.k, o.out); return w; };
     const lv = el('div', 'lv'), mt = el('div', 'mt'), bar = el('i'); bar.style.background = col(i); mt.append(bar); meters.push(bar); lv.append(mkKnob(['level', 'Level', 0, 1, .7, pct]), mt);
-    const c = el('div', 'ctl ' + tab.toLowerCase()), roams = []; let time; const roam = () => roams.forEach(x => { x.style.visibility = p.notes === 'wander' ? '' : 'hidden'; });      // only a wandering player shows how it wanders
+    const c = el('div', 'ctl ' + tab.toLowerCase()), roams = []; let time, order, arp; const roam = () => { const w = p.notes === 'wander'; roams.forEach(x => { x.style.visibility = w || p.arp ? '' : 'hidden'; }); if (order) order.style.visibility = w ? '' : 'hidden'; if (arp) arp(w); };      // only a player that takes steps shows when, only a wandering one in which order
     for (const d of TABS[tab]) {
-      if (typeof d[2] === 'object') { const s = el('select'); s.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); for (const k in d[2]) s.append(new Option(d[2][k], k)); s.value = p[d[0]]; s.onchange = () => { p[d[0]] = s.value; nm.textContent = nameOf(p); roam(); changed(); }; if (d[0] === 'wanderOrder') { roams.push(s); s.title = 'The order in which this player goes through the chord. Converge: from the outer notes inwards. Diverge: from the middle outwards. Played: as you pressed the keys'; } c.append(s); }
-      else if (d[2] === 'time') { const w = el('div'), k = WTIME.map(mkKnob); w.title = 'How long this player stays on a note before it may move on'; w.append(...k); w.show = () => k.forEach((x, j) => { x.hidden = j !== +p.wanderSync; }); w.show(); time = w; roams.push(w); c.append(w); }
-      else if (d[2] === 'sync') { const b = el('button', 'sync'), f = () => { b.textContent = p.wanderSync ? 'Synced' : 'Free'; b.setAttribute('aria-pressed', !!p.wanderSync); }; b.setAttribute('aria-label', `Player ${i + 1} wander time follows the tempo`); b.title = 'Free: seconds, a little different each time. Synced: note lengths, exactly on the beat'; b.onclick = () => { p.wanderSync = p.wanderSync ? 0 : 1; f(); time.show(); changed(); }; f(); roams.push(b); c.append(b); }
+      if (typeof d[2] === 'object') { const s = el('select'); s.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); for (const k in d[2]) s.append(new Option(d[2][k], k)); s.value = p[d[0]]; s.onchange = () => { p[d[0]] = s.value; nm.textContent = nameOf(p); roam(); changed(); }; if (d[0] === 'wanderOrder') { order = s; s.title = 'The order in which this player goes through the chord. Converge: from the outer notes inwards. Diverge: from the middle outwards. Played: as you pressed the keys'; } c.append(s); }
+      else if (d[2] === 'time') { const w = el('div'), k = WTIME.map(mkKnob); w.title = 'The time from one step to the next'; w.append(...k); w.show = () => k.forEach((x, j) => { x.hidden = j !== +p.wanderSync; }); w.show(); time = w; roams.push(w); c.append(w); }
+      else if (d[2] === 'arp') { const b = el('button', 'sync'); b.setAttribute('aria-label', `Player ${i + 1} arp`); arp = w => { b.disabled = w; b.textContent = w || p.arp ? 'On' : 'Off'; b.setAttribute('aria-pressed', !!(w || p.arp)); b.title = w ? 'A wandering player always moves from note to note' : 'Plays the same note or chord again and again. Attack and Release in the Timing tab shape each one'; }; b.onclick = () => { p.arp = p.arp ? 0 : 1; roam(); changed(); }; c.append(b); }
+      else if (d[2] === 'sync') { const b = el('button', 'sync'), f = () => { b.textContent = p.wanderSync ? 'Synced' : 'Free'; b.setAttribute('aria-pressed', !!p.wanderSync); }; b.setAttribute('aria-label', `Player ${i + 1} steps follow the tempo`); b.title = 'Free: seconds, a little different each time. Synced: note lengths, exactly on the beat'; b.onclick = () => { p.wanderSync = p.wanderSync ? 0 : 1; f(); time.show(); changed(); }; f(); roams.push(b); c.append(b); }
       else if (d[2] === 'step') { const w = el('div', 'step'), a = el('button', '', '−'), b = el('button', '', '+'), t = el('span'); const f = () => { t.textContent = p.octave ? (p.octave > 0 ? '+' : '−') + Math.abs(p.octave) + ' oct' : 'Original'; nm.textContent = nameOf(p); }; a.setAttribute('aria-label', `Player ${i + 1} octave down`); b.setAttribute('aria-label', `Player ${i + 1} octave up`); a.onclick = () => { p.octave = Math.max(-2, p.octave - 1); f(); changed(); }; b.onclick = () => { p.octave = Math.min(2, p.octave + 1); f(); changed(); }; f(); w.append(a, t, b); c.append(w); }
-      else { const w = mkKnob(d); if (d[0] === 'wanderChance') { w.title = 'How likely this player is to move to another note each time'; roams.push(w); } c.append(w); }
+      else { const w = mkKnob(d); if (d[0] === 'wanderChance') { w.title = 'How likely it is that something happens at a step: a wandering player moves on, the others play again'; roams.push(w); } c.append(w); }
     }
     roam();
     r.append(no, nm, os, lv, c); R.append(r);
@@ -133,7 +135,7 @@ $('#rand').onclick = () => { roll();
 const cv = $('#stage'), g = cv.getContext('2d'); let W = 0, H = 0; const F0 = 21, F1 = 18000, BZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000];
 const PX = 62, RT = 62, TOP = 30, BOT = 46, SPAN = () => H - TOP - BOT;      // room around the grid
 const fy = f => H - BOT - SPAN() * Math.log(f / F0) / Math.log(F1 / F0), yf = y => F0 * Math.pow(F1 / F0, (H - BOT - y) / SPAN()), px = x => PX + (W - PX - RT) * (x + 1) / 2, xp = x => (x - PX) / (W - PX - RT) * 2 - 1;
-const box = (i, live) => { const p = S.players[i], q = live && rep && playing ? rep.players[i] : null, c = px(q ? q.pan : p.pan), hw = 13 + p.width * (W - PX) * .3; return { c, l: c - hw, r: c + hw, t: fy(Math.max(q ? q.lp : p.lp, p.hp * 1.05)), b: fy(p.hp), hw }; };
+const box = (i, live) => { const p = S.players[i], q = live && rep && playing && !rep.rest ? rep.players[i] : null, c = px(q ? q.pan : p.pan), hw = 13 + p.width * (W - PX) * .3; return { c, l: c - hw, r: c + hw, t: fy(Math.max(q ? q.lp : p.lp, p.hp * 1.05)), b: fy(p.hp), hw }; };
 // Every picture costs the same, so it is drawn only as often as it needs to be: like film, about 30 times a second,
 // faster while something is dragged, slower when nothing sounds. Calm mode: when nobody has touched the plugin for
 // CALM ms, it slows down over EASE ms to 10 pictures a second, and is back at once when the plugin is used.

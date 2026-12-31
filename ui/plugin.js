@@ -9,6 +9,7 @@ S.macros = { ...SOUND, ...S.macros }; tab = 'Sound source';
 S.macros.source = 'auto'; S.macros.sustain = 0; S.macros.latch = 1; playing = true;
 const sent = PAR.map(readP); let srcNow = 'auto', latchNow = 1;
 
+let restSum = 0, restT = 0;
 let nameSent = '', nameT = 0;
 function persist() {
   if (presetName !== nameSent) { nameSent = presetName; nameT = performance.now() + 400; }
@@ -54,7 +55,7 @@ function moved(p) {
 FO.tick = d => {
   if (d.p && d.p.length) {
     let redraw = d.p.length > 60;
-    for (let i = 0; i < d.p.length; i += 2) { const p = PAR[d.p[i]]; if (!p) continue; writeP(p, d.p[i + 1]); sent[d.p[i]] = readP(p); if (ENUM[p[1]] || ['on', 'solo', 'octave', 'bypass', 'wanderSync', 'loop'].includes(p[1])) redraw = true; }
+    for (let i = 0; i < d.p.length; i += 2) { const p = PAR[d.p[i]]; if (!p) continue; writeP(p, d.p[i + 1]); sent[d.p[i]] = readP(p); if (ENUM[p[1]] || ['on', 'solo', 'octave', 'bypass', 'wanderSync', 'arp', 'loop'].includes(p[1])) redraw = true; }
     if (redraw) { const was = dirty; buildAll(); dirty = was; } else { painters.forEach(f => f()); macroPainters.forEach(f => f()); }
     showSource(); moved(d.p);
   }
@@ -62,6 +63,7 @@ FO.tick = d => {
   if (d.name && d.name !== presetName && !dirty && performance.now() > nameT) {      // not while a choice made here is still on its way
     presetName = d.name; showName(); }
   if (d.r) rep = { quiet: d.q, players: Array.from({ length: 8 }, (_, i) => { const a = d.r.slice(i * 22, i * 22 + 22); return { lev: a[0], pan: a[1], lp: a[2], hp: a[3], w: a[4], dist: a[5], E: a.slice(6, 14), db: a.slice(14) }; }) };
+  if (d.r) { const now = performance.now(), s = d.r.reduce((a, x, i) => i % 22 < 3 ? a + x : a, 0); if (s !== restSum) { restSum = s; restT = now; } rep.rest = now - restT > 300; }      // nothing moves at all: the engine rests, or the host has stopped
   if (d.rec) { recording = d.rec; if (tab === 'Sound source') { const was = dirty; buildRows(); dirty = was; } }
   if (d.say) flash(d.say);
   if (d.x) showXl(d.x);

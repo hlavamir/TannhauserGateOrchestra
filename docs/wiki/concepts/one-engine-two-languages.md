@@ -2,10 +2,11 @@
 title: "One engine in two languages"
 type: concept
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 14:11 hlavamir"
 ---
 
 # One engine in two languages
@@ -20,7 +21,7 @@ The [sound engine](../entities/sound-engine.md) began as [ui/dsp.js](../../../ui
 
 ## The check
 
-`tests/compare.sh` runs all [setups](../entities/setups.md) and three rounds of random, extreme settings through both, with chord changes, bends and glides. The difference stays more than 130 dB below the signal. That is rounding, nothing more.
+`tests/compare.sh` runs all [setups](../entities/setups.md) and three rounds of random, extreme settings through both, with chord changes, bends and glides. The difference stays more than 110 dB below the signal. That is rounding, nothing more.
 
 The random rounds find what the setups don't. They showed, for example, that resonators above the highest usable frequency kept their old state in one version and not in the other, which only mattered once a bend brought them back down.
 
