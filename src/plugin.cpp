@@ -2,13 +2,11 @@
 #include "xl3.h"
 #include "view.h"
 #include "platform.h"
+#include "denormals.h"
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "public.sdk/source/main/pluginfactory.h"
-#if defined(__SSE__) || defined(_M_X64)
-#include <immintrin.h>
-#endif
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -16,14 +14,6 @@ using namespace Steinberg::Vst;
 namespace fo {
 
 namespace {
-struct FlushDenormals {                  // tiny numbers in the ringing tails would otherwise cost a lot of CPU
-#if defined(__aarch64__)
-    uint64_t old; FlushDenormals() { __asm__ volatile("mrs %0, fpcr" : "=r"(old)); uint64_t n = old | (1ull << 24); __asm__ volatile("msr fpcr, %0" : : "r"(n)); } ~FlushDenormals() { __asm__ volatile("msr fpcr, %0" : : "r"(old)); }
-#elif defined(__SSE__) || defined(_M_X64)
-    unsigned old; FlushDenormals() : old(_mm_getcsr()) { _mm_setcsr(old | 0x8040); } ~FlushDenormals() { _mm_setcsr(old); }
-#endif
-};
-
 class Param : public Parameter {         // a row of the table in params.h
   public:
     Param(int ix, UnitID unit) : d(def(ix)) {
