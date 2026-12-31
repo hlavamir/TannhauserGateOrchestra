@@ -31,7 +31,7 @@ They are not the LFOs every [player](player.md) has for its filter, position and
 
 The sources stand in the row under the keys. Dragging one onto a knob gives it one of the two places there. Dragging its label up or down sets how far it moves the knob, from -100% to 100% of the knob's whole way. Pulled out sideways it can be dropped on another knob, or anywhere else to remove it. Delete removes the selected one.
 
-Around the knob, one ring per place shows the range, and a dot where it is right now. The first ring starts where the knob stands. The second starts where the first one is at that moment, so its dot is the value the sound really has.
+Around the knob, one ring per place shows the range, and its bright part reaches to where it is right now. The first ring starts where the knob stands. The second starts where the first one is at that moment, so the end of its bright part is the value the sound really has.
 
 Two places are enough for most sounds and still readable at the size of a player's row. Free places only show while something is being dragged, so a window without modulation looks as quiet as before.
 

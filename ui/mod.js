@@ -85,12 +85,11 @@ addEventListener('pointerup', () => setTimeout(() => { if (ghost) letGo(); })); 
 // ---------- the rings: the first from where the knob stands, the second from where the first one is right now ----------
 function drawRing(K, m) {
   const n = K.o.at(), v = m.map(s => s ? s.amt * srcNowV[s.src] : 0), key = [n, ...v, ...m.map(s => s ? s.src + ' ' + s.amt + bothWays(s.src) : '')].map(x => typeof x === 'number' ? x.toFixed(3) : x).join() + SHARP; if (key === K.seen) return; K.seen = key;
-  const big = K.size > 40, pad = big ? 11 : 7, full = K.size + pad * 2, R0 = K.size / 2 - 1.5, gap = big ? 4.2 : 2.9, A = .75 * Math.PI, W = 1.5 * Math.PI, c = full / 2, a = x => A + W * lim(x, 0, 1);
+  const big = K.size > 40, pad = big ? 11 : 7, full = K.size + pad * 2, R0 = K.size / 2 - 1.5, near = big ? 3.4 : 2.6, gap = big ? 3.9 : 2.9, A = .75 * Math.PI, W = 1.5 * Math.PI, c = full / 2, a = x => A + W * lim(x, 0, 1);
   if (!K.ring) { K.ring = el('canvas', 'ring'); K.ring.style.cssText = `left:${-pad}px;top:${-pad}px;width:${full}px;height:${full}px`; K.c.append(K.ring); } if (K.ring.width !== full * SHARP) K.ring.width = K.ring.height = full * SHARP;
   const g = K.ring.getContext('2d'); g.setTransform(SHARP, 0, 0, SHARP, 0, 0); g.clearRect(0, 0, full, full); let from = n;
-  m.forEach((s, p) => { if (!s) return; const R = R0 + gap * (p + 1), lo = bothWays(s.src) ? from - Math.abs(s.amt) : Math.min(from, from + s.amt), hi = bothWays(s.src) ? from + Math.abs(s.amt) : Math.max(from, from + s.amt), to = from + v[p], arc = (x, y) => { g.beginPath(); g.arc(c, c, R, a(x), a(y) + .001); g.stroke(); };
-    g.lineWidth = big ? 2.2 : 1.7; g.strokeStyle = '#e6dfce1a'; arc(0, 1); g.strokeStyle = SRC[s.src][1]; g.globalAlpha = .42; arc(lo, hi); g.globalAlpha = 1; arc(Math.min(from, to), Math.max(from, to));
-    g.fillStyle = '#fff8e6'; g.beginPath(); g.arc(c + Math.cos(a(to)) * R, c + Math.sin(a(to)) * R, big ? 2 : 1.5, 0, 7); g.fill(); from = lim(to, 0, 1); });
+  m.forEach((s, p) => { if (!s) return; const R = R0 + near + gap * p, lo = bothWays(s.src) ? from - Math.abs(s.amt) : Math.min(from, from + s.amt), hi = bothWays(s.src) ? from + Math.abs(s.amt) : Math.max(from, from + s.amt), to = from + v[p], arc = (x, y) => { g.beginPath(); g.arc(c, c, R, a(x), a(y) + .001); g.stroke(); };
+    g.lineWidth = big ? 3 : 2.2; g.strokeStyle = '#e6dfce1a'; arc(0, 1); g.strokeStyle = SRC[s.src][1]; g.globalAlpha = .3; arc(lo, hi); g.globalAlpha = 1; arc(Math.min(from, to), Math.max(from, to)); from = lim(to, 0, 1); });
 }
 const chips = SRC.map((_, i) => chip(i)); $('#chips').append(...chips); let views = [];
 eachFrame = () => {
