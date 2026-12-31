@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 if(NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE Release)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)      # remembered, or the next run on Windows would find "Debug"
 endif()
 file(STRINGS VERSION VERSION_TEXT)
 project(TannhauserGateOrchestra VERSION ${VERSION_TEXT} LANGUAGES C CXX)
