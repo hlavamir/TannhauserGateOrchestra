@@ -26,6 +26,7 @@ else()      # the C++ library goes into the plugin, so nobody has to install it 
   add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)
 endif()
 set(VST3SDK ${CMAKE_SOURCE_DIR}/../vst3sdk CACHE PATH "Steinberg VST3 SDK")
+set(WEBVIEW2SDK ${CMAKE_SOURCE_DIR}/../webview2sdk CACHE PATH "Microsoft's WebView2 SDK, an unpacked NuGet package. Windows only")
 set(P ${VST3SDK}/public.sdk/source)
 
 file(GLOB BASE ${VST3SDK}/base/source/*.cpp ${VST3SDK}/base/thread/source/*.cpp ${VST3SDK}/pluginterfaces/base/*.cpp)
@@ -62,7 +63,9 @@ if(WIN32)
   set_source_files_properties(src/plugin.cpp ${OWN_SRC} PROPERTIES COMPILE_OPTIONS "${OURS}")
   # Media Foundation is only loaded when a recording is, because some editions of Windows come without it
   set(MEDIA mfplat mfreadwrite mfuuid ole32 delayimp "-DELAYLOAD:mfplat.dll" "-DELAYLOAD:mfreadwrite.dll")
-  target_link_libraries(plugin PRIVATE sdk user32 ${MEDIA})
+  # The loader of the web view goes into the plugin. The web view itself is part of Windows 11
+  target_include_directories(plugin SYSTEM PRIVATE ${WEBVIEW2SDK}/build/native/include)
+  target_link_libraries(plugin PRIVATE sdk user32 gdi32 shell32 advapi32 version shlwapi dwmapi ${WEBVIEW2SDK}/build/native/x64/WebView2LoaderStatic.lib ${MEDIA})
   set_target_properties(plugin PROPERTIES PREFIX "" SUFFIX .vst3 LINK_DEPENDS ${UI}.stamp OUTPUT_NAME "Tannhauser Gate Orchestra" LIBRARY_OUTPUT_DIRECTORY "${BUNDLE}/Contents/x86_64-win")
   add_custom_command(TARGET plugin POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${BUNDLE}/Contents/Resources"
@@ -100,6 +103,9 @@ if(WIN32)
   add_executable(wintest EXCLUDE_FROM_ALL tests/win.cpp src/sample_win.cpp)
   set_source_files_properties(tests/win.cpp PROPERTIES COMPILE_OPTIONS "${OURS}")
   target_link_libraries(wintest PRIVATE hosting user32 mf ${MEDIA})
+  add_executable(windowtest EXCLUDE_FROM_ALL tests/window.cpp)
+  set_source_files_properties(tests/window.cpp PROPERTIES COMPILE_OPTIONS "${OURS}")
+  target_link_libraries(windowtest PRIVATE hosting user32 gdi32 winhttp crypt32 psapi)
 endif()
 add_executable(plainhost EXCLUDE_FROM_ALL tests/host.cpp)      # the tests that need no window
 target_link_libraries(plainhost PRIVATE hosting)
