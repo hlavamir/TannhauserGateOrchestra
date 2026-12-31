@@ -2,6 +2,11 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 9. [Feature] Modulation: four LFOs and the wheel
+
+**Closed:** 2026-12-31. Released with 1.9.1.
+Four LFOs and the modulation wheel can be dragged onto almost every knob, two per knob, with rings that show range and value. See [modulation](../wiki/entities/modulation.md).
+
 ### 8. [Feature] Half the delay
 
 **Closed:** 2026-12-31. Released with 1.8.3.
