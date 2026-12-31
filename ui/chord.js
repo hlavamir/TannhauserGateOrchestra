@@ -24,5 +24,5 @@ function readChord(notes) {
   if (pcs.length < 2) return { name: '', code: '' };
   read(pcs, 0); if (!best && pcs.length > 3) read(pcs.filter(n => n !== low), 1);      // a chord over a bass note of its own
   if (!best) return { name: '', code: '' };
-  const root = ROOTS[best.c.minor ? 1 : 0][best.r]; return { name: root + best.c.name + (best.r === low || best.c.name === '5' ? '' : '/' + spell(root, (low - best.r + 12) % 12)), code: camelot(best.r, best.c.side) };
+  const root = ROOTS[best.c.minor ? 1 : 0][best.r]; return { name: root + best.c.name + (best.r === low || best.c.name === '5' ? '' : '/' + spell(root, (low - best.r + 12) % 12)), code: camelot(best.r, best.c.side), root: best.r, of: root };
 }

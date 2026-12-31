@@ -7,7 +7,7 @@ const once = (h, m, s) => { if (h.split(m).length !== 2) throw Error(`${m} must 
 let h = rd('shell.html');
 h = once(h, '<!--@@FOOT@@-->\n', rd(web ? 'foot-web.html' : 'foot-plugin.html'));
 h = once(h, '<!--@@WORKLET@@-->\n', web ? once(rd('worklet.html'), '//@@DSP@@', rd('dsp.js')) : '');
-h = once(h, '//@@SCRIPTS@@\n', [rd('presets.js'), web ? rd('detect.js') : '', rd('chord.js'), rd('ui.js'), rd('film.js'), web ? '' : rd('source.js'), rd(web ? 'web.js' : 'plugin.js')].join('\n'));
+h = once(h, '//@@SCRIPTS@@\n', [rd('presets.js'), web ? rd('detect.js') : '', rd('chord.js'), rd('tonnetz.js'), rd('ui.js'), rd('film.js'), web ? '' : rd('source.js'), rd(web ? 'web.js' : 'plugin.js')].join('\n'));
 const put = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== s) fs.writeFileSync(f, s); };
 put(out, h);
 if (gen) {

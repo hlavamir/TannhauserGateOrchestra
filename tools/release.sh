@@ -27,7 +27,7 @@ fi
 undo() { git checkout -q -- VERSION CHANGELOG.md; die "$1 Nothing was published."; }
 tests/run.sh > build/release.log 2>&1 || { grep -E "FAIL|error" build/release.log; undo "The checks failed (build/release.log)."; }
 N="Tannhauser Gate Orchestra"; D="build/release/$N $NEW"; Z="build/release/Tannhauser-Gate-Orchestra-$NEW-macOS.zip"
-rm -rf "$D" "$Z"; mkdir -p "$D" && cp -R "build/mac/$N.vst3" "$D/" && cp LICENSE THIRD-PARTY.md "$D/" && cp docs/INSTALL.txt "$D/Install.txt" || undo "Could not collect the files."
+rm -rf "$D" "$Z"; mkdir -p "$D" && cp -R "build/mac/$N.vst3" "$D/" && cp LICENSE THIRD-PARTY.md "$D/" && cp docs/INSTALL.txt "$D/Install.txt" && tools/rack.py check "racks/$N.adg" && cp "racks/$N.adg" "$D/" || undo "Could not collect the files."
 [ "$(plutil -extract CFBundleShortVersionString raw "$D/$N.vst3/Contents/Info.plist")" = "$NEW" ] || undo "The plugin does not carry version $NEW."
 ditto -c -k --norsrc --noextattr --keepParent "$D" "$Z" || undo "Could not make the zip."
 # the zip as somebody else would open it

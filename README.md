@@ -18,11 +18,13 @@ A free VST3 instrument for macOS that turns one sound into an orchestra from the
 
 4. Restart your music software and put the plugin on a MIDI track.
 
+In Ableton Live 12 you can also use the Instrument Rack from the zip, `Tannhauser Gate Orchestra.adg`. It has the eight main knobs on its macros.
+
 It was made for and tried in Ableton Live 12. Other VST3 hosts should work, but nobody has tested them yet.
 
 ## Play
 
-Choose a setup at the top right, play a chord and hold it. The players enter one after another.
+Choose a setup at the top, play a chord and hold it. The players enter one after another.
 
 The first tab, **Sound source**, decides what the players work with:
 
@@ -34,7 +36,9 @@ The **pitch wheel** bends the sound and all players with it. **Pitch bend**, at 
 
 Under the keys you see the name of the chord the players follow and its Camelot code, for example Cm 5A. The code stands for the key that has this chord as its home. Chords that are neither major nor minor, such as sus4, have none.
 
-**Latch**, in the same row, keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
+The map on the right is a **Tonnetz**. On it, chords are triangles, and the one you play lights up. Triangles that share a side share two notes, so the names around your chord are good candidates for the next one. The view follows you as you play.
+
+**Latch**, in the same row as the chord name, keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
 
 ## Shape the players
 
@@ -42,7 +46,7 @@ The picture shows where every player sits, from left to right and from low to hi
 
 ![The Notes tab](docs/notes.jpg)
 
-The tabs below set each player's notes, character, grains, filter, space and timing. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself.
+The tabs on the left set each player's notes, character, grains, filter, space and timing. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself.
 
 A wandering player works like an arpeggiator. **Pattern** sets the order: Random, Up, Down, Up Down, Down Up, Converge (from the outer notes inwards), Diverge (from the middle outwards) or Played (as you pressed the keys). Switch **Sync** on to move exactly on the beat, and set **Chance** to 100% to take every step.
 
@@ -77,7 +81,7 @@ Your music software sees 48 controls, in this order:
 | 33-40 | Solo players 1-8 |
 | 41-48 | Players 1-8 on or off |
 
-Automate them, or map any controller to them in your music software. All other settings are changed in the plugin window and saved with your song.
+Automate them, or map any controller to them in your music software. In Ableton Live they appear in the device by themselves, and controllers that follow the selected device reach them without any mapping. All other settings are changed in the plugin window and saved with your song.
 
 ## Good to know
 

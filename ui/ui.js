@@ -33,7 +33,7 @@ const changed = () => { dirty = true; };
 const say = t => { $('#msg').textContent = t; };
 
 // ---------- one fixed layout, scaled to the window ----------
-const LW = 1040, LH = 860; let SCALE = 1, SHARP = 2;      // SHARP: canvas pixels per layout pixel
+const LW = 1360, LH = 765; let SCALE = 1, SHARP = 2;      // SHARP: canvas pixels per layout pixel
 function fit() {
   SCALE = Math.min(innerWidth / LW, innerHeight / LH); $('#app').style.transform = `translate(${Math.max(0, (innerWidth - LW * SCALE) / 2)}px,${Math.max(0, (innerHeight - LH * SCALE) / 2)}px) scale(${SCALE})`;
   const s = Math.min(6, Math.max(1, Math.ceil((devicePixelRatio || 1) * SCALE))); if (s !== SHARP) { SHARP = s; painters.forEach(f => f()); macroPainters.forEach(f => f()); }
@@ -96,7 +96,7 @@ function buildAll() { buildTabs(); buildRows(); buildMacros(); showName(); $('#b
 const LO = 36, HI = 84, keyEl = {};
 let chordT = 0;
 function showChord(n) { chordNow = n; for (const k in keyEl) keyEl[k].classList.toggle('on', n.includes(+k));
-  clearTimeout(chordT); chordT = setTimeout(() => { const c = readChord(chordNow); $('#chord').textContent = c.name; $('#camelot').textContent = c.code; }, 70); }      // fingers never land at the same instant: name the chord once it rests
+  clearTimeout(chordT); chordT = setTimeout(() => { const c = readChord(chordNow); $('#chord').textContent = c.name; $('#camelot').textContent = c.code; netChord(chordNow, c); }, 70); }      // fingers never land at the same instant: name the chord once it rests
 function buildKeys() {
   const K = $('#keys'), whites = []; for (let n = LO; n <= HI; n++) if (![1, 3, 6, 8, 10].includes(n % 12)) whites.push(n);
   const nn = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 1);
@@ -173,6 +173,7 @@ function frame() {
   tagPos = tags;
   { const i = hov >= 0 ? hov : sel, p = S.players[i]; g.textAlign = 'left'; g.fillStyle = '#e6dfce'; g.fillText(`${i + 1}  ${nameOf(p)},  ${hz(p.hp)} to ${hz(p.lp)}`, px(-1) + 10, U - 12); }
   if (worst > 1.5) { g.textAlign = 'right'; g.fillStyle = '#d9a62b'; g.fillText(`Space guard easing overlaps, up to ${worst.toFixed(0)} dB`, px(1) - 10, U - 12); }
+  netDraw($('#net'), d, step);
   if (rep) meters.forEach((m, i) => { const v = lim(loud(i), 0, 1).toFixed(2); if (v !== m.v) { m.v = v; m.style.transform = `scaleX(${v})`; } });
   next();
 }

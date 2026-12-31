@@ -52,6 +52,8 @@ The [wiki](index.md) explains every part and why it is built that way. A good st
 | `src/detect.h` | Hears chords when no MIDI arrives | [Chord listener](wiki/entities/chord-listener.md) |
 | `src/view_mac.mm`, `ui/plugin.js` | The window | [Plugin window](wiki/entities/plugin-window.md) |
 | `ui/ui.js`, `ui/film.js`, `ui/chord.js` | Interface, picture, chord names | [Visualizer](wiki/entities/visualizer.md), [chord display](wiki/entities/chord-display.md) |
+| `ui/tonnetz.js` | The map of the chord | [Tonnetz](wiki/entities/tonnetz.md) |
+| `racks/`, `tools/rack.py` | The Instrument Rack for Live, and its check | [Host parameters](wiki/entities/host-parameters.md) |
 | `ui/web.js`, `ui/detect.js` | Only for the browser version | [One engine in two languages](wiki/concepts/one-engine-two-languages.md) |
 
 When you change something:

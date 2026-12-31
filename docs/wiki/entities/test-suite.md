@@ -7,6 +7,7 @@ schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
+  - "2026-12-31 12:26 hlavamir"
 ---
 
 # Test suite
@@ -26,6 +27,7 @@ Commands are in [DEVELOPMENT.md](../../DEVELOPMENT.md#commands). This page says 
 | `host source` | Synth and sampler, saved recordings |
 | `host bend` | Pitch bend and glide, measured in cents |
 | `host wander` | Does a wandering player move on the beat, and in the right order? |
+| `tonnetz` | Does every chord get the closest place on the map, and does the camera take the short way? |
 | `clicks` and `fluid` | Are there clicks? Do chord changes and short gaps stay continuous? |
 | `compare` | Do the C++ and the JavaScript engine give the same samples? |
 | `host old` | Do songs from an older version open and sound the same? |

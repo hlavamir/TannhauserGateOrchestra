@@ -2,10 +2,11 @@
 title: "Chord display"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2026-12-31 12:26 hlavamir"
 ---
 
 # Chord display
@@ -27,6 +28,8 @@ The name appears 70 ms after the notes have come to rest, because fingers never 
 The Camelot wheel numbers the keys around the circle of fifths: 8B is C major, 9B is G major, 8A is A minor. Neighbours mix well, which is why DJs use it.
 
 The codes stand for **keys, not chords**. The display shows the code of the key that has this chord as its home. That is not necessarily the key of the song. Chords without a plain major or minor triad (sus, dim, aug, bare fifths) have none.
+
+The [Tonnetz](tonnetz.md) shows the same chord as a shape.
 
 ## In the code
 

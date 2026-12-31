@@ -6,6 +6,7 @@ modified: 2026-12-31
 schema_version: "1.4.0"
 history:
   - "2026-12-31 11:37 hlavamir"
+  - "2026-12-31 12:26 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -43,10 +44,15 @@ When the host moves one player, the window selects that player. It stays with it
 
 `hosted`, `placeOf` and `moveTo` in [src/params.h](../../../src/params.h), `Plugin::setParamNormalized` and `Plugin::process` in [src/plugin.cpp](../../../src/plugin.cpp), `moved` in [ui/plugin.js](../../../ui/plugin.js).
 
+## In Ableton Live
+
+Tried in Live 12 on 2026-12-31: the panel fills by itself with all 48, a Launch Control XL 3 in its DAW mode moves the selected device with its two upper rows of encoders and shows the names, and Live notices when a setting outside the list has changed.
+
+A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the eight main knobs on its macros. [tools/rack.py](../../../tools/rack.py) names the macros and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some.
+
 ## Open questions
 
 - Does Live count the two entries for pedal and wheel towards its 64? It matters once 16 more are added.
-- Does Live notice that a song has changed when only a parameter outside the list was moved?
 
 ## History
 

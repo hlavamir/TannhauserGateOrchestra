@@ -281,7 +281,9 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     std::vector<int> h; int32 c = 0; if (r.readInt32(c) && c >= 0 && c <= 128) for (int32 i = 0; i < c; i++) { int32 k; if (r.readInt32(k)) h.push_back(k); }
     uint64_t l[2] = {}; for (int k : h) if (k >= 0 && k < 128) l[k / 64] |= 1ull << (k % 64);
     latch[0] = l[0]; latch[1] = l[1];
-    int32 w = 0, hh = 0; if (r.readInt32(w) && r.readInt32(hh) && w > 0 && w < 8000 && hh > 0 && hh < 8000) { uiW = std::min(UI_MAX_W, std::max(UI_MIN_W, std::min(w, (int32)(hh * 1.3 + 1)))); uiH = heightFor(uiW); }
+    int32 w = 0, hh = 0; if (r.readInt32(w) && r.readInt32(hh) && w > 0 && w < 8000 && hh > 0 && hh < 8000) { 
+        if (w < hh * 1.5) { w = std::min(w, (int32)(hh * 1.3 + 1)); w = std::min((int32)std::lround(w * UI_W / 1040.), std::max(w, (int32)UI_W)); }      // up to 1.7 the window was narrower: keep the size of its contents
+        uiW = std::min(UI_MAX_W, std::max(UI_MIN_W, std::min(w, (int32)(hh * 1.8 + 1)))); uiH = heightFor(uiW); }
     { std::string keyboard; int32 panel; if (readText(r, keyboard, 200)) r.readInt32(panel); }      // no longer used, see getState
     len = 0; std::string f; if (r.readInt32(len) && len > 0 && len < 4096) for (int32 i = 0; i < len; i++) { int8 b = 0; if (!r.readInt8(b)) { f.clear(); break; } f += (char)b; }
     if (f != recording().path) loadSample(f, false);

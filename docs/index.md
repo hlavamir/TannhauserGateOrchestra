@@ -14,6 +14,7 @@ How the plugin works and why it is built this way. New here? Start with [the plu
 - [Host parameters and controllers](wiki/entities/host-parameters.md) — what the host can move, and why only that
 - [Chord listener](wiki/entities/chord-listener.md) — finds the chord when there is no MIDI
 - [Chord display](wiki/entities/chord-display.md) — chord names and Camelot codes
+- [Tonnetz](wiki/entities/tonnetz.md) — a map in which chords are triangles, with a camera
 - [Setups](wiki/entities/setups.md) — the five orchestras and Surprise me
 - [Parameters and saved state](wiki/entities/parameters-and-saved-state.md) — the table, the format, old songs
 - [Plugin window](wiki/entities/plugin-window.md) — a web page inside the plugin
