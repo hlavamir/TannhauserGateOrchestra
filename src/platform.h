@@ -1,0 +1,9 @@
+// The few things the plugin needs from the system, apart from its window (view.h), audio files (loadAudio in source.h)
+// and the Launch Control (xl3.h). Each system has a file of its own for each of them: *_mac and *_win.
+#pragma once
+
+namespace fo {
+bool onMainThread();
+void runOnMain(void (*f)(void*), void* v);      // some time later, on the thread that also runs the window. Callable from any thread
+double uptime();                                // seconds, from any fixed moment. Never jumps
+}  // namespace fo

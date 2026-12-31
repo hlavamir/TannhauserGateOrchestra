@@ -1,13 +1,12 @@
 #include "plugin.h"
 #include "xl3.h"
 #include "view.h"
+#include "platform.h"
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "public.sdk/source/main/pluginfactory.h"
-#include <dispatch/dispatch.h>
-#include <pthread.h>
-#if defined(__SSE__)
+#if defined(__SSE__) || defined(_M_X64)
 #include <immintrin.h>
 #endif
 
@@ -20,7 +19,7 @@ namespace {
 struct FlushDenormals {                  // tiny numbers in the ringing tails would otherwise cost a lot of CPU
 #if defined(__aarch64__)
     uint64_t old; FlushDenormals() { __asm__ volatile("mrs %0, fpcr" : "=r"(old)); uint64_t n = old | (1ull << 24); __asm__ volatile("msr fpcr, %0" : : "r"(n)); } ~FlushDenormals() { __asm__ volatile("msr fpcr, %0" : : "r"(old)); }
-#elif defined(__SSE__)
+#elif defined(__SSE__) || defined(_M_X64)
     unsigned old; FlushDenormals() : old(_mm_getcsr()) { _mm_setcsr(old | 0x8040); } ~FlushDenormals() { _mm_setcsr(old); }
 #endif
 };
@@ -91,9 +90,9 @@ tresult PLUGIN_API Plugin::setBusArrangements(SpeakerArrangement* in, int32 nIn,
 tresult PLUGIN_API Plugin::setupProcessing(ProcessSetup& s) { return SingleComponentEffect::setupProcessing(s); }
 
 static void onMain(Plugin* p, void (*f)(Plugin*)) {
-    if (pthread_main_np()) { f(p); return; }
+    if (onMainThread()) { f(p); return; }
     struct Job { Plugin* p; void (*f)(Plugin*); }; ((IAudioProcessor*)p)->addRef();
-    dispatch_async_f(dispatch_get_main_queue(), new Job{p, f}, [](void* v) { Job* j = (Job*)v; j->f(j->p); ((IAudioProcessor*)j->p)->release(); delete j; });
+    runOnMain([](void* v) { Job* j = (Job*)v; j->f(j->p); ((IAudioProcessor*)j->p)->release(); delete j; }, new Job{p, f});
 }
 tresult PLUGIN_API Plugin::terminate() { xl3::remove(this); return SingleComponentEffect::terminate(); }
 
@@ -394,7 +393,7 @@ void Plugin::touch(bool d) { touching = d; if (d) return; for (int ix : open) en
 
 void Plugin::turn(int ix, double v) {
     const ParamID id = idOf(ix); const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; if (isPlace(ix) && shaping.load() >> playerOf(ix) & 1) return;      // the mouse has it
-    const double t = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; const auto k = std::find_if(turning.begin(), turning.end(), [&](auto& x) { return x.first == ix; });
+    const double t = uptime(); const auto k = std::find_if(turning.begin(), turning.end(), [&](auto& x) { return x.first == ix; });
     if (k != turning.end()) k->second = t; else if (std::find(open.begin(), open.end(), ix) == open.end()) { beginEdit(id); turning.push_back({ix, t}); }
     setParamNormalized(id, v); if (isPlace(ix)) { put(hp, shown(hp)); put(lp, shown(lp)); } put(ix, toPlain(def(ix), v)); performEdit(id, v);
 }
@@ -408,7 +407,7 @@ void Plugin::hold(const std::vector<int>& notes) {
 Plugin::Recording Plugin::recording() { std::lock_guard<std::mutex> l(nameLock); return rec; }
 
 std::string Plugin::loadSample(const std::string& path, bool byHand) {
-    Recording q; q.path = path; q.name = path.substr(path.find_last_of('/') + 1); std::string say; auto s = std::make_unique<Sample>();
+    Recording q; q.path = path; q.name = path.substr(path.find_last_of("/\\") + 1); std::string say; auto s = std::make_unique<Sample>();
     if (path.empty()) *s = Sample();
     else if (!loadAudio(path, *s, q.cut)) { if (byHand) return q.name + " could not be read as audio."; q.missing = true; *s = Sample(); }      // by hand: keep the one that works
     if (const size_t n = s->l.size()) {

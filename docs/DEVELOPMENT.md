@@ -50,8 +50,9 @@ The [wiki](index.md) explains every part and why it is built that way. A good st
 | `src/params.h`, `ui/presets.js` | Every parameter, and the setups | [Parameters](wiki/entities/parameters-and-saved-state.md), [host parameters](wiki/entities/host-parameters.md), [setups](wiki/entities/setups.md) |
 | `src/plugin.cpp` | The VST3 side: notes, latch, state | [Latch and notes](wiki/concepts/latch-and-note-following.md) |
 | `src/detect.h` | Hears chords when no MIDI arrives | [Chord listener](wiki/entities/chord-listener.md) |
-| `src/view_mac.mm`, `ui/plugin.js` | The window | [Plugin window](wiki/entities/plugin-window.md) |
+| `src/view_mac.mm`, `src/bridge.h`, `src/json.h`, `ui/plugin.js` | The window, and what it and the plugin tell each other | [Plugin window](wiki/entities/plugin-window.md) |
 | `ui/ui.js`, `ui/film.js`, `ui/chord.js` | Interface, picture, chord names | [Visualizer](wiki/entities/visualizer.md), [chord display](wiki/entities/chord-display.md) |
+| `src/platform.h`, files ending in `_mac` and `_win` | What differs between macOS and Windows | [The plugin as a whole](wiki/entities/tannhauser-gate-orchestra.md) |
 | `ui/tonnetz.js` | The map of the chord | [Tonnetz](wiki/entities/tonnetz.md) |
 | `racks/`, `tools/rack.py` | The Instrument Rack for Live, and its check | [Host parameters](wiki/entities/host-parameters.md) |
 | `ui/web.js`, `ui/detect.js` | Only for the browser version | [One engine in two languages](wiki/concepts/one-engine-two-languages.md) |

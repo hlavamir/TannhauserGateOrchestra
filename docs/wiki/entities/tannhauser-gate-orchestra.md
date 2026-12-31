@@ -8,6 +8,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 15:55 hlavamir"
+  - "2026-12-31 19:30 hlavamir"
 ---
 
 # Tannhäuser Gate Orchestra (the plugin)
@@ -58,4 +59,4 @@ Why it is built this way is in [design decisions](../concepts/design-decisions.m
 ## Open questions
 
 - It was made for and tried in Ableton Live 12. How it behaves in other hosts is not known.
-- There is no Windows or Audio Unit version. The engine has nothing in it that is specific to macOS; the window and the reading of audio files do.
+- There is no Audio Unit version, and the one for Windows is being written. Only four things differ between the systems, each in a file of its own: the window, the reading of audio files, the direct connection to a Launch Control, and a few calls to the system in `src/platform.h`. What the page and the plugin tell each other is shared.

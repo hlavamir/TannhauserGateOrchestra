@@ -8,10 +8,3 @@ Decided, not started. In the order they will be built. Highest number used: 9. S
 **Problem:** releases are built on one Mac with `tools/release.sh`.
 **Fix:** a workflow that builds, runs the checks that need no window, and attaches the zip to the release.
 **Done when:** a version tag leads to a finished release without a local build.
-
-### 4. [Feature] Windows version
-
-**Status:** opened 2026-12-31 (hlavamir). After #1 to #3.
-**Problem:** the plugin only runs on macOS.
-**Fix:** write the window (WebView2) and the reading of audio files for Windows, and add it to the build of #3. The rest should carry over.
-**Done when:** it passes the validator, and has been tried in Ableton Live on a Windows computer.

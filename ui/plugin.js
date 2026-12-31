@@ -1,6 +1,6 @@
 // Plugin host: the engine runs in C++. This file only passes parameter changes to it
 // and shows what it reports back.
-const post = m => window.webkit.messageHandlers.fo.postMessage(m);
+const post = m => (window.webkit ? window.webkit.messageHandlers.fo : window.chrome.webview).postMessage(m);      // on a Mac, or on Windows
 const { params: PAR, enums: ENUM, version } = window.FO;      // [player or -1, key] per parameter, in table order, straight from params.h
 const obj = g => g < 0 ? S.macros : S.players[g];
 const readP = ([g, k]) => { const v = k === 'bypass' ? S.bypass : obj(g)[k]; return ENUM[k] ? Math.max(0, ENUM[k].indexOf(v)) : +v; };

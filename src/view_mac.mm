@@ -1,10 +1,9 @@
-// The plugin window: a web view showing ui.html, and the bridge between it and the plugin.
+// The plugin window on macOS: a web view showing ui.html. What the page and the plugin tell each other is in bridge.h.
 #import <Cocoa/Cocoa.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
-#include "plugin.h"
-#include "xl3.h"
+#include "bridge.h"
 #include "view.h"
 
 namespace fo { class View; }
@@ -49,16 +48,15 @@ static NSString* audioIn(id<NSDraggingInfo> d) {
 namespace fo {
 using namespace Steinberg;
 
-class View : public Vst::EditorView {
+class View : public Vst::EditorView, public Bridge {
   public:
-    explicit View(Plugin* p) : EditorView(p), plug(p) { rect = ViewRect(0, 0, p->uiW, p->uiH); std::fill(known, known + NPAR, NAN); }
+    explicit View(Plugin* p) : EditorView(p), Bridge(p) { rect = ViewRect(0, 0, p->uiW, p->uiH); }
     ~View() override { close(); }
 
     tresult PLUGIN_API isPlatformTypeSupported(FIDString t) SMTG_OVERRIDE { return FIDStringsEqual(t, kPlatformTypeNSView) ? kResultTrue : kResultFalse; }
     tresult PLUGIN_API canResize() SMTG_OVERRIDE { return kResultTrue; }
     tresult PLUGIN_API checkSizeConstraint(ViewRect* r) SMTG_OVERRIDE {      // always the same shape: follow the side that was dragged, or the corner
-        const double a = r->getWidth(), b = r->getHeight();
-        const int w = (int)clampd(std::round(b == rect.getHeight() ? a : a == rect.getWidth() ? b * UI_W / UI_H : along(a, b)), UI_MIN_W, UI_MAX_W);
+        const int w = widthFor(r->getWidth(), r->getHeight(), rect.getWidth(), rect.getHeight());
         r->right = r->left + w; r->bottom = r->top + heightFor(w); return kResultTrue;
     }
     tresult PLUGIN_API onSize(ViewRect* r) SMTG_OVERRIDE {
@@ -70,10 +68,7 @@ class View : public Vst::EditorView {
         @autoreleasepool {
             bridge = [ZeysTannhauserGateBridge new]; bridge.view = this;
             WKWebViewConfiguration* c = [WKWebViewConfiguration new]; c.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
-            std::string t = "window.FO={enums:"; t += ENUMS_JSON; t += ",params:[";
-            for (int i = 0; i < NPAR; i++) t += (i ? ",[" : "[") + std::to_string(playerOf(i)) + ",\"" + def(i).key + "\"," + (canMod(i) ? "1]" : "0]");
-            t += "],version:\"" FO_VERSION; if (*FO_TAG) t += " " FO_TAG; t += "\"};";
-            [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:@(t.c_str()) injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
+            [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:@(intro().c_str()) injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
             [c.userContentController addScriptMessageHandler:bridge name:@"fo"];
             page = NSMakeSize(rect.getWidth(), rect.getHeight()); const NSRect all = NSMakeRect(0, 0, page.width, page.height); CGColorRef dark = [NSColor colorWithSRGBRed:.047 green:.047 blue:.051 alpha:1].CGColor;
             root = [[ZeysTannhauserGateRoot alloc] initWithFrame:all]; root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; root.wantsLayer = YES; root.layer.backgroundColor = dark; root.layer.masksToBounds = YES;
@@ -81,7 +76,7 @@ class View : public Vst::EditorView {
             cover = [[NSImageView alloc] initWithFrame:all]; cover.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; cover.imageScaling = NSImageScaleAxesIndependently; cover.hidden = YES; [root addSubview:cover];
             web = [[ZeysTannhauserGateWeb alloc] initWithFrame:all configuration:c]; web.navigationDelegate = bridge;
             @try { [web setValue:@NO forKey:@"drawsBackground"]; } @catch (NSException*) {}      // no white flash while it loads
-            [web registerForDraggedTypes:@[NSPasteboardTypeFileURL]]; __weak ZeysTannhauserGateBridge* b = bridge; web.dropped = ^(NSString* f) { if (b.view) b.view->take(f); };
+            [web registerForDraggedTypes:@[NSPasteboardTypeFileURL]]; __weak ZeysTannhauserGateBridge* b = bridge; web.dropped = ^(NSString* f) { if (b.view) b.view->take(f.fileSystemRepresentation); };
             [box addSubview:web]; root.resized = ^{ if (b.view) b.view->arrange(); };
             [(__bridge NSView*)parent addSubview:root];
             load();
@@ -96,66 +91,32 @@ class View : public Vst::EditorView {
         [web loadHTMLString:h ?: @"<body style='background:#111;color:#ddd;font:14px sans-serif;padding:40px'>The interface file is missing. Install Tannhäuser Gate Orchestra again.</body>" baseURL:nil];
     }
     void loaded() {
-        std::fill(known, known + NPAR, NAN); knownRec = 0; knownMod = 0; [timer invalidate]; __weak ZeysTannhauserGateBridge* b = bridge;
-        timer = [NSTimer timerWithTimeInterval:1. / 30 repeats:YES block:^(NSTimer*) { if (b && b.view) b.view->tick(); }];
-        [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes]; tick();
+        fresh(); [timer invalidate]; __weak ZeysTannhauserGateBridge* b = bridge;
+        timer = [NSTimer timerWithTimeInterval:1. / 30 repeats:YES block:^(NSTimer*) { if (b && b.view) b.view->show(); }];
+        [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes]; show();
     }
-    void tick() {
+    void show() {
         if (!web.window || !(web.window.occlusionState & NSWindowOcclusionStateVisible)) return;
-        @autoreleasepool {
-            NSMutableArray *p = [NSMutableArray new], *r = [NSMutableArray new];
-            for (int i = 0; i < NPAR; i++) { const double v = plug->shown(i); if (!isPlace(i) && !(std::fabs(v - known[i]) < 1e-9)) { known[i] = v; [p addObject:@(i)]; [p addObject:@(v)]; } }
-            for (int i = 0; i < NP * TELE; i++) { const float v = plug->tele(i); [r addObject:@(std::isfinite(v) ? v : 0.f)]; }
-            const auto list = [](const std::vector<int>& v) { NSMutableArray* a = [NSMutableArray new]; for (int k : v) [a addObject:@(k)]; return a; };
-            NSMutableDictionary* d = [@{@"p": p, @"r": r, @"n": list(plug->notesNow()), @"h": list(plug->heldKeys()), @"m": @(plug->midiHere()), @"q": @(plug->inputLevel()), @"l": @(plug->lingering()), @"name": @(plug->setupName().c_str()) ?: @"", @"k": @(plug->storedName().c_str()) ?: @"Setup"} mutableCopy];
-            if (const int k = plug->recordingVersion(); k != knownRec) { knownRec = k; const auto q = plug->recording(); NSMutableArray* a = [NSMutableArray new]; for (float x : q.peaks) [a addObject:@(std::round(x * 1000) / 1000)]; d[@"rec"] = @{@"name": @(q.name.c_str()) ?: @"?", @"path": @(q.path.c_str()) ?: @"?", @"seconds": @(q.seconds), @"missing": @(q.missing), @"peaks": a}; }
-            { NSMutableArray *a = [NSMutableArray new], *b = [NSMutableArray new]; for (int k = 0; k < NSRC; k++) [a addObject:@(plug->sourceNow(k))]; for (int k = 0; k < NLFO; k++) [b addObject:@(plug->turns(k))]; d[@"v"] = a; d[@"y"] = b; }
-            if (const uint32_t k = plug->assignments(); k != knownMod) { knownMod = k; NSMutableArray* a = [NSMutableArray new]; for (auto& x : plug->assigned()) [a addObjectsFromArray:@[@(x.ix), @(x.place), @(x.s.src), @(x.s.amt)]]; d[@"mod"] = a; }
-            if (ticks++ % 30 == 0) unit = xl3::here(); d[@"x"] = @[@(unit), @(plug->panel.load())];
-            if (news) { d[@"say"] = news; news = nil; }
-            NSData* j = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil]; if (!j) return;
-            NSString* s = [[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding];
-            [web evaluateJavaScript:[NSString stringWithFormat:@"window.FO&&FO.tick&&FO.tick(%@);0", s] completionHandler:nil];
-        }
+        @autoreleasepool { if (NSString* s = @(tick().c_str())) [web evaluateJavaScript:s completionHandler:nil]; }
     }
-    void message(NSDictionary* m) {
-        if (![m isKindOfClass:[NSDictionary class]]) return;
-        const auto nums = [](id a) { std::vector<double> v; if ([a isKindOfClass:[NSArray class]]) for (id x in a) if ([x isKindOfClass:[NSNumber class]]) v.push_back([x doubleValue]); return v; };
-        if (m[@"set"]) {
-            const auto v = nums(m[@"set"]); std::vector<std::pair<int, double>> c; for (size_t i = 0; i + 1 < v.size(); i += 2) c.push_back({(int)v[i], v[i + 1]});
-            NSString* n = [m[@"name"] isKindOfClass:[NSString class]] ? m[@"name"] : @""; plug->edit(c, [m[@"bulk"] boolValue], n.UTF8String);
-            for (auto& x : c) if (x.first >= 0 && x.first < NPAR) known[x.first] = plug->shown(x.first);      // the page already shows these
-        }
-        if (m[@"mod"]) {
-            const auto v = nums(m[@"mod"]); std::vector<Plugin::Assigned> c; for (size_t i = 0; i + 3 < v.size(); i += 4) c.push_back({(int)v[i], (int)v[i + 1], {(int32_t)v[i + 2], (float)v[i + 3]}});
-            const bool same = knownMod == plug->assignments(); plug->assign(c, [m[@"all"] boolValue]); if (same) knownMod = plug->assignments();      // the page already shows these
-        }
-        if (m[@"load"]) choose();
-        if (m[@"touch"]) plug->touch([m[@"touch"] boolValue]);
-        if (m[@"store"]) plug->store();
-        if (m[@"restore"]) { const std::string s = plug->restore(); news = @(s.c_str()); }
-        if (m[@"release"]) plug->letGoOfAll();
-        if ([m[@"xl"] isKindOfClass:[NSNumber class]]) plug->setPanel(std::min(16, std::max(0, [m[@"xl"] intValue])));
-        if (m[@"held"]) { std::vector<int> k; for (double x : nums(m[@"held"])) k.push_back((int)x); plug->hold(k); }
-        if ([m[@"grip"] isKindOfClass:[NSNumber class]]) grip([m[@"grip"] intValue]);
-        const auto s = nums(m[@"size"]); if (s.size() == 1) ask(s[0]);
+    void posted(id m) {
+        if (![NSJSONSerialization isValidJSONObject:m]) return;
+        NSData* d = [NSJSONSerialization dataWithJSONObject:m options:0 error:nil]; if (d) message(std::string((const char*)d.bytes, d.length));
     }
 
     // ---- recordings ----
-    void take(NSString* path) { const std::string s = plug->loadSample(path.fileSystemRepresentation, true); news = @(s.c_str()); }
-    void choose() {
+    void choose() override {
         NSOpenPanel* o = [NSOpenPanel openPanel]; o.allowedContentTypes = @[UTTypeAudio]; o.message = @"Choose a recording for the sampler"; o.prompt = @"Load"; __weak ZeysTannhauserGateBridge* b = bridge;
         const std::string old = plug->recording().path; if (!old.empty()) if (NSString* f = @(old.c_str())) o.directoryURL = [NSURL fileURLWithPath:f.stringByDeletingLastPathComponent];
-        [o beginWithCompletionHandler:^(NSModalResponse r) { if (r == NSModalResponseOK && o.URL && b.view) b.view->take(o.URL.path); }];
+        [o beginWithCompletionHandler:^(NSModalResponse r) { if (r == NSModalResponseOK && o.URL && b.view) b.view->take(o.URL.path.fileSystemRepresentation); }];
     }
 
     // ---- size ----
     // The page draws in another process, always some frames behind the window. So while the size changes, the
     // finished picture is stretched with the window (box), and the page is only laid out anew once the size
     // rests. A still picture (cover) hides the moment in which it does so.
-    static double along(double w, double h) { return UI_W * (w * UI_W + h * UI_H) / (UI_W * (double)UI_W + UI_H * (double)UI_H); }      // nearest width on the line of fixed shape
-    void ask(double width) { const int w = (int)clampd(std::round(width), UI_MIN_W, UI_MAX_W); ViewRect r(0, 0, w, heightFor(w)); if (plugFrame && (w != rect.getWidth() || r.getHeight() != rect.getHeight())) plugFrame->resizeView(this, &r); }
-    void grip(int k) {
+    void ask(double width) override { const int w = widthFor(width); ViewRect r(0, 0, w, heightFor(w)); if (plugFrame && (w != rect.getWidth() || r.getHeight() != rect.getHeight())) plugFrame->resizeView(this, &r); }
+    void grip(int k) override {
         const NSPoint m = NSEvent.mouseLocation;
         if (k == 1) { from = m; fromW = rect.getWidth(); gripping = true; }
         else if (gripping) { ask(fromW + along(m.x - from.x, from.y - m.y)); if (!k) { gripping = false; rest(.02); } }
@@ -191,17 +152,15 @@ class View : public Vst::EditorView {
         plug->touch(false); [timer invalidate]; timer = nil; bridge.view = nullptr; web.navigationDelegate = nil; web.dropped = nil; [web stopLoading];
         [web.configuration.userContentController removeScriptMessageHandlerForName:@"fo"]; [quiet invalidate]; quiet = nil; root.resized = nil; [root removeFromSuperview]; web = nil; root = nil; box = nil; cover = nil; bridge = nil; gripping = false;
     }
-    Plugin* plug;      // kept alive by EditorView
     ZeysTannhauserGateWeb* web = nil; ZeysTannhauserGateBridge* bridge = nil; NSTimer* timer = nil; ZeysTannhauserGateRoot* root = nil; NSView* box = nil; NSImageView* cover = nil; NSTimer* quiet = nil;
     NSSize page = {}; NSPoint from = {}; double fromW = 0; bool gripping = false; int turn = 0, laid = 0;      // page: the size the page is laid out for
-    NSString* news = nil; int knownRec = 0, ticks = 0; uint32_t knownMod = 0; bool unit = false; double known[NPAR];
 };
 
 IPlugView* makeView(Plugin* p) { return new View(p); }
 }  // namespace fo
 
 @implementation ZeysTannhauserGateBridge
-- (void)userContentController:(WKUserContentController*)c didReceiveScriptMessage:(WKScriptMessage*)m { if (self.view) self.view->message(m.body); }
+- (void)userContentController:(WKUserContentController*)c didReceiveScriptMessage:(WKScriptMessage*)m { if (self.view) self.view->posted(m.body); }
 - (void)webView:(WKWebView*)w didFinishNavigation:(WKNavigation*)n { if (self.view) self.view->loaded(); }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView*)w { if (self.view) self.view->load(); }      // the system ended the page: show it again
 // The page never leaves. A clicked link opens in the user's browser; tests only get to know about it.
