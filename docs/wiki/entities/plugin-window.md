@@ -11,6 +11,7 @@ history:
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 12:26 hlavamir"
   - "2026-12-31 13:00 hlavamir"
+  - "2026-12-31 13:10 hlavamir"
 ---
 
 # Plugin window
@@ -32,11 +33,11 @@ Nothing is sent while the window is covered or hidden. Moving more than 60 param
 
 ## Layout
 
-One fixed layout of 1360 x 850 points is scaled as a whole, from 952 to 3400 points wide, always in the same shape: 16:10. From top to bottom: name, setups, Store/Restore, the original sound and Support; picture, main knobs and [Tonnetz](tonnetz.md); the tabs, which are the left edge of the panel they switch; keys; and a row with everything about MIDI, messages, the [chord](chord-display.md) and the version.
+One fixed layout of 1360 x 850 points is scaled as a whole, from 952 to 3400 points wide, always in the same shape: 16:10. From top to bottom: name, setups, Store/Restore, the original sound and Support; picture, main knobs and [Tonnetz](tonnetz.md); the tabs in a plain list on the left, with their settings beside them; keys; and a row with everything about MIDI, messages, the [chord](chord-display.md) and the version.
 
 Up to 1.7 the layout was 1040 x 860. A song from then opens with its contents at the same size, so the window is wider, unless it was already wider than the new layout.
 
-The interface steps back behind the picture on purpose: quiet lines on near-black, colour almost only as light. Yellow means "active".
+The interface steps back behind the picture on purpose: quiet lines on near-black, colour almost only as light. Yellow means "active". The tabs have no frame and no background: the chosen one is nearly white and has a small arrow towards its settings, the others are dim. A version with frames and surfaces was tried and looked overloaded.
 
 ## Resizing without tearing
 

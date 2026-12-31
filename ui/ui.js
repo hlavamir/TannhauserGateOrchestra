@@ -89,7 +89,16 @@ function buildRows() {
   });
 }
 function select(i) { sel = i; document.querySelectorAll('#rows .row:not(.head)').forEach((r, k) => r.classList.toggle('sel', k === i)); }
-function buildTabs() { const T = $('#tabs'); T.innerHTML = ''; for (const t of [...Object.keys(EXTRA), ...Object.keys(TABS)]) { const b = el('button', '', t); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.onclick = () => { tab = t; buildTabs(); buildRows(); }; T.append(b); } }
+const ICONS = {
+  'Sound source': '<path d="M2 8.5C3.6 2.6 6.4 2.6 8.5 8.5s4.9 5.9 6.5 0"/>',
+  Notes: '<circle cx="5.4" cy="12.6" r="2.3"/><path d="M7.7 12.6V2.6c.6 2.3 4.6 2.4 4.6 6"/>',
+  Character: '<path d="M5 2.6h7l3 4.2-6.5 7.8L2 6.8ZM2 6.8h13"/>',
+  Grains: [[4, 5, 1.3], [9, 3.4, .9], [13.4, 6.2, 1.2], [7.6, 8.4, 1.4], [3.2, 11, .9], [11.6, 11.2, 1.3], [7, 13.6, 1]].map(([x, y, r]) => `<circle class="dot" cx="${x}" cy="${y}" r="${r}"/>`).join(''),
+  Filter: '<path d="M2 7h5c1.4 0 1.7-2.6 3-2.6 2.1 0 2.2 5.6 5 9.2"/>',
+  Space: '<circle class="dot" cx="8.5" cy="8.5" r="1.3"/><path d="M5.7 5.4a4.4 4.4 0 0 0 0 6.2M11.3 5.4a4.4 4.4 0 0 1 0 6.2M3.3 3a7.8 7.8 0 0 0 0 11M13.7 3a7.8 7.8 0 0 1 0 11"/>',
+  Timing: '<circle cx="8.5" cy="8.5" r="6.2"/><path d="M8.5 4.8v3.7l2.5 1.7"/>',
+}, icon = (inside, c = '') => `<svg class="ic ${c}" viewBox="0 0 17 17" aria-hidden="true">${inside}</svg>`;
+function buildTabs() { const T = $('#tabs'); T.innerHTML = ''; for (const t of [...Object.keys(EXTRA), ...Object.keys(TABS)]) { const b = el('button', '', t); b.insertAdjacentHTML('afterbegin', icon(ICONS[t])); b.insertAdjacentHTML('beforeend', icon('<path d="M6.5 4.5l4 4-4 4"/>', 'go')); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.onclick = () => { tab = t; buildTabs(); buildRows(); }; T.append(b); } }
 function buildMacros() { const M = $('#macros'); M.innerHTML = ''; macroPainters = []; for (const d of MAC) { const o = knob(d, () => S.macros[d[0]], v => { S.macros[d[0]] = v; }, '', 58, () => d[4]); macroPainters.push(o.draw); o.k.setAttribute('aria-label', d[1]); const w = el('div', 'mk'); w.title = MAC_HELP[d[0]] + ' Double-click to reset.'; w.append(o.k, el('b', '', d[1]), o.out); M.append(w); } }
 function buildAll() { buildTabs(); buildRows(); buildMacros(); showName(); $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); }
 
