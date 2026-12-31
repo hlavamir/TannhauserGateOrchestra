@@ -18,22 +18,39 @@ function netPlace(notes, x, y) {
   }
   return best ? best.P : [];
 }
+// What lies at a place: one point, the two ends of a line, or the three corners of a triangle, its root first.
+function netHit(x, y) {
+  const v = -y / Math.sqrt(.75), b = Math.floor(v), u = x - v / 2, a = Math.floor(u), p = u - a, q = v - b;
+  const T = p + q < 1 ? [[a, b], [a + 1, b], [a, b + 1]] : [[a, b + 1], [a + 1, b + 1], [a + 1, b]], w = p + q < 1 ? [1 - p - q, p, q] : [1 - p, p + q - 1, 1 - q];      // how close each corner is, 0 to 1
+  const dot = T.find(c => { const [m, n] = netXY(...c); return Math.hypot(m - x, n - y) < .24; }); if (dot) return [dot];
+  const low = w.indexOf(Math.min(...w)); return w[low] < .12 ? T.filter((_, i) => i !== low) : T;
+}
+// The keys for some clicked points. Notes that sound already stay where they are and new ones come in close by, so a step on the map moves as few voices as possible.
+// A whole chord also gets its root in the bass, for the players that follow the lowest note.
+function netVoice(points, now) {
+  const n = points.map(p => netNote(...p)), high = now.filter(k => k >= 50 && k <= 76), stay = high.filter(k => n.includes(k % 12)), gone = high.filter(k => !stay.includes(k)), from = gone.length ? gone : high.length ? high : [60], mid = lim(from.reduce((s, k) => s + k, 0) / from.length, 56, 68);
+  const o = [...stay]; for (const x of n) if (!o.some(k => k % 12 === x)) { let k = 48 + x; while (mid - k > 6) k += 12; o.push(k); } if (n.length === 3) o.push(36 + n[0]);
+  return [...new Set(o)].sort((a, b) => a - b);
+}
 // The view: the camera glides after the chord like something on a soft spring. It is drawn only while something changes.
-const net = { x: .5, y: -.29, zoom: 1, vx: 0, vy: 0, vz: 0, to: [.5, -.29, 1], lit: new Map(), names: ROOTS[0], sharp: false, notes: [], root: -1, stale: true, size: 0 };
+const net = { x: .5, y: -.29, zoom: 1, vx: 0, vy: 0, vz: 0, to: [.5, -.29, 1], lit: new Map(), names: ROOTS[0], sharp: false, notes: [], root: -1, stale: true, size: 0, pick: null, keys: [], mouse: null, over: [], raf: 0, last: 0 };
 const SHARPS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], NET = 68, LAZY = 3.4;      // NET: length of a side in layout pixels, LAZY: how fast the camera follows
 function netChord(notes, chord) {
-  const n = [...new Set(notes.map(x => x % 12))]; net.stale = true; for (const l of net.lit.values()) l.to = 0; net.notes = n; if (!n.length) return;
-  const P = netPlace(n, net.to[0], net.to[1]), m = netMid(P), far = Math.max(...P.map(p => Math.hypot(netXY(...p)[0] - m[0], netXY(...p)[1] - m[1]))); net.to = [...m, Math.min(1, 1.72 / Math.max(far, .1))];
+  const n = [...new Set(notes.map(x => x % 12))]; net.stale = true; for (const l of net.lit.values()) l.to = 0; net.notes = n; netWake(); const same = net.pick && net.pick.length === n.length && net.pick.every(p => n.includes(netNote(...p))); if (!same) net.pick = null; if (!n.length) return;
+  const P = same ? net.pick : netPlace(n, net.to[0], net.to[1]), m = netMid(P), far = Math.max(...P.map(p => Math.hypot(netXY(...p)[0] - m[0], netXY(...p)[1] - m[1]))); net.to = [...m, Math.min(1, 1.72 / Math.max(far, .1))];
   for (const p of P) { const k = p.join(), l = net.lit.get(k) || { v: 0 }; l.to = 1; net.lit.set(k, l); }
   net.root = chord.root ?? -1; if (chord.root != null) { net.sharp = chord.of.includes('♯'); net.names = (net.sharp ? SHARPS : ROOTS[0]).slice(); for (const x of n) net.names[x] = spell(chord.of, (x - chord.root + 12) % 12); }
 }
+// A loop of its own, as fast as the screen, but only while something moves
+function netWake() { net.stale = true; if (!net.raf) { net.last = 0; net.raf = requestAnimationFrame(netLoop); } }
+function netLoop() { const now = performance.now(), step = net.last ? Math.min(8, (now - net.last) * .06) : 1; net.last = now; net.raf = 0; netDraw($('#net'), Math.min(4, (devicePixelRatio || 1) * SCALE), step); if (net.stale) net.raf = requestAnimationFrame(netLoop); }
 function netDraw(k, sharp, step) {      // canvas, canvas pixels per layout pixel, time since the last picture in sixtieths of a second
   const S = k.clientWidth, px = Math.round(S * sharp); if (!px) return; if (px !== net.size) { net.size = k.width = k.height = px; net.stale = true; }
   if (!net.stale) return;
   const dt = step / 60, e = Math.exp(-LAZY * dt); let busy = false;
   for (const [p, v, i] of [['x', 'vx', 0], ['y', 'vy', 1], ['zoom', 'vz', 2]]) { const d = net[p] - net.to[i], t = (net[v] + LAZY * d) * dt; net[p] = net.to[i] + (d + t) * e; net[v] = (net[v] - LAZY * t) * e; if (Math.abs(d) + Math.abs(net[v]) > .002) busy = true; else { net[p] = net.to[i]; net[v] = 0; } }
   for (const [key, l] of net.lit) { l.v += (l.to - l.v) * (1 - Math.pow(l.to ? .72 : .9, step)); if (Math.abs(l.to - l.v) > .01) busy = true; else { l.v = l.to; if (!l.to) net.lit.delete(key); } }
-  net.stale = busy;
+  net.stale = busy; net.over = net.mouse ? netAt(net.mouse, S) : [];
   const g = k.getContext('2d'), z = NET * net.zoom, at = (a, b) => { const [x, y] = netXY(a, b); return [S / 2 + (x - net.x) * z, S / 2 + (y - net.y) * z]; }, on = (a, b) => net.lit.get(a + ',' + b)?.v || 0;
   g.setTransform(sharp, 0, 0, sharp, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, S, S); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const P = netAround(net.x, net.y, S / 2 / z * 1.42 + 1.2), path = (...q) => { g.beginPath(); q.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...at(...p))); };
@@ -44,6 +61,7 @@ function netDraw(k, sharp, step) {      // canvas, canvas pixels per layout pixe
     path(...T); g.closePath(); g.fillStyle = `rgba(217,166,43,${.42 * v})`; g.fill(); }
   g.globalCompositeOperation = 'source-over';
   for (const [a, b] of P) for (const q of [[a + 1, b], [a, b + 1], [a + 1, b - 1]]) { const v = Math.min(on(a, b), on(...q)), [x, y] = at(a, b), [u, w] = at(...q), c = 13 / NET, dx = (u - x) * c, dy = (w - y) * c; g.lineWidth = 1 + .6 * v; g.beginPath(); g.moveTo(x + dx, y + dy); g.lineTo(u - dx, w - dy); g.strokeStyle = 'rgba(230,223,206,.15)'; g.stroke(); if (v > .01) { g.strokeStyle = `rgba(240,190,80,${.9 * v})`; g.stroke(); } }
+  if (net.over.length > 1) { path(...net.over); if (net.over.length > 2) { g.closePath(); g.fillStyle = 'rgba(230,223,206,.09)'; g.fill(); } g.strokeStyle = 'rgba(230,223,206,.5)'; g.lineWidth = 1.2; g.stroke(); }      // what a click would play
   // the chords one step away: they share two notes with the one that is played
   g.font = FONT.replace('11.5', (10 * net.zoom).toFixed(1));
   for (const [a, b] of P) {
@@ -53,6 +71,23 @@ function netDraw(k, sharp, step) {      // canvas, canvas pixels per layout pixe
   g.font = FONT.replace('11.5', (12.5 * net.zoom).toFixed(1)); const r = 12.5 * net.zoom;
   for (const [a, b] of P) { const v = on(a, b), n = netNote(a, b), [x, y] = at(a, b), disc = (c, R) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); };
     if (v > .01) { disc(`rgba(217,166,43,${v})`, r); if (n === net.root) { g.strokeStyle = `rgba(240,200,110,${.9 * v})`; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, r + 3.5, 0, 7); g.stroke(); } }
+    if (net.over.some(p => p[0] === a && p[1] === b)) { disc(v > .5 ? '#f0be50' : '#24221f', r); g.strokeStyle = 'rgba(230,223,206,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
     g.fillStyle = v > .5 ? '#17130a' : `rgba(230,223,206,${net.notes.includes(n) ? .85 : .5})`; g.fillText(net.names[n], x, y + .5); }
   g.globalCompositeOperation = 'destination-in'; { const f = g.createRadialGradient(S / 2, S / 2, S * .32, S / 2, S / 2, S * .62); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); g.fillStyle = f; g.fillRect(0, 0, S, S); }      // the map goes on beyond the window
+}
+// ---------- a second keyboard: click plays, Shift-click adds or takes away, a click on what was clicked before stops it ----------
+const netAt = ([x, y], S) => netHit((x - S / 2) / NET / net.zoom + net.x, (y - S / 2) / NET / net.zoom + net.y);
+function netPlay(points, add) {
+  const now = net.pick ? net.keys : chordNow, lit = [...net.lit].filter(([, l]) => l.to).map(([k]) => k.split(',').map(Number)), has = n => net.notes.includes(n), fresh = points.filter(p => !has(netNote(...p))), ours = points.map(p => netNote(...p));
+  let keys, pick;
+  if (add && net.notes.length) {
+    if (fresh.length) { pick = [...lit, ...fresh]; const mid = now.filter(k => k >= 48); keys = [...now, ...netVoice(fresh, mid.length ? [lim(Math.round(mid.reduce((s, k) => s + k, 0) / mid.length), 50, 76)] : []).filter(k => k >= 48 && fresh.some(p => netNote(...p) === k % 12))]; }
+    else { pick = lit.filter(p => !ours.includes(netNote(...p))); keys = now.filter(k => !ours.includes(k % 12)); }
+  } else if (net.pick && !fresh.length && net.notes.length === points.length) { pick = []; keys = []; }
+  else { pick = points; keys = netVoice(points, now); }
+  net.pick = pick.length ? pick : null; net.keys = [...new Set(keys)].sort((a, b) => a - b); clearTimeout(chordT); netChord(net.keys, readChord(net.keys)); holdKeys(net.keys);
+}
+function netMouse() {
+  const k = $('#net'), pos = e => { const r = k.getBoundingClientRect(); return [(e.clientX - r.left) / SCALE, (e.clientY - r.top) / SCALE]; }, move = e => { const was = net.over.join(';'); net.mouse = pos(e); if (netAt(net.mouse, k.clientWidth).join(';') !== was) netWake(); };
+  k.onpointermove = move; k.onpointerleave = () => { net.mouse = null; netWake(); }; k.onpointerdown = e => { if (e.button) return; move(e); netPlay(netAt(net.mouse, k.clientWidth), e.shiftKey); };
 }

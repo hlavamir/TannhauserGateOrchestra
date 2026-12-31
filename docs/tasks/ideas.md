@@ -6,5 +6,5 @@ Undecided wishes. See also: [opened](tasks-opened.md), [in progress](tasks-in-pr
 
 - Four LFOs, in a tab of their own, two by two. Sixteen user macros in two rows of eight, which can be renamed.
 - Each LFO and macro is a small card that can be dragged onto any knob of any tab. Dragging on the knob, perhaps with the right button, then sets the range.
-- The cards need a row that is always visible, perhaps right above the keys.
+- The cards need a row that is always visible, perhaps the one under the keys.
 - The macros would be the 16 free [host parameters](../wiki/entities/host-parameters.md). To find out first: does the host take over new names, and does it still fill its panel by itself with 64 plus pedal and wheel?

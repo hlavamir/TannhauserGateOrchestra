@@ -21,6 +21,7 @@ addEventListener('pointerdown', () => touch(1), true); for (const e of ['pointer
 addEventListener('contextmenu', e => e.preventDefault());
 let flashT = 0; const flash = t => { flashT = performance.now() + 4000; say(t); };
 const keyClick = n => { latched.has(n) ? latched.delete(n) : latched.add(n); post({ held: [...latched] }); };
+const holdKeys = n => { latched = new Set(n); post(n.length ? { held: n } : { release: 1 }); };      // from the Tonnetz
 $('#release').onclick = () => { latched.clear(); post({ release: 1 }); };
 const showSource = () => { $('#src').hidden = !isOutside();      // with a sound of its own, the plugin always knows the notes
   srcNow = S.macros.source ?? srcNow; latchNow = S.macros.latch ?? latchNow; $('#latch').setAttribute('aria-pressed', latchNow > .5); document.querySelectorAll('#src button').forEach(b => b.setAttribute('aria-pressed', ENUM.source[b.dataset.s] === srcNow)); };

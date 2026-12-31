@@ -7,6 +7,7 @@ schema_version: "1.4.0"
 history:
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 12:26 hlavamir"
+  - "2026-12-31 13:00 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -49,6 +50,8 @@ When the host moves one player, the window selects that player. It stays with it
 Tried in Live 12 on 2026-12-31: the panel fills by itself with all 48, a Launch Control XL 3 in its DAW mode moves the selected device with its two upper rows of encoders and shows the names, and Live notices when a setting outside the list has changed.
 
 A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the eight main knobs on its macros. [tools/rack.py](../../../tools/rack.py) names the macros and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some.
+
+Live saves MIDI mappings with the song only, not with a rack or a device. A template set or a controller that follows the selected device gets around that.
 
 ## Open questions
 

@@ -22,7 +22,7 @@ const TABS = {
 const EXTRA = {};      // tabs that are not about players: name -> function that fills the space below
 const WTIME = [['wanderTime', 'Wander time', .1, 30, 4, sec, 1], ['wanderBeat', 'Wander time', 0, 11, 8, v => BEAT[v], 0, 1]];      // free, synced
 const MAC = [['alien', 'Alien', -1, 1, 0, bi], ['motion', 'Motion', -1, 1, 0, bi], ['swell', 'Swell', -1, 1, 0, bi], ['distance', 'Distance', -1, 1, 0, bi],
-  ['room', 'Room length', 1, 15, 5, sec, 1], ['guard', 'Space guard', 0, 1, .7, pct], ['mix', 'Dry/Wet', 0, 1, 1, pct], null, ['volume', 'Volume', 0, 1, .8, pct]];
+  ['room', 'Room length', 1, 15, 5, sec, 1], ['guard', 'Space guard', 0, 1, .7, pct], ['mix', 'Dry/Wet', 0, 1, 1, pct], ['volume', 'Volume', 0, 1, .8, pct]];
 const MAC_HELP = { alien: 'From recognisable instrument to unknown one. Moves all players, each by a different amount.', motion: 'Scales every LFO and how much players come and go.', swell: 'Makes all entries slower or faster.', distance: 'Moves the whole orchestra closer or further away.', room: 'How long the shared room rings.', guard: 'Turns players down only where they collide in pitch range and stereo position.', mix: 'From only the original sound (0%) to only the orchestra (100%).', volume: 'Output volume.' };
 const FILM = .8;      // strength of the film look
 
@@ -33,10 +33,11 @@ const changed = () => { dirty = true; };
 const say = t => { $('#msg').textContent = t; };
 
 // ---------- one fixed layout, scaled to the window ----------
-const LW = 1360, LH = 765; let SCALE = 1, SHARP = 2;      // SHARP: canvas pixels per layout pixel
+const LW = 1360, LH = 850; let SCALE = 1, SHARP = 2;      // SHARP: canvas pixels per layout pixel
 function fit() {
   SCALE = Math.min(innerWidth / LW, innerHeight / LH); $('#app').style.transform = `translate(${Math.max(0, (innerWidth - LW * SCALE) / 2)}px,${Math.max(0, (innerHeight - LH * SCALE) / 2)}px) scale(${SCALE})`;
   const s = Math.min(6, Math.max(1, Math.ceil((devicePixelRatio || 1) * SCALE))); if (s !== SHARP) { SHARP = s; painters.forEach(f => f()); macroPainters.forEach(f => f()); }
+  netWake();
 }
 addEventListener('resize', fit);
 
@@ -73,7 +74,7 @@ function buildRows() {
     const os = el('div', 'os'), on = el('button', 'onb'), so = el('button', 'solo', 'Solo');
     on.setAttribute('aria-pressed', p.on); on.setAttribute('aria-label', `Player ${i + 1} on`); const flip = () => { p.on = !p.on; on.setAttribute('aria-pressed', p.on); r.classList.toggle('off', !p.on); changed(); }; for (const b of [on, no, nm]) { b.title = 'Switch this player on or off'; b.onclick = flip; }      // number and name work like the button
     so.setAttribute('aria-pressed', p.solo); so.onclick = () => { p.solo = !p.solo; so.setAttribute('aria-pressed', p.solo); changed(); }; os.append(on, so);
-    const mkKnob = d => { const o = knob(d, () => p[d[0]], (v, all) => { if (all) { const dv = d[6] ? v / p[d[0]] : v - p[d[0]]; S.players.forEach(q => q[d[0]] = lim(d[6] ? q[d[0]] * dv : q[d[0]] + dv, d[2], d[3])); painters.forEach(f => f()); } else p[d[0]] = v; }, col(i), 26, () => (PRESETS[presetName] || PRESETS['Full orchestra']).players[i][d[0]]); o.k.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); painters.push(o.draw); const w = el('div', 'kn'); w.append(o.k, o.out); return w; };
+    const mkKnob = d => { const o = knob(d, () => p[d[0]], (v, all) => { if (all) { const dv = d[6] ? v / p[d[0]] : v - p[d[0]]; S.players.forEach(q => q[d[0]] = lim(d[6] ? q[d[0]] * dv : q[d[0]] + dv, d[2], d[3])); painters.forEach(f => f()); } else p[d[0]] = v; }, col(i), 30, () => (PRESETS[presetName] || PRESETS['Full orchestra']).players[i][d[0]]); o.k.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); o.k.title = 'Shift-drag to move all players. Double-click to reset.'; painters.push(o.draw); const w = el('div', 'kn'); w.append(o.k, o.out); return w; };
     const lv = el('div', 'lv'), mt = el('div', 'mt'), bar = el('i'); bar.style.background = col(i); mt.append(bar); meters.push(bar); lv.append(mkKnob(['level', 'Level', 0, 1, .7, pct]), mt);
     const c = el('div', 'ctl ' + tab.toLowerCase()), roams = []; let time; const roam = () => roams.forEach(x => { x.style.visibility = p.notes === 'wander' ? '' : 'hidden'; });      // only a wandering player shows how it wanders
     for (const d of TABS[tab]) {
@@ -88,8 +89,8 @@ function buildRows() {
   });
 }
 function select(i) { sel = i; document.querySelectorAll('#rows .row:not(.head)').forEach((r, k) => r.classList.toggle('sel', k === i)); }
-function buildTabs() { const T = $('#tabs'); T.innerHTML = ''; for (const t of [...Object.keys(EXTRA), ...Object.keys(TABS)]) { const b = el('button', '', t); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.onclick = () => { tab = t; buildTabs(); buildRows(); }; T.append(b); } T.append(el('p', '', EXTRA[tab] ? 'Double-click a knob to reset it.' : 'Shift-drag a knob to move all players. Double-click to reset.')); }
-function buildMacros() { const M = $('#macros'); M.innerHTML = ''; macroPainters = []; for (const d of MAC) { if (!d) { M.append(el('div')); continue; } const o = knob(d, () => S.macros[d[0]], v => { S.macros[d[0]] = v; }, '', 50, () => d[4]); macroPainters.push(o.draw); o.k.setAttribute('aria-label', d[1]); const w = el('div', 'mk'); w.title = MAC_HELP[d[0]]; w.append(o.k, el('b', '', d[1]), o.out); M.append(w); } }
+function buildTabs() { const T = $('#tabs'); T.innerHTML = ''; for (const t of [...Object.keys(EXTRA), ...Object.keys(TABS)]) { const b = el('button', '', t); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.onclick = () => { tab = t; buildTabs(); buildRows(); }; T.append(b); } }
+function buildMacros() { const M = $('#macros'); M.innerHTML = ''; macroPainters = []; for (const d of MAC) { const o = knob(d, () => S.macros[d[0]], v => { S.macros[d[0]] = v; }, '', 58, () => d[4]); macroPainters.push(o.draw); o.k.setAttribute('aria-label', d[1]); const w = el('div', 'mk'); w.title = MAC_HELP[d[0]] + ' Double-click to reset.'; w.append(o.k, el('b', '', d[1]), o.out); M.append(w); } }
 function buildAll() { buildTabs(); buildRows(); buildMacros(); showName(); $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); }
 
 // ---------- keyboard ----------
@@ -173,7 +174,6 @@ function frame() {
   tagPos = tags;
   { const i = hov >= 0 ? hov : sel, p = S.players[i]; g.textAlign = 'left'; g.fillStyle = '#e6dfce'; g.fillText(`${i + 1}  ${nameOf(p)},  ${hz(p.hp)} to ${hz(p.lp)}`, px(-1) + 10, U - 12); }
   if (worst > 1.5) { g.textAlign = 'right'; g.fillStyle = '#d9a62b'; g.fillText(`Space guard easing overlaps, up to ${worst.toFixed(0)} dB`, px(1) - 10, U - 12); }
-  netDraw($('#net'), d, step);
   if (rep) meters.forEach((m, i) => { const v = lim(loud(i), 0, 1).toFixed(2); if (v !== m.v) { m.v = v; m.style.transform = `scaleX(${v})`; } });
   next();
 }
@@ -194,9 +194,9 @@ function light(act) { const up = ease(.4), down = ease(.12);
   film({ W, H, dpr: Math.min((devicePixelRatio || 1) * SCALE, 3), t: performance.now() / 1000, film: FILM, room: S.macros.room, map: [Math.log2(F0 / 62) + oct * (H - BOT), -oct], P, Q, E0, E1, A: LA, B: LB });
 }
 function boot() {
-  const n = document.createElement('canvas'); n.width = n.height = 320; const c = n.getContext('2d'), d = c.createImageData(320, 320); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() + Math.random() - 1; d.data[i] = d.data[i + 1] = d.data[i + 2] = v > 0 ? 235 : 0; d.data[i + 3] = Math.abs(v) * 10; } c.putImageData(d, 0, 0); $('#paper').style.backgroundImage = `url(${n.toDataURL()})`;
+  const n = document.createElement('canvas'); n.width = n.height = 320; const c = n.getContext('2d'), d = c.createImageData(320, 320); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() + Math.random() - 1; d.data[i] = d.data[i + 1] = d.data[i + 2] = v > 0 ? 235 : 0; d.data[i + 3] = Math.abs(v) * 10; } c.putImageData(d, 0, 0); const noise = `url(${n.toDataURL()})`; $('#paper').style.backgroundImage = noise; $('.net').style.backgroundImage = [noise, noise, noise].join();
   try { film = makeFilm($('#light')); } catch (e) { console.warn('Film view unavailable:', e.message); }
-  buildKeys(); fit(); buildAll(); requestAnimationFrame(frame);
+  buildKeys(); netMouse(); fit(); buildAll(); requestAnimationFrame(frame);
 }
 let tagPos = [];
 const area = i => { const p = S.players[i]; return (13 + p.width * 300) * Math.log(Math.max(1.05, p.lp / p.hp)); };

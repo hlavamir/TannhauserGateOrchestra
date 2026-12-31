@@ -14,7 +14,7 @@ const isOutside = () => S.macros.sound === 'external';
 function sourcePanel(R) {
   const M = S.macros, box = el('div', 'src'), bar = el('div', 'pick'); inBar = null; R.append(box); box.append(bar);
   for (const k in SOURCES) { const b = el('button', '', SOURCES[k]); b.setAttribute('aria-pressed', M.sound === k); b.onclick = () => { M.sound = k; buildRows(); showSource(); changed(); }; bar.append(b); }
-  const mk = (d, size = 40) => { const o = knob(d, () => M[d[0]], v => { M[d[0]] = v; if (['start', 'end', 'loopAt'].includes(d[0])) painters.forEach(f => f()); }, '', size, () => d[4]), w = el('div', 'mk'); o.k.setAttribute('aria-label', d[1]); w.title = HELP[d[0]] || HELP[d[0].replace(/^(syn|smp)/, '')] || ''; painters.push(o.draw); w.append(o.k, el('b', '', d[1]), o.out); return w; };
+  const mk = (d, size = 48) => { const o = knob(d, () => M[d[0]], v => { M[d[0]] = v; if (['start', 'end', 'loopAt'].includes(d[0])) painters.forEach(f => f()); }, '', size, () => d[4]), w = el('div', 'mk'); o.k.setAttribute('aria-label', d[1]); w.title = ((HELP[d[0]] || HELP[d[0].replace(/^(syn|smp)/, '')] || '') + ' Double-click to reset.').trim(); painters.push(o.draw); w.append(o.k, el('b', '', d[1]), o.out); return w; };
   { const w = mk(BEND, 26); w.className = 'bend'; bar.append(w); }      // for every source: the players bend too
   const line = (...a) => { const g = el('div', 'line'); g.append(...a); box.append(g); return g; };
   if (M.sound === 'external') {

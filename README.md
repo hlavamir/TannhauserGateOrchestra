@@ -38,11 +38,13 @@ Under the keys you see the name of the chord the players follow and its Camelot 
 
 The map on the right is a **Tonnetz**. On it, chords are triangles, and the one you play lights up. Triangles that share a side share two notes, so the names around your chord are good candidates for the next one. The view follows you as you play.
 
+The Tonnetz is also a second keyboard: click a note, a line or a triangle to play it, Shift-click to add or remove something, and click the same place again to stop.
+
 **Latch**, in the same row as the chord name, keeps the last chord until you play the next one, press Release or stop the song. It is on from the start, so switch it off if you want notes to end when you let go.
 
 ## Shape the players
 
-The picture shows where every player sits, from left to right and from low to high. Drag a player to move it. Click its number or name in the list to switch it on or off.
+The picture shows where every player sits, from left to right and from low to high. Drag a player to move it. Click its number or name in the list to switch it on or off. Double-click a knob to reset it, and hold Shift while you drag one in the list to move all players.
 
 ![The Notes tab](docs/notes.jpg)
 
