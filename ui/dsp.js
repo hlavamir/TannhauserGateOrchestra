@@ -101,9 +101,9 @@ class Player {
     this.eqL = []; this.eqR = []; for (let k = 0; k < NB; k++) { this.eqL.push(new Svf()); this.eqR.push(new Svf()); }
     this.E = new Float64Array(NB); this.db = new Float64Array(NB); this.tdb = new Float64Array(NB);
     this.dl = 0; this.dr = 0; this.eF = 0; this.lvlG = 1;
-    this.sw = 0; this.wait = 0; this.low = 1; this.hold = 0; this.moved = false; this.rise = 1; this.from = 0; this.begin = 0; this.gone = 0;      // tape position of the last change of notes and the one before; how much of them left
-    this.ph = Math.random(); this.pph = Math.random(); this.drift = Math.random() * TAU;
-    this.wander = (Math.random() * 97) | 0; this.turn = 0; this.start = -512000; this.wanderT = 0; this.step = 0; this.stepLen = 0; this.span = 0; this.gate = 0; this.env = 1; this.pulse = 1; this.level = 0; this.on = 0;
+    this.sw = 0; this.up = 1; this.hold = 0; this.moved = false; this.rise = 1; this.lift = 0; this.vol = 0; this.from = 0; this.begin = 0; this.gone = 0;      // tape position of the last change of notes and the one before; how much of them left
+    this.ph = Math.random(); this.pph = Math.random(); this.drift = Math.random() * TAU; this.aph = this.drift / TAU;
+    this.wander = (Math.random() * 97) | 0; this.turn = 0; this.start = -512000; this.wanderT = 0; this.step = 0; this.stepLen = 0; this.span = 0; this.gate = 0; this.level = 0; this.on = 0;
     this.hp = 40; this.lp = 8000; this.pan = 0; this.w = .5; this.dist = .3; this.g = 0; this.amt = 0;
     this.notes = [];
     this.k = 0.6 + 0.8 * ((i * 5 + 3) % 8) / 7;       // how strongly this player follows the macros
@@ -175,7 +175,7 @@ class Orchestra {
 
   // New harmony. Every player looks only at its own notes:
   //   the same as before: it plays on as if nothing had happened
-  //   new ones: it makes a new entrance
+  //   new ones: its envelope starts again from where it is, and the new notes fade in with the attack
   //   gone ones: they are released, by also reading the tape from before the change for a while (see the grains)
   //   back again during that release: the new sound rises from where the release has got to, over what still rings
   chord(notes) {
@@ -191,12 +191,15 @@ class Orchestra {
       if (left || fresh) p.moved = off && this.landing(p);
       if (off && left && !this.gap) { p.begin = p.from; p.from = this.w; p.gone = left / p.notes.length; p.hold = Math.max(p.hold, p.sw); }
       if (!s.length) continue;
-      const share = anew ? 1 : fresh / now.length, low = 1 - .65 * share, wait = q.entry * Math.random() * .3 + q.entry * .85 + Math.max(0, this.state.macros.swell) * p.k * 1.4;
-      if (share > 0) { p.low = p.wait > 0 ? Math.min(p.low, low) : low; p.wait = wait; p.span = this.stepTime(q); p.gate = p.span * .5; } else if (!off) p.wait = 0;
-      if (!off && rung) p.rise = Math.min(p.rise, p.hold);
-      if (this.idle && !rung) p.sw = 0;
+      if (fresh || anew || !off) { this.strike(p); p.span = this.stepTime(q); p.gate = p.span * .5; }
+      if (this.idle && !rung) { p.sw = 0; p.up = p.rise = 1; continue; }
+      const start = !off ? p.sw > .03 ? Math.min(1, p.hold / p.sw) : 1 : this.landing(p) ? 1 : 1 - .65 * fresh / now.length;
+      if (start < p.rise) { p.rise = start; p.lift = 1 - start; }
     }
   }
+
+  // The envelope starts again, always from where it is: the attack leads from there to the top. One that is still on its way up goes on.
+  strike(p) { if (!(p.up > 0)) p.up = p.sw < .999 ? 1 - p.sw : 0; }
 
   // Free: about every wanderTime seconds, each time a little different. Synced: exactly on the beat grid.
   // At each of these moments the player moves to another note of the chord with the set chance. Players that repeat play theirs again instead.
@@ -208,6 +211,7 @@ class Orchestra {
       due = len === p.stepLen && s !== p.step; p.step = s; p.stepLen = len;
     } else { p.stepLen = 0; p.wanderT = Math.min(p.wanderT, q.wanderTime * 1.5) - this.dt; if (p.wanderT <= 0) { due = true; p.wanderT = q.wanderTime * (.5 + Math.random()); } }
     const hit = due && Math.random() < q.wanderChance; if (due) { p.span = q.wanderSync ? this.stepTime(q) : p.wanderT; if (hit) p.gate = p.span * .5; }
+    if (hit && (q.notes === 'wander' || repeats(q))) this.strike(p);
     if (hit && n > 1) { p.wander = q.wanderOrder !== 'random' ? this.onward(p, q.wanderOrder) : (p.wander % n + 1 + Math.floor(Math.random() * (n - 1))) % n; p.moved = true; }
   }
 
@@ -249,8 +253,8 @@ class Orchestra {
   bend(from, to) { const b = this.w / BLOCK, m = this.bends.length - 1; this.bends[b & m] = from; this.bends[(b + 1) & m] = to; if (from !== 1 || to !== 1) this.crooked = this.w; }
   // A note of the input starts off semitones away from its pitch and slides there within secs. Call it before chord().
   glide(note, off, secs, ahead) { this.slides[note] = { off, k: GLIDE / Math.max(.001, secs), at: this.w + ahead }; }
-  // A key goes down: only needed for the pattern "Played". Call it before chord().
-  press(note) { this.pressed[note] = ++this.presses; }
+  // A key goes down. Call it before chord(). The order matters for the pattern "Played", and a note that is already there starts its envelope again.
+  press(note) { this.pressed[note] = ++this.presses; if (this.notes.includes(note)) for (const p of this.p) if (p.notes.includes(note)) this.strike(p); }
   bent(pos) { const b = pos / BLOCK, i = Math.floor(b), m = this.bends.length - 1, a = this.bends[i & m]; return a + (this.bends[(i + 1) & m] - a) * (b - i); }
   hertz(note, s, at) { return mtof(note + (s.off ? s.off * Math.exp(-s.k * Math.max(0, at - s.at) / this.sr) : 0)) * this.now; }      // at: tape position
 
@@ -310,8 +314,9 @@ class Orchestra {
     // --- grains ---
     const oct = Math.pow(2, q.octave), sizeS = clamp(q.size / 1000 * Math.pow(2, -m.alien * k * .8), .02, 1);
     const over = q.density, spray = clamp(q.spray + m.alien * .35 * k, 0, 2), cents = 5 + Math.max(0, m.alien) * 28 * k;
-    // Until the old chord is released: new sound waits for its entrance (p.sw), old sound fades by itself (p.hold), and the louder of both is the player's volume
-    const S0 = Math.max(p.sw, p.hold), newG = (S0 > 1e-6 ? p.sw / S0 : 1) * p.rise, oldG = S0 > 1e-6 ? p.gone * p.hold / S0 : 0, from = p.from;
+    // Until the old chord is released: new sound fades in (p.rise), old sound fades out (p.hold), and the louder of envelope and old sound is the player's volume
+    const attack = () => { const a = Math.max(.015, q.swell * Math.pow(4, m.swell * k)); return repeats(q) && p.span > 0 ? Math.min(a, .4 * p.span) : a; };      // shorter where a step leaves no room for it
+    const S0 = Math.max(p.sw, p.hold), newG = S0 > 1e-6 ? p.sw / S0 : 1, climb = p.lift / attack() / sr, oldG = S0 > 1e-6 ? p.gone * p.hold / S0 : 0, from = p.from;
     p.next -= N;
     while (p.next <= 0) {
       p.next += Math.max(32, sizeS / over * sr * (0.7 + 0.6 * Math.random()));
@@ -324,7 +329,7 @@ class Orchestra {
         let back = (q.delay + Math.random() * spray) * sr + 4 + N;
         if (!rev) back += Math.max(0, rate - 1) * dur;
         back = Math.min(back, this.len - N - 8 - (rev ? (rate + 1) * dur : Math.max(0, 1 - rate) * dur));
-        const pan = (Math.random() * 2 - 1) * .8, pos = w0 + N - back, len = rate * dur, isNew = pos + (rev ? -.5 : .5) * len > from, v = isNew ? newG * 1.41 : 1.41;
+        const pan = (Math.random() * 2 - 1) * .8, pos = w0 + N - back, len = rate * dur, isNew = pos + (rev ? -.5 : .5) * len > from, v = isNew ? newG * Math.min(1, p.rise + climb * dur * .5) * 1.41 : 1.41;      // as loud as it should be in the middle of the grain
         p.grains.push({ pos, rate: rev ? -rate : rate, t: 0, dur, l: Math.sqrt(.5 * (1 - pan)) * v, r: Math.sqrt(.5 * (1 + pan)) * v });
         if (isNew && oldG > 1e-3 && p.grains.length < MAXGRAINS) {      // its twin from just before the change
           const pan2 = (Math.random() * 2 - 1) * .8, start = from - 2 - Math.random() * Math.min(.4 * sr, Math.max(0, from - p.begin - len)) - (rev ? 0 : len);
@@ -362,7 +367,7 @@ class Orchestra {
     else { p.bodyDry = 1; p.bodyWet = 0; for (const s of p.slots) s.note = FREE; }
     // --- filters ---
     const mo = m.motion >= 0 ? 1 + m.motion * 1.5 * k : 1 + m.motion, extra = Math.max(0, m.motion) * .3 * k;
-    p.ph = (p.ph + q.lfoRate * dt) % 1; p.pph = (p.pph + q.panRate * dt) % 1; p.drift += dt * (.22 + .05 * p.i);
+    p.ph = (p.ph + q.lfoRate * dt) % 1; p.pph = (p.pph + q.panRate * dt) % 1; p.aph = (p.aph + q.ampRate * dt) % 1; p.drift += dt * (.22 + .05 * p.i);
     const lfo = Math.sin(p.ph * TAU), plfo = Math.sin(p.pph * TAU);
     const lpT = clamp(q.lp * Math.pow(2, lfo * (q.lfoDepth * mo + extra)), 40, 18000);
     const lp0 = p.lp, hp0 = p.hp, res0 = p.res, lg0 = p.resG, f = p.f;
@@ -386,22 +391,17 @@ class Orchestra {
     let ef = 0; for (let i = 0; i < N; i++) ef += gl[i] * gl[i] + gr[i] * gr[i];
     p.eF += (ef / N - p.eF) * .008;
     if (this.inEnv > 1e-6 && p.eF > 1e-10) { const t = clamp(Math.pow(this.inSlow / p.eF, .36), .5, 11); p.lvlG += (t - p.lvlG) * .006; }
-    // --- swell ---
-    const att = Math.max(.015, q.swell * Math.pow(4, m.swell * k));
-    p.wait -= dt; p.rise = p.rise < .995 ? p.rise + (1 - p.rise) * (1 - Math.exp(-dt * 2.2 / Math.min(att, q.release * .4))) : 1;
-    const tgt = p.wait > 0 ? p.low : 1, rate = tgt > p.sw ? 1 - Math.exp(-dt * 2.2 / att) : 1 - Math.exp(-dt / .35);
-    p.sw += (tgt - p.sw) * rate; if (this.idle && p.wait > 0 && p.hold < .03) p.sw = Math.min(p.sw, .02);
-    p.hold = p.hold > 1e-3 ? p.hold * fall : 0;
-    const dr = clamp(q.drift * mo + extra, 0, .95), come = 1 - dr * (.5 + .5 * Math.sin(p.drift) * Math.cos(p.drift * .37 + p.i));
+    // --- envelope: attack, decay, sustain. Players that repeat also release it, half a step after each start ---
+    const att = attack(), dr = clamp(q.drift * mo + extra, 0, .95), come = 1 - dr * (.5 + .5 * Math.sin(p.aph * TAU)), steps = repeats(q);
+    if (p.rise < 1) p.rise = Math.min(1, p.rise + p.lift * dt / att);
+    if (!steps) p.span = 0; else if (this.notes.length) { if (p.span === 0) { p.span = this.stepTime(q); p.gate = p.span * .5; } p.gate -= dt; }
+    if (steps && !this.notes.length) {}      // no keys, no steps: the sound fades by itself
+    else if (steps && p.gate <= 0) { p.up = 0; p.sw *= Math.exp(-6.9 * dt / Math.min(q.release, 4 * p.span)); }
+    else if (p.up > 0) { p.sw += p.up * dt / att; if (p.sw >= 1) { p.sw = 1; p.up = 0; } }
+    else p.sw += (q.sus - p.sw) * (1 - Math.exp(-3 * dt / q.decay));
+    p.hold = p.hold > 1e-3 ? p.hold * fall : 0; p.vol += (Math.max(p.sw, p.hold) - p.vol) * .22;
     p.lv = p.lv < 0 ? q.level : p.lv + (q.level - p.lv) * .12;
-    // --- repeats: held for half a step, then released. Attack and release are shortened where the step leaves no room for them ---
-    if (!repeats(q)) { p.env += (1 - p.env) * .04; p.span = 0; }
-    else if (this.notes.length) {
-      if (p.span === 0) { p.span = this.stepTime(q); p.gate = p.span * .5; }
-      p.gate -= dt; p.env += p.gate > 0 ? (1 - p.env) * (1 - Math.exp(-dt * 2.2 / Math.min(att, .4 * p.span))) : -p.env * (1 - Math.exp(-6.9 * dt / Math.min(q.release, 1.5 * p.span)));
-    }
-    p.pulse += (p.env - p.pulse) * .3;
-    const G = Math.max(p.sw, p.hold) * p.pulse * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
+    const G = p.vol * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
     // --- analysis and guard EQ ---
     let es = 0;
     for (let i = 0; i < N; i++) { p.x[i] = (gl[i] + gr[i]) * .5; const s = (gl[i] - gr[i]) * .5; es += p.x[i] * p.x[i] + s * s; }

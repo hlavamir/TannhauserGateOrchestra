@@ -8,6 +8,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 13:28 hlavamir"
+  - "2026-12-31 14:51 hlavamir"
 ---
 
 # Parameters and saved state
@@ -39,6 +40,7 @@ One complete state can be kept inside the plugin and brought back, recording inc
 ## Changes in the format
 
 - **Version 2** replaced a knob called "Original", which added the unprocessed sound, with Dry/Wet. Old values are converted so that the balance stays the same.
+- **Version 3** (1.8) dropped the setting *Late entry*. It is added to the attack. For players that don't wander, steps that were never changed move from 4 seconds and 75% to 1/4 and 100%, where an arp starts now. Wandering players keep their timing.
 - "Up/Down" follows from the two filters and is saved as 0.
 - The parameter "Film look" is hidden. The look became fixed, but its place in the table has to stay.
 

@@ -37,15 +37,16 @@ inline constexpr Def PLAYER[] = {
     {"reverse", "Reverse", 0, 1, kLin, uPct}, {"feedback", "Feedback", 0, .85, kLin, uPct},
     {"hp", "High-pass", 20, 8000, kLog, uHz}, {"lp", "Low-pass", 60, 18000, kLog, uHz}, {"res", "Resonance", 0, 1, kLin, uPct}, {"lfoRate", "LFO speed", .01, 8, kLog, uRate}, {"lfoDepth", "LFO depth", 0, 3, kLin, uOct},
     {"pan", "Position", -1, 1, kLin, uPan}, {"width", "Width", 0, 1, kLin, uPct}, {"distance", "Distance", 0, 1, kLin, uPct}, {"panRate", "Pan LFO speed", .01, 4, kLog, uRate}, {"panDepth", "Pan LFO depth", 0, 1, kLin, uPct},
-    {"swell", "Attack", .01, 8, kLog, uSec}, {"entry", "Late entry", 0, 4, kLin, uSec}, {"drift", "Volume drift", 0, 1, kLin, uPct},
+    {"swell", "Attack", .01, 8, kLog, uSec}, {"entry", "Late entry", 0, 4, kLin, uSec}, {"drift", "Amp LFO depth", 0, 1, kLin, uPct},      // Late entry is gone since 1.8, see Plugin::setState
     {"wanderTime", "Wander time", .1, 30, kLog, uSec}, {"wanderSync", "Wander sync", 0, 1, kSwitch, uNone}, {"wanderBeat", "Wander time synced", 0, NBEAT - 1, kChoice, uNone}, {"wanderChance", "Wander chance", 0, 1, kLin, uPct},
     {"release", "Release", .1, 10, kLog, uSec},
     {"wanderOrder", "Wander pattern", 0, NORDER - 1, kChoice, uNone},
     {"place", "Up/Down", 0, 1, kLin, uPct},      // follows from High-pass and Low-pass, and moves both
-    {"arp", "Arp", 0, 1, kSwitch, uNone}};
+    {"arp", "Arp", 0, 1, kSwitch, uNone},
+    {"decay", "Decay", .01, 15, kLog, uSec}, {"sus", "Sustain", 0, 1, kLin, uPct}, {"ampRate", "Amp LFO speed", .01, 8, kLog, uRate}};
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
 enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange };      // first of each group
-enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21, qPlace = 34 };
+enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21, qSwell = 25, qEntry, qDrift, qTime, qSync, qBeat, qChance, qPlace = 34 };
 enum NotesFrom { kAuto, kMidi, kListen };
 constexpr int UI_W = 1360, UI_H = 850, UI_MIN_W = 952, UI_MAX_W = 3400;      // the window keeps this shape
 inline int heightFor(int w) { return (int)std::lround((double)w * UI_H / UI_W); }
@@ -96,6 +97,15 @@ struct Reach { double lo, hi; Reach(double hp, double lp) : lo(std::max(20 / hp,
 inline double placeOf(double hp, double lp) { const Reach r(hp, lp); return r.any() ? clampd(-std::log(r.lo) / std::log(r.hi / r.lo), 0, 1) : .5; }
 inline bool moveTo(double& hp, double& lp, double place) { const Reach r(hp, lp); if (!r.any()) return false; const double k = r.lo * std::pow(r.hi / r.lo, clampd(place, 0, 1)); hp *= k; lp *= k; return true; }
 
+// Settings saved before 1.8: Late entry became a longer attack, and steps were in seconds. A wandering player keeps that, for the others they start with what an arp needs.
+constexpr double OLD_STEPS[] = {4, 0, 8, .75};      // time, sync, beat, chance
+template <class V> void modernize(V&& v) {
+    for (int p = 0; p < NP; p++) {
+        const int k = NM + p * NQ; v[k + qSwell] = std::min(8., v[k + qSwell] + v[k + qEntry]); v[k + qEntry] = 0;
+        bool same = v[k + 3] != kWander; for (int i = 0; i < 4; i++) same &= std::fabs(v[k + qTime + i] - OLD_STEPS[i]) < 1e-6; if (same) { v[k + qSync] = 1; v[k + qBeat] = 5; v[k + qChance] = 1; }
+    }
+}
+
 inline double factory(int ix) { if (ix < NM) return FACTORY_MACROS[ix]; const double* f = FACTORY_PLAYERS[playerOf(ix)]; return isPlace(ix) ? placeOf(f[qHp], f[qLp]) : f[(ix - NM) % NQ]; }
 
 inline std::string text(const Def& d, double v) {
@@ -129,8 +139,8 @@ template <class F> void toSettings(F&& v, Settings& s) {
         PlayerSet& p = s.players[i]; int k = NM + i * NQ; const auto n = [&] { return (double)v(k++); };
         p.on = n() > .5; p.solo = n() > .5; p.level = n(); p.notes = (int)n(); p.octave = (int)n(); p.body = (int)n(); p.amount = n(); p.ring = n(); p.tone = n();
         p.size = n(); p.density = n(); p.delay = n(); p.spray = n(); p.reverse = n(); p.feedback = n(); p.hp = n(); p.lp = n(); p.res = n(); p.lfoRate = n(); p.lfoDepth = n();
-        p.pan = n(); p.width = n(); p.distance = n(); p.panRate = n(); p.panDepth = n(); p.swell = n(); p.entry = n(); p.drift = n();
-        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1); n(); p.arp = n() > .5;
+        p.pan = n(); p.width = n(); p.distance = n(); p.panRate = n(); p.panDepth = n(); p.swell = n(); n(); p.drift = n();
+        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1); n(); p.arp = n() > .5; p.decay = n(); p.sustain = n(); p.ampRate = n();
     }
 }
 

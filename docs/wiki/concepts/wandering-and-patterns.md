@@ -10,6 +10,7 @@ coined: "2026-12-28 (version 1.0.0)"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 14:11 hlavamir"
+  - "2026-12-31 14:51 hlavamir"
 ---
 
 # Wandering and patterns
@@ -41,7 +42,9 @@ After a chord change the player stays on its note if it can, and the pattern goe
 
 Any other player can have an **Arp** too, with the same Time, Sync and Chance. It has no pattern, because it has nothing to choose from: the highest, lowest or middle player repeats its note, and one that follows all notes repeats the chord. A wandering player is an arpeggiator by nature, so the switch is fixed there.
 
-- Each step is held for half its length and then released. **Attack** and **Release** shape it, but the attack takes at most 0.4 of a step, and a release at most one and a half steps. So even a slow, soft player still pulses at 1/16.
+- An arp starts with Sync on, 1/4 and a chance of 100%.
+- Every step starts the [envelope](../entities/player.md) again, from where it is. It is held for half the step and then released. With the usual release it is still at about 40% when the next step comes; a shorter one makes it staccato.
+- The attack takes at most 0.4 of a step, and a release counts as at most four steps. So even a slow, soft player still pulses at 1/16.
 - A step that Chance leaves out is a rest.
 - New notes start at once and don't wait for the next step.
 - After the keys are up, the sound fades without further steps.
@@ -50,7 +53,7 @@ Any other player can have an **Arp** too, with the same Time, Sync and Chance. I
 
 Notes left by the player's own moves are released faster than notes that leave the chord, within 0.4 seconds at most. With long releases a fast pattern would otherwise turn into a cluster of the whole chord.
 
-A strict arpeggio: Sync on, Chance 100%, a short attack, no late entry, little delay and scatter.
+A strict arpeggio: Sync on, Chance 100%, a short attack, little delay and scatter. With a sustain below 100% every note gets an accent.
 
 ## In the code
 

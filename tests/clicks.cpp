@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
         auto o = std::make_unique<Orchestra>(); o->prepare(48000, 7); Settings s; std::vector<double> u = v; if (u[NM + who * NQ] < .5) continue;
         for (int i = 0; i < NP; i++) u[NM + i * NQ] = i == who; toSettings([&](int i) { return u[i]; }, s);
         if (wander) { auto& p = s.players[who]; p.notes = kWander; p.wanderTime = .1; p.wanderChance = 1; }
-        if (arp) { auto& p = s.players[who]; if (p.notes == kWander) p.notes = kHigh; p.arp = true; p.wanderTime = .1; p.wanderChance = 1; p.swell = .01; p.release = .1; p.entry = 0; }
+        if (arp) { auto& p = s.players[who]; if (p.notes == kWander) p.notes = kHigh; p.arp = true; p.wanderTime = .1; p.wanderChance = 1; p.swell = .01; p.release = .1; p.decay = .05; p.sustain = .5; }
         std::vector<float> out; double env[128] = {}, ph[128] = {}; float a[2][128], b[2][128]; const int blocks = SECS * 375;
         for (int k = 0; k < blocks; k++) {
             const int c = k / 1125 % 5; NoteList n; n.n = 5; for (int i = 0; i < 5; i++) n.v[i] = CH[c][i];

@@ -38,11 +38,11 @@ int main(int argc, char** argv) {
     const auto play = [&](double secs) { for (int k = 0; k < secs * 375; k++) { std::memset(a, 0, sizeof a); src.render(a[0], a[1], 128, ss); o->process(a[0], a[1], b[0], b[1], s); } };
     const auto chord = [&](std::vector<int> c) { NoteList n; for (int x : c) n.v[n.n++] = x; src.release([&](int q) { return n.has(q); }); for (int x : c) src.on(x, .8, ss); o->chord(n, s); };
     for (int i = 0; i < NP; i++) { s.players[i].on = true; s.players[i].solo = false; s.players[i].notes = i < 3 ? kLow : i < 6 ? kHigh : kAll; }
-    chord({48, 55, 60}); play(5); struct Was { double sw, hold, wait; int64_t from; } was[NP]; const auto keep = [&] { for (int i = 0; i < NP; i++) was[i] = {o->p[i].sw, o->p[i].hold, o->p[i].wait, o->p[i].from}; };
-    keep(); chord({48, 53, 64}); int same = 0, moved = 0; for (int i = 0; i < NP; i++) { const Player& p = o->p[i]; const bool s_ = p.sw == was[i].sw && p.hold == was[i].hold && p.wait == was[i].wait && p.from == was[i].from; (i < 3 ? same : moved) += i < 3 ? s_ : !s_; }
+    chord({48, 55, 60}); play(9); struct Was { double sw, hold, rise; int64_t from; } was[NP]; const auto keep = [&] { for (int i = 0; i < NP; i++) was[i] = {o->p[i].sw, o->p[i].hold, o->p[i].rise, o->p[i].from}; };
+    keep(); chord({48, 53, 64}); int same = 0, moved = 0; for (int i = 0; i < NP; i++) { const Player& p = o->p[i]; const bool s_ = p.sw == was[i].sw && p.hold == was[i].hold && p.rise == was[i].rise && p.from == was[i].from; (i < 3 ? same : moved) += i < 3 ? s_ : !s_; }
     std::printf("%s  the bass note stays: its 3 players play on (%d), the 5 others change (%d)\n", same == 3 && moved == 5 ? "ok  " : "FAIL", same, moved); bad += same != 3 || moved != 5;
-    play(6); chord({}); play(1); for (int i = 0; i < NP; i++) was[i].hold = o->p[i].hold, was[i].sw = level(o->p[i]); chord({48, 53, 64}); bool rise = true; double r0 = o->p[4].rise;
-    for (int i = 0; i < NP; i++) { const Player& p = o->p[i]; rise &= was[i].hold > .02 && was[i].hold < .9 && p.rise == was[i].hold && level(p) == was[i].sw && p.hold == was[i].hold; } play(4); for (int i = 0; i < NP; i++) rise &= o->p[i].rise > .9 && o->p[i].sw > .8;
+    play(9); chord({}); play(1); for (int i = 0; i < NP; i++) was[i].hold = o->p[i].hold, was[i].sw = level(o->p[i]); chord({48, 53, 64}); bool rise = true; double r0 = o->p[4].rise;
+    for (int i = 0; i < NP; i++) { const Player& p = o->p[i]; rise &= was[i].hold > .02 && was[i].hold < .9 && std::fabs(p.rise * p.sw - was[i].hold) < 1e-9 && level(p) == was[i].sw && p.hold == was[i].hold; } play(9); for (int i = 0; i < NP; i++) rise &= o->p[i].rise > .9 && o->p[i].sw > .8;
     std::printf("%s  let go for a second, then the same chord: nothing that rings changes, player 5 rises from %.2f to %.2f\n", rise ? "ok  " : "FAIL", r0, o->p[4].rise); bad += !rise;
     std::printf(bad ? "FAIL  not fluid\n" : "ok    fluid\n"); return bad;
 }

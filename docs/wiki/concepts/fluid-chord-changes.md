@@ -7,6 +7,7 @@ schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 14:11 hlavamir"
+  - "2026-12-31 14:51 hlavamir"
 ---
 
 # Fluid chord changes
@@ -18,6 +19,8 @@ Until version 1.2.0 a new chord replaced the old one almost at once. That sounde
 1. **A note that stays is not triggered again.** A player only looks at its own notes. If the chord changes around it, it plays on as if nothing had happened.
 2. **A note that leaves is released.** It fades over the time set with **Release** in the Timing tab, 0.1 to 10 seconds.
 3. **A note that comes back during its release rises from there,** instead of starting from zero.
+
+New notes that come in while others sound fade in with the **Attack**. They start at about a third of their level if the whole chord is new, and higher if only some of its notes are.
 
 ## How a sound can outlive its input
 

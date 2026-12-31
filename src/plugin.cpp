@@ -57,7 +57,7 @@ class Param : public Parameter {         // a row of the table in params.h
   private:
     const Def& d;
 };
-constexpr int32 MAGIC = 0x31524f46, VERSION = 2;      // "FOR1"
+constexpr int32 MAGIC = 0x31524f46, VERSION = 3;      // "FOR1"
 }  // namespace
 
 Plugin::Plugin() {
@@ -282,8 +282,10 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     if (!r.readInt32(magic) || magic != MAGIC || !r.readInt32(ver) || !r.readInt32(n) || n < 0 || n > 4096) return kResultFalse;
     std::vector<std::pair<int, double>> in; for (int32 i = 0; i < n; i++) { int32 id; double v; if (!r.readInt32(id) || !r.readDouble(v)) return kResultFalse; const int ix = ixOf((uint32)id); if (ver < 2 && ix == mMix && v >= 0) v = std::atan2(1., v) * 2 / PI;      // version 1 had "Original", which added dry sound to a full wet one
         if (ix >= 0) in.push_back({ix, v}); }
-    for (int i = 0; i < NPAR; i++) put(i, factory(i));
-    for (auto& [ix, v] : in) if (std::isfinite(v)) put(ix, within(def(ix), v));
+    std::vector<double> val(NPAR); const auto base = [&](auto&& x) { for (int i = 0; i < NPAR; i++) { x[i] = factory(i); const int s = i < NM ? -1 : (i - NM) % NQ - qTime; if (ver < 3 && s >= 0 && s < 4) x[i] = OLD_STEPS[s]; } };
+    base(val); for (auto& [ix, v] : in) if (std::isfinite(v)) val[ix] = within(def(ix), v);
+    if (ver < 3) modernize(val);
+    for (int i = 0; i < NPAR; i++) put(i, val[i]);
     for (int p = 0; p < NP; p++) { const int k = NM + p * NQ; put(k + qPlace, placeOf(pv[k + qHp].load(), pv[k + qLp].load())); }
     for (int i = 0; i < NPAR; i++) set(i, toNorm(def(i), pv[i].load()));
     int32 len = 0; if (r.readInt32(len) && len >= 0 && len < 200) { std::string t(len, ' '); for (char& c : t) { int8 b = 0; r.readInt8(b); c = b; } if (t == "Future orchestra") t = "Full orchestra"; std::lock_guard<std::mutex> l(nameLock); name = t; }
@@ -297,8 +299,9 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     len = 0; std::string f; if (r.readInt32(len) && len > 0 && len < 4096) for (int32 i = 0; i < len; i++) { int8 b = 0; if (!r.readInt8(b)) { f.clear(); break; } f += (char)b; }
     if (f != recording().path) loadSample(f, false);
     Stored q; int32 many = 0; if (r.readInt32(many) && many > 0 && many <= 4096) {      // sets from before 1.1 end here
-        for (int i = 0; i < NPAR; i++) q.v[i] = factory(i);
+        base(q.v);
         q.any = true; for (int32 i = 0; i < many && q.any; i++) { int32 id; double v; if (!r.readInt32(id) || !r.readDouble(v)) q.any = false; else if (const int ix = ixOf((uint32)id); ix >= 0 && std::isfinite(v)) q.v[ix] = within(def(ix), v); }
+        if (ver < 3) modernize(q.v);
         q.any = q.any && readText(r, q.name, 200) && readText(r, q.path, 4096);
     }
     { std::lock_guard<std::mutex> l(nameLock); kept = q; }
