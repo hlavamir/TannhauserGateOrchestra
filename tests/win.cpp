@@ -2,7 +2,7 @@
 //   wintest recordings <folder>      makes recordings of every kind there and loads them
 //   wintest plugin <plugin.vst3> <folder>      sound, sampler, several plugins from several threads, unloading
 #include "../src/params.h"
-#include "../src/source.h"
+#include "../src/aiff.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
@@ -20,6 +20,7 @@
 #include <chrono>
 #include <cstdio>
 #include <functional>
+#include <sstream>
 #include <thread>
 using namespace Steinberg; using namespace Steinberg::Vst; using namespace fo; using Microsoft::WRL::ComPtr;
 
@@ -40,9 +41,12 @@ static std::string wav(const std::vector<float>& v, int rate, int ch, int bits) 
     if (ext) { num(s, 22, 2); num(s, bits, 2); num(s, 0x3f, 4); num(s, bits == 32 ? 3 : 1, 4); num(s, 0x00100000, 4); num(s, 0xaa000080, 4); num(s, 0x719b3800, 4); }
     s += "data"; num(s, (uint32_t)d.size(), 4); return s + d;
 }
-static std::string aiff(const std::vector<float>& v, int ch) {      // 44100 Hz, 16 bit
-    std::string d, s = "FORM"; for (float x : v) num(d, (uint32_t)(int32_t)std::lround(x * 32767), 2, true);
-    num(s, (uint32_t)(4 + 26 + 16 + d.size()), 4, true); s += "AIFFCOMM"; num(s, 18, 4, true); num(s, ch, 2, true); num(s, (uint32_t)(v.size() / ch), 4, true); num(s, 16, 2, true); s += std::string("\x40\x0e\xac\x44\0\0\0\0\0\0", 10); s += "SSND"; num(s, (uint32_t)(d.size() + 8), 4, true); num(s, 0, 4); num(s, 0, 4); return s + d;
+static std::string aiff(const std::vector<float>& v, int rate, int ch, int bits, const std::string& kind = "", bool backwards = false) {      // kind: AIFF-C. backwards: the sound comes before its description
+    const bool real = kind[0] == 'f' || kind[0] == 'F'; std::string d, c, p, s; const int w = bits / 8;
+    for (float x : v) { if (real && w == 8) { const double y = x; uint64_t u; std::memcpy(&u, &y, 8); num(d, (uint32_t)(u >> 32), 4, true); num(d, (uint32_t)u, 4, true); } else if (real) { uint32_t u; std::memcpy(&u, &x, 4); num(d, u, 4, true); } else num(d, (uint32_t)(int32_t)std::llround((double)x * (double)((1ll << (bits - 1)) - 1)), w, kind != "sowt"); }
+    num(c, ch, 2, true); num(c, (uint32_t)(v.size() / ch), 4, true); num(c, bits, 2, true); int e = 0; const uint64_t m = (uint64_t)std::ldexp(std::frexp((double)rate, &e), 64); num(c, 16382 + e, 2, true); num(c, (uint32_t)(m >> 32), 4, true); num(c, (uint32_t)m, 4, true); if (!kind.empty()) { c += kind; num(c, 0, 2); }
+    const auto part = [](const char* n, const std::string& x) { std::string o = n; num(o, (uint32_t)x.size(), 4, true); o += x; if (x.size() & 1) o += '\0'; return o; };
+    const std::string comm = part("COMM", c), ssnd = part("SSND", std::string(8, '\0') + d); p = kind.empty() ? "AIFF" : "AIFC"; p += part("NAME", "odd"); p += backwards ? ssnd + comm : comm + ssnd; s = part("FORM", p); return s;
 }
 static bool encode(const std::string& path, const GUID& sub, const GUID& box, const std::vector<float>& v, int rate, int ch) {      // with the encoders of Windows
     ComPtr<IMFCollection> all; if (FAILED(MFTranscodeGetAudioOutputAvailableTypes(sub, MFT_ENUM_FLAG_ALL, nullptr, &all))) return false;
@@ -83,9 +87,16 @@ static int recordings(const std::string& dir) {
     { std::string deep = dir; while (deep.size() < 300) { deep += "\\a folder with quite a long name"; CreateDirectoryW((L"\\\\?\\" + wide(deep)).c_str(), nullptr); } deep += "\\deep.wav"; const std::string b = wav(made(48000, 1, 1), 48000, 1, 16); HANDLE f = CreateFileW((L"\\\\?\\" + wide(deep)).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD n; WriteFile(f, b.data(), (DWORD)b.size(), &n, nullptr); CloseHandle(f); Sample s; bool cut; CHECK(loadAudio(deep, s, cut), "a path of %d letters", (int)deep.size()); }
     { save(at("long.wav"), wav(made(8000, 1, 125), 8000, 1, 16)); Sample s; bool cut = false; const bool ok = loadAudio(at("long.wav"), s, cut); CHECK(ok && cut && s.l.size() == 960000, "of 125 seconds the first %.3f are used", s.l.size() / s.sr); }
     { const std::string b = slurp(at("48000.mp3")); save(at("half.mp3"), b.substr(0, b.size() / 2)); Sample s; bool cut; const bool ok = loadAudio(at("half.mp3"), s, cut); CHECK(ok && s.l.size() > 48000, "half a file gives its beginning, %.2f s", s.l.size() / s.sr); }
-    { save(at("test.aiff"), aiff(made(44100, 2, S), 2)); Sample s; bool cut; std::printf("      AIFF: %s\n", loadAudio(at("test.aiff"), s, cut) ? "can be read" : "cannot be read by Windows, refused"); }
+    const struct { const char* name; int rate, ch, bits; const char* kind; bool backwards; double limit; } apple[] = {{"8.aiff", 44100, 2, 8, "", false, -35}, {"16.aif", 44100, 2, 16, "", false, -80}, {"24.aiff", 48000, 2, 24, "", true, -110}, {"32.aiff", 96000, 1, 32, "", false, -110}, {"six.aiff", 48000, 6, 16, "", false, -80}, {"none.aifc", 44100, 2, 16, "NONE", false, -80}, {"sowt.aiff", 44100, 2, 16, "sowt", false, -80}, {"sowt 24.aiff", 192000, 2, 24, "sowt", false, -110}, {"fl32.aifc", 48000, 2, 32, "fl32", false, -110}, {"fl64.aifc", 48000, 1, 64, "fl64", true, -110}, {"Gr\xc3\xb6\xc3\x9f" "e.aif", 44100, 2, 24, "", false, -110}};
+    for (auto& k : apple) { save(at(k.name), aiff(made(k.rate, k.ch, S), k.rate, k.ch, k.bits, k.kind, k.backwards)); loads(k.name, k.rate, k.ch, S, k.limit); }
+    { save(at("long.aiff"), aiff(made(8000, 1, 125), 8000, 1, 16)); Sample s; bool cut = false; const bool ok = loadAudio(at("long.aiff"), s, cut); CHECK(ok && cut && s.l.size() == 960000, "of 125 seconds of AIFF the first %.3f are used", s.l.size() / s.sr); }
+    { const std::string b = aiff(made(44100, 2, S), 44100, 2, 16); save(at("half.aiff"), b.substr(0, b.size() / 2)); Sample s; bool cut; CHECK(loadAudio(at("half.aiff"), s, cut) && s.l.size() > 60000 && !cut, "half an AIFF gives its beginning, %.2f s", s.l.size() / s.sr); save(at("packed.aifc"), aiff(made(44100, 2, 1), 44100, 2, 16, "ima4")); }
+    {   // damaged in every way: what comes out must never be more than what is there
+        const std::string kinds2[] = {aiff(made(8000, 2, .1), 8000, 2, 16), aiff(made(8000, 1, .1), 8000, 1, 64, "fl64", true)}; Rng r; int bad = 0, read = 0;
+        for (int i = 0; i < 40000; i++) { std::string b = kinds2[i & 1]; const size_t head = i & 2 ? 90 : b.size(); for (int k = 1 + (int)(r() * 4); k--;) b[(size_t)(r() * (double)head)] = (char)(r() < .4 ? 255 : r() * 256); if (r() < .3) b.resize((size_t)(r() * (double)b.size())); std::istringstream in(b); Sample s; bool cut = false; if (readAiff(in, s, cut)) { read++; bad += s.l.size() > b.size() || s.l.size() != s.r.size(); for (float x : s.l) bad += !std::isfinite(x); } }
+        CHECK(!bad, "40000 damaged AIFF files, %d of them still readable", read); }
     save(at("noise.wav"), std::string(5000, 'x')); save(at("empty.wav"), ""); { const std::string b = slurp(at("48000.m4a")); save(at("half.m4a"), b.substr(0, b.size() / 2)); } save(at("header only.wav"), wav({}, 48000, 2, 16)); save(at("silent.wav"), wav(std::vector<float>(96000), 48000, 2, 16));
-    for (const char* n : {"noise.wav", "empty.wav", "header only.wav", "silent.wav", "not there.wav", "", "not text \xff.wav"}) { Sample s; bool cut = true; CHECK(!loadAudio(at(n), s, cut) && !cut, "refused: %s", *n ? n : "a folder"); }
+    for (const char* n : {"packed.aifc", "noise.wav", "empty.wav", "header only.wav", "silent.wav", "not there.wav", "", "not text \xff.wav"}) { Sample s; bool cut = true; CHECK(!loadAudio(at(n), s, cut) && !cut, "refused: %s", *n ? n : "a folder"); }
     { Sample s; bool cut; std::printf("      half an M4A: %s\n", loadAudio(at("half.m4a"), s, cut) ? "gives its beginning" : "refused"); CHECK(!loadAudio("", s, cut), "refused: no path"); }
     { int bad = 0; std::thread t([&] { Sample s; bool cut; for (int i = 0; i < 20; i++) bad += !loadAudio(at("44100.mp3"), s, cut); }); t.join(); CHECK(!bad, "on a thread that knows nothing of COM, twenty times"); }
     MFShutdown(); CoUninitialize(); return fails;

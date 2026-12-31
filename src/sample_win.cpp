@@ -1,11 +1,12 @@
-// Reads any audio file Windows understands: WAV, FLAC, MP3, M4A, WMA. Not AIFF and CAF, which only macOS knows.
-#include "source.h"
+// Reads any audio file Windows understands: WAV, FLAC, MP3, M4A, WMA. AIFF, which it doesn't, is read in aiff.h.
+#include "aiff.h"
 #include <windows.h>
 #include <mfapi.h>
 #include <mferror.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #include <wrl/client.h>
+#include <fstream>
 
 namespace fo {
 namespace {
@@ -50,7 +51,8 @@ bool read(const std::wstring& path, Sample& s, bool& cut) {      // up to two mi
 
 bool loadAudio(const std::string& path, Sample& s, bool& cut) {
     cut = false; s.l.clear(); s.r.clear(); const std::wstring w = full(wide(path)); if (w.empty()) return false;
-    Media m; if (!m.on || !read(w, s, cut)) return false;
+    if (std::ifstream f(w.c_str(), std::ios::binary); f && isAiff(f)) { if (!readAiff(f, s, cut)) return false; }
+    else { f.close(); Media m; if (!m.on || !read(w, s, cut)) return false; }
     float top = 0; for (auto* v : {&s.l, &s.r}) for (float x : *v) top = std::max(top, std::fabs(x));
     if (s.l.size() < 64 || top < 1e-4f) return false;
     const float g = .4f / top; for (auto* v : {&s.l, &s.r}) for (float& x : *v) x *= g;
