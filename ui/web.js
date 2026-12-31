@@ -20,7 +20,7 @@ function fallbackNode() {
   const s = el('script'); s.textContent = '{' + $('#dsp').textContent.split('class OrchestraNode')[0] + ';window.OrchestraEngine = Orchestra;}'; document.head.append(s);
   const o = new OrchestraEngine(ctx.sampleRate), n = ctx.createScriptProcessor(4096, 2, 2);
   n.port = { postMessage: d => { if (d.state) o.setState(copy(d.state)); if (d.chord) o.chord(d.chord); if (d.synth) o.synthChord(d.synth); } };
-  n.onaudioprocess = e => { const a = e.inputBuffer, b = e.outputBuffer, c = [a.getChannelData(0), a.getChannelData(1), b.getChannelData(0), b.getChannelData(1)]; for (let i = 0; i < 4096; i += 128) o.process(...c.map(x => x.subarray(i, i + 128))); rep = o.report(); };
+  n.onaudioprocess = e => { const a = e.inputBuffer, b = e.outputBuffer, c = [a.getChannelData(0), a.getChannelData(1), b.getChannelData(0), b.getChannelData(1)]; for (let i = 0; i < 4096; i += 64) o.process(...c.map(x => x.subarray(i, i + 64))); rep = o.report(); };
   return n;
 }
 async function loadWorklet() {

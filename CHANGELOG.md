@@ -1,5 +1,10 @@
 # Changes
 
+## 1.8.3 (2026-12-31)
+
+- Half the delay: 2 ms instead of 4 ms, so playing live feels more direct. The sound stays the same.
+- The film grain of the Tonnetz is as fine and quiet as in the rest of the window.
+
 ## 1.8.1 (2026-12-31)
 
 - The Tonnetz: a map of the notes that follows your chords. It is also a second keyboard: click a note, a line or a triangle to play it, Shift-click to add or remove something.

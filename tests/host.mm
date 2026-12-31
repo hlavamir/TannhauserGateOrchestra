@@ -16,7 +16,7 @@
 #import <objc/runtime.h>
 #include <libproc.h>
 #include <mach/mach_time.h>
-#include "../src/params.h"
+#include "steps.h"
 #include "../src/detect.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"

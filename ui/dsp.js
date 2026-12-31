@@ -6,7 +6,7 @@
 //   > swell > guard EQ > pan/width > distance (dry + shared room)
 // ---------------------------------------------------------------------------
 const NP = 8;                         // players
-const BLOCK = 128;
+const BLOCK = 64;
 const LOOK = BLOCK / 2;               // how far the limiter looks ahead
 const NB = 8;                         // guard bands
 const BAND_HZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000];
@@ -29,7 +29,9 @@ const BODIES = {
 const SLOTS = 10, MOST = 5, PARTIALS = 6, MAXGRAINS = 32, OLD = 3, FREE = -99;      // FREE = no note in this slot
 const GLIDE = 6;                      // a glide is over (a 400th of the way left) after its set time
 const STAY = { off: 0, k: 0, at: 0 }; // no glide. off: semitones away at the start, k: speed per second, at: tape position
-const FADE = 1 / 8;                   // per block: notes, bodies and focus change over in about 20 ms
+const FADE = 1 / 16;                  // per block: notes, bodies and focus change over in about 20 ms
+
+const ease = x => 1 - Math.sqrt(1 - x);      // smoothers run once per block of 1.3 ms. x: how much of the way they go in two blocks
 
 class Svf {                           // zero-delay state variable filter
   constructor() { this.a = 0; this.b = 0; }
@@ -264,7 +266,7 @@ class Orchestra {
     for (let i = 0; i < N; i++) { sl[i] = inL ? inL[i] : 0; srr[i] = inR ? inR[i] : sl[i]; }
     this.synth.render(sl, srr, N);
     let e = 0; for (let i = 0; i < N; i++) e += sl[i] * sl[i] + srr[i] * srr[i];
-    this.inEnv += (e / N - this.inEnv) * .05; this.inSlow += (e / N - this.inSlow) * .004;
+    this.inEnv += (e / N - this.inEnv) * ease(.05); this.inSlow += (e / N - this.inSlow) * ease(.004);
     this.quiet = this.inEnv < 1e-7 ? this.quiet + dt : 0; this.idle = this.quiet > 1.5; this.gaps(e / N);
     outL.fill(0); outR.fill(0); this.rl.fill(0); this.rr.fill(0);
     if (!st) return;
@@ -279,21 +281,21 @@ class Orchestra {
     for (let i = 0; i < N; i++) {
       this.dry += (dg - this.dry) * .002; this.wet += (wg - this.wet) * .002; this.out += (og - this.out) * .002;
       let l = (outL[i] * this.wet + sl[i] * this.dry) * this.out, r = (outR[i] * this.wet + srr[i] * this.dry) * this.out;
-      // limiter: sees peaks 1.3 ms before they arrive and turns down smoothly, so loud chords are not clipped
+      // limiter: sees peaks 0.7 ms before they arrive and turns down smoothly, so loud chords are not clipped
       const a = Math.max(Math.abs(l), Math.abs(r)), q0 = !st.bypass && a > .89 ? .89 / a : 1, o = this.lim, w = o.w, back = (w - LOOK) & 511; o.need[w] = q0; o.l[w] = l; o.r[w] = r; o.hot = q0 < 1 ? 0 : o.hot + 1;
       let m = 1; if (o.hot <= LOOK) for (let k = 0; k <= LOOK; k++) m = Math.min(m, o.need[(w - k) & 511]); else o.hot = LOOK + 1;
       o.hold = Math.min(m, o.hold + (1 - o.hold) * 6e-5); o.sum += o.hold - o.held[back]; o.held[w] = o.hold;
       const lg = o.sum / LOOK; l = o.l[back] * lg; r = o.r[back] * lg; o.w = (w + 1) & 511;
       outL[i] = l; outR[i] = r; const q = Math.max(Math.abs(l), Math.abs(r)); if (q > pk) pk = q;
     }
-    this.peak = Math.max(this.peak * .97, pk);
+    this.peak = Math.max(this.peak * (1 - ease(.03)), pk);
     this.w += N; this.beat += dt * this.bpm / 60;
   }
 
   // The sound itself stops while the notes stay: bridge it like a change of notes, with what was there just before.
   gaps(e) {
-    const sr = this.sr; this.fast += (e - this.fast) * .2; this.ref += (e - this.ref) * (e > this.ref ? .05 : .01);
-    if (this.gap) { if (this.fast > this.lev * .1 && this.fast > 1e-7) { this.gap = false; this.rise = this.w - Math.floor(.05 * sr); } else this.lev *= .998; return; }
+    const sr = this.sr; this.fast += (e - this.fast) * ease(.2); this.ref += (e - this.ref) * ease(e > this.ref ? .05 : .01);
+    if (this.gap) { if (this.fast > this.lev * .1 && this.fast > 1e-7) { this.gap = false; this.rise = this.w - Math.floor(.05 * sr); } else this.lev *= 1 - ease(.002); return; }
     if (this.fast > this.ref * .06 || this.ref < 1e-7) return;
     this.gap = true; this.lev = this.ref; if (!this.notes.length) return;
     for (const p of this.p) if (this.w - p.from > .3 * sr) { p.begin = Math.max(p.from, this.rise); p.from = this.w - Math.floor(.2 * sr); p.gone = 1; p.hold = Math.max(p.hold, p.sw); }
@@ -302,7 +304,7 @@ class Orchestra {
   player(p, q, m, anySolo, sl, srr, outL, outR) {
     const N = BLOCK, sr = this.sr, dt = this.dt, mask = this.mask, k = p.k;
     const audible = q.on && (!anySolo || q.solo) ? 1 : 0;
-    p.on += (audible - p.on) * .06;
+    p.on += (audible - p.on) * ease(.06);
     const up = (x, a) => a >= 0 ? x + (1 - x) * clamp(a * k, 0, 1) : x * (1 - clamp(-a * k, 0, 1));
     // --- tape ---
     const w0 = this.w, fb0 = p.fb, fbs = (clamp(q.feedback + Math.max(0, m.alien) * .15 * k, 0, .85) - fb0) / N; p.fb += fbs * N; const bl = p.bl, br = p.br;
@@ -359,7 +361,7 @@ class Orchestra {
     const fall = Math.exp(-6.9 * dt / q.release), slowly = Math.exp((p.hold > 0 ? -.7 / q.release : -6.9 / .4) * dt); const heard = w0 + N * .5 - (q.delay + spray * .5 + Math.abs(oct - 1) * sizeS * .5) * sr;      // where on the tape this player is, on average
     this.focus(p, slowly, notes.length ? { note: notes[0] + 12 * q.octave, slide: this.slides[notes[0]] } : { note: FREE, slide: STAY }, q.notes !== 'all' && notes.length > 0, heard, gl, gr);
     // --- body ---
-    const amtT = q.body === 'none' ? 0 : up(q.amount, m.alien); p.amt += (amtT - p.amt) * .04;
+    const amtT = q.body === 'none' ? 0 : up(q.amount, m.alien); p.amt += (amtT - p.amt) * ease(.04);
     const swap = q.body !== 'none' && p.body !== q.body;      // a new body: fade the old one out, change, fade in
     if (swap && (p.body === 'none' || p.bg === 0)) { p.body = q.body; p.agc = 1; p.bg = 0; for (const s of p.slots) s.note = FREE; }
     else p.bg = clamp(p.bg + (swap ? -FADE : FADE), 0, 1);
@@ -371,10 +373,10 @@ class Orchestra {
     const lfo = Math.sin(p.ph * TAU), plfo = Math.sin(p.pph * TAU);
     const lpT = clamp(q.lp * Math.pow(2, lfo * (q.lfoDepth * mo + extra)), 40, 18000);
     const lp0 = p.lp, hp0 = p.hp, res0 = p.res, lg0 = p.resG, f = p.f;
-    p.lp *= Math.pow(lpT / p.lp, .25); p.hp *= Math.pow(clamp(q.hp, 20, 12000) / p.hp, .25); p.res += (q.res - p.res) * .1; p.resG = 1 / (1 + p.res * .8);
-    const lpS = Math.pow(p.lp / lp0, .25), hpS = Math.pow(p.hp / hp0, .25), lgs = (p.resG - lg0) / N, sub = N / 4;
-    for (let part = 1; part <= 4; part++) {                     // four small steps per block, so sweeps stay smooth
-     const rs4 = res0 + (p.res - res0) * part / 4, h = this.svfc(hp0 * Math.pow(hpS, part), .707), l = this.svfc(lp0 * Math.pow(lpS, part), .6 + rs4 * rs4 * 11);
+    p.lp *= Math.pow(lpT / p.lp, ease(.25)); p.hp *= Math.pow(clamp(q.hp, 20, 12000) / p.hp, ease(.25)); p.res += (q.res - p.res) * ease(.1); p.resG = 1 / (1 + p.res * .8);
+    const lpS = Math.sqrt(p.lp / lp0), hpS = Math.sqrt(p.hp / hp0), lgs = (p.resG - lg0) / N, sub = N / 2;
+    for (let part = 1; part <= 2; part++) {                     // two small steps per block, so sweeps stay smooth
+     const rs4 = res0 + (p.res - res0) * part / 2, h = this.svfc(hp0 * Math.pow(hpS, part), .707), l = this.svfc(lp0 * Math.pow(lpS, part), .6 + rs4 * rs4 * 11);
      for (let c = 0; c < 2; c++) {
       const x = c ? gr : gl, A = f[c], B = f[2 + c];
       let a = A.a, b = A.b, a2 = B.a, b2 = B.b;
@@ -389,8 +391,8 @@ class Orchestra {
     }
     // --- auto level: a player that is filtered down to a thin slice still gets heard ---
     let ef = 0; for (let i = 0; i < N; i++) ef += gl[i] * gl[i] + gr[i] * gr[i];
-    p.eF += (ef / N - p.eF) * .008;
-    if (this.inEnv > 1e-6 && p.eF > 1e-10) { const t = clamp(Math.pow(this.inSlow / p.eF, .36), .5, 11); p.lvlG += (t - p.lvlG) * .006; }
+    p.eF += (ef / N - p.eF) * ease(.008);
+    if (this.inEnv > 1e-6 && p.eF > 1e-10) { const t = clamp(Math.pow(this.inSlow / p.eF, .36), .5, 11); p.lvlG += (t - p.lvlG) * ease(.006); }
     // --- envelope: attack, decay, sustain. Players that repeat also release it, half a step after each start ---
     const att = attack(), dr = clamp(q.drift * mo + extra, 0, .95), come = 1 - dr * (.5 + .5 * Math.sin(p.aph * TAU)), steps = repeats(q);
     if (p.rise < 1) p.rise = Math.min(1, p.rise + p.lift * dt / att);
@@ -399,8 +401,8 @@ class Orchestra {
     else if (steps && p.gate <= 0) { p.up = 0; p.sw *= Math.exp(-6.9 * dt / Math.min(q.release, 4 * p.span)); }
     else if (p.up > 0) { p.sw += p.up * dt / att; if (p.sw >= 1) { p.sw = 1; p.up = 0; } }
     else p.sw += (q.sus - p.sw) * (1 - Math.exp(-3 * dt / q.decay));
-    p.hold = p.hold > 1e-3 ? p.hold * fall : 0; p.vol += (Math.max(p.sw, p.hold) - p.vol) * .22;
-    p.lv = p.lv < 0 ? q.level : p.lv + (q.level - p.lv) * .12;
+    p.hold = p.hold > 1e-3 ? p.hold * fall : 0; p.vol += (Math.max(p.sw, p.hold) - p.vol) * ease(.22);
+    p.lv = p.lv < 0 ? q.level : p.lv + (q.level - p.lv) * ease(.12);
     const G = p.vol * come * p.lv * p.lv * 1.9 * p.lvlG * p.on;
     // --- analysis and guard EQ ---
     let es = 0;
@@ -408,13 +410,13 @@ class Orchestra {
     for (let b = 0; b < NB; b++) {
       const c = this.bandW[b], S = p.an[b]; let a = S.a, d = S.b, en = 0;
       for (let i = 0; i < N; i++) { const v3 = p.x[i] - d, v1 = c.a1 * a + c.a2 * v3, v2 = d + c.a2 * a + c.a3 * v3; a = 2 * v1 - a; d = 2 * v2 - d; const y = v1 * c.k; en += y * y; }
-      S.a = a; S.b = d; en = en / N * G * G * 2; p.E[b] += (en - p.E[b]) * (en > p.E[b] ? .035 : .012);
-      p.db[b] += (p.tdb[b] - p.db[b]) * .03;
+      S.a = a; S.b = d; en = en / N * G * G * 2; p.E[b] += (en - p.E[b]) * ease(en > p.E[b] ? .035 : .012);
+      p.db[b] += (p.tdb[b] - p.db[b]) * ease(.03);
       if (p.db[b] < -.005) this.bell(p, b, gl, gr); else { p.eqL[b].a = p.eqL[b].b = p.eqR[b].a = p.eqR[b].b = 0; p.bm[b] = 0; }
     }
     // --- pan, width, distance ---
-    const panT = clamp(q.pan + plfo * clamp(q.panDepth * mo + extra, 0, 1), -1, 1); p.pan += (panT - p.pan) * .1;
-    p.w += (q.width - p.w) * .1; const distT = up(q.distance, m.distance); p.dist += (distT - p.dist) * .05;
+    const panT = clamp(q.pan + plfo * clamp(q.panDepth * mo + extra, 0, 1), -1, 1); p.pan += (panT - p.pan) * ease(.1);
+    p.w += (q.width - p.w) * ease(.1); const distT = up(q.distance, m.distance); p.dist += (distT - p.dist) * ease(.05);
     const pa = (p.pan + 1) * Math.PI / 4, cl = Math.cos(pa) * 1.414, cr = Math.sin(pa) * 1.414;
     const far = p.dist, now = [cl, cr, p.w, 1 - far * .92, .06 + far * .8], at = p.mixv || now, st = now.map((v, c) => (v - at[c]) / N); p.mixv = now;
     const ac = 1 - Math.exp(-TAU * (17000 * Math.pow(.2, far)) / sr);
@@ -425,7 +427,7 @@ class Orchestra {
       outL[i] += p.dl * dry; outR[i] += p.dr * dry; this.rl[i] += p.dl * send; this.rr[i] += p.dr * send;
       lev += p.dl * p.dl + p.dr * p.dr;
     }
-    p.g = G; p.level += (Math.sqrt(lev / N / 2) - p.level) * .12;
+    p.g = G; p.level += (Math.sqrt(lev / N / 2) - p.level) * ease(.12);
   }
 
   bell(p, b, gl, gr) {
@@ -492,7 +494,7 @@ class Orchestra {
       if (s.note === FREE) continue;
       const f0 = s.fade; s.fade = clamp(f0 + (s.dying ? -FADE : FADE), 0, 1); const fs = (s.fade - f0) / N;
       s.vib += this.dt * TAU * (4.6 + p.i * .13); let lv = 0;
-      const ex0 = s.ex; s.ex += (s.on - s.ex) * (s.on || p.moved ? .02 : 1 - fall); const dex = (s.ex - ex0) / N;
+      const ex0 = s.ex; s.ex += (s.on - s.ex) * (s.on || p.moved ? ease(.02) : 1 - fall); const dex = (s.ex - ex0) / N;
       const hz = this.hertz(s.note, s.slide, heard) * (1 + (B.vowel ? .0035 : .0008) * Math.sin(s.vib));
       if (B.comb) {
         const per = clamp(sr / hz, 4, 4000), fb = Math.pow(10, -3 * per / (ring * sr)), c = clamp(.12 + tone * .85, .1, .97), pd1 = per - (1 - c) / c, pd0 = s.pd > 0 ? s.pd : pd1, pds = (pd1 - pd0) / N; s.pd = pd1;
@@ -517,13 +519,13 @@ class Orchestra {
         }
         s.y[k * 2] = y1; s.y[k * 2 + 1] = y2;
       }
-      s.lvl += (lv / N - s.lvl) * .02; if (s.dying && s.fade <= 0) s.note = FREE;
+      s.lvl += (lv / N - s.lvl) * ease(.02); if (s.dying && s.fade <= 0) s.note = FREE;
     }
     p.x1 = x[N - 1]; p.x2 = x[N - 2];
     // make-up gain: match the body's loudness to what went in, but only while it is being played
     let eo = 0; for (let i = 0; i < N; i++) eo += ol[i] * ol[i] + or[i] * or[i];
-    p.eIn += (ein - p.eIn) * .01; p.eOut += (eo / N / 2 - p.eOut) * .01; p.slowIn += (p.eIn - p.slowIn) * .004;
-    if (p.eIn > 1e-7 && p.eIn > p.slowIn * .5) { const t = clamp(Math.sqrt(p.eIn / (p.eOut + 1e-10)), .05, 14); p.agc += (t - p.agc) * .012; }
+    p.eIn += (ein - p.eIn) * ease(.01); p.eOut += (eo / N / 2 - p.eOut) * ease(.01); p.slowIn += (p.eIn - p.slowIn) * ease(.004);
+    if (p.eIn > 1e-7 && p.eIn > p.slowIn * .5) { const t = clamp(Math.sqrt(p.eIn / (p.eOut + 1e-10)), .05, 14); p.agc += (t - p.agc) * ease(.012); }
     const d0 = p.bodyDry, w0 = p.bodyWet; p.bodyDry = Math.cos(p.amt * p.bg * Math.PI / 2); p.bodyWet = Math.sin(p.amt * p.bg * Math.PI / 2) * p.agc;
     for (let i = 0; i < N; i++) { const dg = d0 + (p.bodyDry - d0) * i / N, wg = w0 + (p.bodyWet - w0) * i / N; gl[i] = gl[i] * dg + ol[i] * wg; gr[i] = gr[i] * dg + or[i] * wg; }
   }

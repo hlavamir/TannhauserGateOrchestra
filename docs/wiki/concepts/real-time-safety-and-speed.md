@@ -8,6 +8,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-29 21:08 hlavamir"
   - "2026-12-31 11:37 hlavamir"
+  - "2026-12-31 15:55 hlavamir"
 ---
 
 # Real-time safety and speed
@@ -16,7 +17,7 @@ history:
 
 ## Never late
 
-At 48 kHz a block lasts 2.7 ms. If its calculation takes longer once, there is a click. So the audio thread doesn't allocate memory, doesn't take locks and doesn't call the system.
+At 48 kHz a block lasts 1.3 ms. If its calculation takes longer once, there is a click. So the audio thread doesn't allocate memory, doesn't take locks and doesn't call the system.
 
 - Parameters, levels and notes pass between the threads as single atomic values.
 - A new recording is loaded elsewhere and handed over as a pointer. The audio thread fades the voices that use the old one, swaps, and hands the old one back to be deleted.
@@ -25,11 +26,11 @@ At 48 kHz a block lasts 2.7 ms. If its calculation takes longer once, there is a
 
 ## What needs the processor
 
-Think of the block as a frame budget: 2.7 ms for the sound, again and again. Measured on an Apple silicon laptop, with all eight players:
+Think of the block as a frame budget: 1.3 ms for the sound, again and again. Measured on an Apple silicon laptop, with all eight players:
 
 | Part | Share |
 |---|---|
-| Sound engine | About 2.5 to 3.5% of one core. The slowest block took around 0.3 of 2.7 ms |
+| Sound engine | About 2.5 to 3.5% of one core. The slowest two blocks took around 0.25 of 2.7 ms |
 | Synth | About 0.6% for a normal chord |
 | Open window | About twice as much as the sound in the same measurement, most of it for drawing. In [calm mode](../entities/visualizer.md#calm-mode), about half of that |
 

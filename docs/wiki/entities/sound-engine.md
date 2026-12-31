@@ -8,6 +8,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 14:11 hlavamir"
   - "2026-12-31 14:51 hlavamir"
+  - "2026-12-31 15:55 hlavamir"
 ---
 
 # Sound engine
@@ -18,9 +19,9 @@ The engine is the class `Orchestra`. It knows nothing about VST3, windows or fil
 
 ## Blocks
 
-It always works in blocks of the same length, whatever buffer size the host uses: 128 samples up to 60 kHz, 256 up to 120 kHz, 512 above. That is about 2.7 ms each time. The [plugin](tannhauser-gate-orchestra.md) collects incoming samples until a block is full. This costs one block of delay, but the sound does not depend on the host's buffers. Together with the limiter's look-ahead the delay is one and a half blocks.
+It always works in blocks of the same length, whatever buffer size the host uses: 64 samples up to 60 kHz, 128 up to 120 kHz, 256 above. That is about 1.3 ms each time. The [plugin](tannhauser-gate-orchestra.md) collects incoming samples until a block is full. This costs one block of delay, but the sound does not depend on the host's buffers. Together with the limiter's look-ahead the delay is one and a half blocks, 2 ms. Up to version 1.8.1 blocks were twice as long and the delay was 4 ms. Halving them cost less than a tenth more processor time; even shorter blocks would cost more and save less.
 
-Settings change once per block and are then drawn as a ramp across it, so moving a knob makes no steps.
+Settings change once per block and are then drawn as a ramp across it, so moving a knob makes no steps. The rates of these smoothers are written for two blocks; `ease()` turns them into the rate for one.
 
 ## The way of the sound through a player
 
@@ -47,7 +48,7 @@ All players share one reverb: eight delay lines between about 50 and 100 ms that
 
 ## End of the chain
 
-Dry and wet sound are mixed at equal power. At the usual volume of 80%, fully dry is exactly as loud as the input. A limiter sees peaks 1.3 ms before they arrive and turns down smoothly, so loud chords don't clip; it holds the output below about -1 dB.
+Dry and wet sound are mixed at equal power. At the usual volume of 80%, fully dry is exactly as loud as the input. A limiter sees peaks 0.7 ms before they arrive and turns down smoothly, so loud chords don't clip; it holds the output below about -1 dB.
 
 After 8 seconds of complete silence the engine rests and costs almost nothing.
 

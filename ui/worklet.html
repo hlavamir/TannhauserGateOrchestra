@@ -11,7 +11,7 @@ class OrchestraNode extends AudioWorkletProcessor {
   }
   process(inp, out) {
     const i = inp[0] || [], o = out[0];
-    this.o.process(i[0], i[1], o[0], o[1]);
+    for (let k = 0; k < 128; k += BLOCK) this.o.process(...[i[0], i[1], o[0], o[1]].map(x => x && x.subarray(k, k + BLOCK)));      // the browser asks for 128 samples at a time
     if (++this.c % 12 === 0) this.port.postMessage(this.o.report());
     return true;
   }

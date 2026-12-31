@@ -3,7 +3,7 @@
 // Also: a player whose note stays the same must not notice a change of chord, and a note that comes back during
 // its release must rise from there.
 //   fluid <setup file>
-#include "params.h"
+#include "steps.h"
 #include <cstdio>
 #include <memory>
 #include <vector>
@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
                     NoteList n; n.n = 5;
                     if (k == off && g > 0) { src.release([](int) { return false; }); if (!latched) { n.n = 0; o->chord(n, s); } }
                     if (k == 0 || k == on) { for (int i = 0; i < 5; i++) n.v[i] = k && other ? B[i] : A[i]; src.release([&](int q) { return n.has(q); }); for (int i = 0; i < 5; i++) if (!k || g > 0 || other) src.on(n.v[i], .8, ss); n.n = 5; o->chord(n, s); }
-                    std::memset(a, 0, sizeof a); src.render(a[0], a[1], 128, ss); o->process(a[0], a[1], b[0], b[1], s); double x = 0; for (int i = 0; i < 128; i++) x += b[0][i] * b[0][i] + b[1][i] * b[1][i]; e.push_back(x);
+                    std::memset(a, 0, sizeof a); src.render(a[0], a[1], 128, ss); step(*o, a[0], a[1], b[0], b[1], s); double x = 0; for (int i = 0; i < 128; i++) x += b[0][i] * b[0][i] + b[1][i] * b[1][i]; e.push_back(x);
                 }
                 const auto mean = [&](int from, int n) { double x = 0; for (int i = 0; i < n; i++) x += e[from + i]; return x / n; };
                 double low = 1e9; for (int k = off; k + 75 <= end; k += 15) low = std::min(low, mean(k, 75)); sum += 10 * std::log10(low / mean(off - 1125, 1125) + 1e-12);
@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
     }
     const auto level = [](const Player& p) { return std::max(p.sw, p.hold); };
     auto o = std::make_unique<Orchestra>(); o->prepare(48000, 7); Source src; src.prepare(48000, 11); float a[2][128], b[2][128];
-    const auto play = [&](double secs) { for (int k = 0; k < secs * 375; k++) { std::memset(a, 0, sizeof a); src.render(a[0], a[1], 128, ss); o->process(a[0], a[1], b[0], b[1], s); } };
+    const auto play = [&](double secs) { for (int k = 0; k < secs * 375; k++) { std::memset(a, 0, sizeof a); src.render(a[0], a[1], 128, ss); step(*o, a[0], a[1], b[0], b[1], s); } };
     const auto chord = [&](std::vector<int> c) { NoteList n; for (int x : c) n.v[n.n++] = x; src.release([&](int q) { return n.has(q); }); for (int x : c) src.on(x, .8, ss); o->chord(n, s); };
     for (int i = 0; i < NP; i++) { s.players[i].on = true; s.players[i].solo = false; s.players[i].notes = i < 3 ? kLow : i < 6 ? kHigh : kAll; }
     chord({48, 55, 60}); play(9); struct Was { double sw, hold, rise; int64_t from; } was[NP]; const auto keep = [&] { for (int i = 0; i < NP; i++) was[i] = {o->p[i].sw, o->p[i].hold, o->p[i].rise, o->p[i].from}; };

@@ -7,6 +7,7 @@ schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
+  - "2026-12-31 15:55 hlavamir"
 ---
 
 # Tannhäuser Gate Orchestra (the plugin)
@@ -48,7 +49,7 @@ It comes from the "Tannhäuser Gate" in the closing speech of *Blade Runner*; Ta
 | Systems | macOS 11 or later, Apple silicon and Intel |
 | Input | MIDI, and an optional stereo side input for sound from another track |
 | Output | Stereo |
-| Delay | 192 samples at 48 kHz (4 ms), reported to the host |
+| Delay | 96 samples at 48 kHz (2 ms), reported to the host. 4 ms up to version 1.8.1 |
 | Made with | C++17 and Objective-C++ on Steinberg's VST 3 SDK, HTML and JavaScript for the window |
 | Licence | MIT |
 

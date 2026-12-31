@@ -80,7 +80,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     Source src; SourceSet sst; Sample* playing = nullptr; Sample* next = nullptr; int done = 0; double outside = 1; bool rolling = false; uint64_t clicked[2] = {};
     double wheel = 0, range = 2, bent = 0, bend0 = 1, bend1 = 1;      // pitch bend: wheel from -1 to 1, range and bent in semitones, and the pitch factor at both ends of the block being filled
     std::unique_ptr<Orchestra> eng; Listener ear; Settings st; uint32_t seen = 0; int source = kAuto; bool sustain = false, ready = false, keep = true, hushed = false;
-    float inL[MAXBLOCK], inR[MAXBLOCK], outL[MAXBLOCK], outR[MAXBLOCK]; int fill = 0, N = 128;
+    float inL[MAXBLOCK], inR[MAXBLOCK], outL[MAXBLOCK], outR[MAXBLOCK]; int fill = 0, N = 64;
     static constexpr int KEYS = 16; bool down[KEYS][128], pedal[128];      // per MIDI channel
     bool caught[128]; double gone[128];      // latch: notes that stay after the keys are let go, and how long each has been let go
     NoteList want, entered; double since = 0; double shrink = 0, midiAge = 0, silence = 0;

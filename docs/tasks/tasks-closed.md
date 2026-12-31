@@ -2,6 +2,11 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 8. [Feature] Half the delay
+
+**Closed:** 2026-12-31. Released with 1.8.3.
+[Blocks](../wiki/entities/sound-engine.md) and the limiter's look-ahead are half as long: 2 instead of 4 ms. All smoothing keeps its time.
+
 ### 7. [Feature] Arp for every player, prismatic colours, ADSR envelope
 
 **Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Released with 1.8.1.

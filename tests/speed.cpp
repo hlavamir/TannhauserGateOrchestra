@@ -1,5 +1,5 @@
 // How much of one processor core do the engine and the synth need? speed <setup file> <seconds>
-#include "params.h"
+#include "steps.h"
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -12,8 +12,8 @@ int main(int argc, char** argv) {
     for (int k = 0; k < blocks; k++) {
         const int c = k / 1125 % 4; NoteList n; n.n = 5; for (int i = 0; i < 5; i++) n.v[i] = CH[c][i];
         if (k % 1125 == 0) { src.release([&](int x) { return n.has(x); }); for (int i = 0; i < 5; i++) src.on(n.v[i], .8, ss); o->chord(n, s); }
-        std::memset(a, 0, sizeof a); const auto t0 = std::chrono::steady_clock::now(); src.render(a[0], a[1], 128, ss); const auto t1 = std::chrono::steady_clock::now(); o->process(a[0], a[1], b[0], b[1], s); const auto t2 = std::chrono::steady_clock::now();
+        std::memset(a, 0, sizeof a); const auto t0 = std::chrono::steady_clock::now(); src.render(a[0], a[1], 128, ss); const auto t1 = std::chrono::steady_clock::now(); step(*o, a[0], a[1], b[0], b[1], s); const auto t2 = std::chrono::steady_clock::now();
         const double x = std::chrono::duration<double>(t1 - t0).count(), y = std::chrono::duration<double>(t2 - t1).count(); ts += x; te += y; worst = std::max(worst, x + y);
     }
-    std::printf("engine %.2f%%  synth %.2f%% of a core, slowest block %.0f us of 2667\n", te / secs * 100, ts / secs * 100, worst * 1e6);
+    std::printf("engine %.2f%%  synth %.2f%% of a core, slowest 2.7 ms took %.0f us\n", te / secs * 100, ts / secs * 100, worst * 1e6);
 }

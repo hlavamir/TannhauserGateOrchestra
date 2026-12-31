@@ -107,7 +107,7 @@ Hold a button longer than 0.6 seconds and it only works while you hold it. The c
 - Your settings are saved with your song. Recordings are not: the song remembers where the file is, so leave it there.
 - Close the plugin window when you don't need it to save some CPU. The sound goes on.
 - If you leave the window open and don't touch it for half a minute, the picture slows down to save power. It is back at full speed as soon as you use the plugin.
-- The plugin delays the sound by 4 ms, which your music software makes up for.
+- The plugin delays the sound by 2 ms. In playback your music software makes up for that. When you play live, it adds to the delay of your audio buffer.
 - There is no Windows or Audio Unit version.
 
 What changed from version to version is in the [change log](CHANGELOG.md). How it works inside is explained in the [wiki](docs/index.md). To build it yourself, see the [developer notes](docs/DEVELOPMENT.md).

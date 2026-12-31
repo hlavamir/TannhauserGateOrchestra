@@ -117,7 +117,7 @@ void Plugin::inside() { if (fill > done) src.render(inL + done, inR + done, fill
 void Plugin::play(int n, double vel, int at) { eng->glide(n, src.on(n, vel, sst), sst.glide, at); eng->press(n); }
 // The wheel arrives in steps. The pitch follows within a few milliseconds, block by block, whatever the host's buffers look like.
 void Plugin::nextBend() {
-    const double to = wheel * range; bent = std::fabs(to - bent) < 1e-4 ? to : bent + (to - bent) * .35;
+    const double to = wheel * range; bent = std::fabs(to - bent) < 1e-4 ? to : bent + (to - bent) * ease(.35);
     bend0 = bend1; bend1 = bent == 0 ? 1 : std::pow(2., bent / 12); src.bend(bend0, bend1, N);
 }
 

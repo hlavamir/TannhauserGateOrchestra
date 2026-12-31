@@ -4,7 +4,7 @@
 //   clicks <setup file> wander   every player wanders, ten times a second
 //   clicks <setup file> arp      every player repeats its note or chord, ten times a second, as short and hard as it can
 //   clicks <setup file> move     also turns knobs, the way a controller would
-#include "params.h"
+#include "steps.h"
 #include <cstdio>
 #include <memory>
 using namespace fo;
@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
             if (move) { const auto cc = [&](double hz, double ph) { return std::round((.5 + .5 * std::sin(TAU * hz * k / 375 + ph)) * 127) / 127; };      // 7-bit steps, up to 0.5 Hz
                 auto& p = s.players[who]; p.level = .3 + .7 * cc(.5, 0); p.width = cc(.4, 1); p.pan = cc(.3, 2) * 2 - 1; const double m = std::pow(2., cc(.35, 3) * 3 - 1.5); p.lp = clampd(v[NM + who * NQ + 16] * m, 60, 18000); p.hp = clampd(v[NM + who * NQ + 15] * m, 20, 8000); s.alien = cc(.21, 0) * 2 - 1; s.distance = cc(.27, 1) * 2 - 1; s.volume = .5 + .5 * cc(.31, 2); }
             for (int i = 0; i < N; i++) { double x = 0; for (int q = 36; q < 80; q++) { const bool on = n.has(q); if (!on && env[q] < 1e-7) continue; env[q] += ((on ? 1 : 0) - env[q]) * .00012; ph[q] += mtof(q) / 48000; for (int h = 1; h < 9; h++) x += std::sin(TAU * ph[q] * h) * env[q] * .035 / h; } a[0][i] = a[1][i] = (float)x; }
-            o->process(a[0], a[1], b[0], b[1], s); out.insert(out.end(), b[0], b[0] + N);
+            step(*o, a[0], a[1], b[0], b[1], s); out.insert(out.end(), b[0], b[0] + N);
         }
         std::vector<float> d(out.size(), 0); for (size_t i = 3; i < out.size(); i++) d[i] = std::fabs(out[i] - 3 * out[i - 1] + 3 * out[i - 2] - out[i - 3]);
         double e = 0; for (float x : out) e += x * x; e = std::sqrt(e / out.size()); int hits = 0; double big = 0; std::vector<float> w; size_t last = 0; std::string when;
