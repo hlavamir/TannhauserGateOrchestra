@@ -37,7 +37,7 @@ Nothing is sent while the window is covered or hidden. Moving more than 60 param
 
 ## Layout
 
-One fixed layout of 1360 x 850 points is scaled as a whole, from 952 to 3400 points wide, always in the same shape: 16:10. From top to bottom: name, setups, Store/Restore, the original sound and Support; picture, main knobs and [Tonnetz](tonnetz.md); the tabs in a plain list on the left, with their settings beside them; keys; and the footer row: everything about MIDI and then messages on the left, the sources of [modulation](modulation.md) in the middle, and on the right the [chord](chord-display.md) and the version.
+One fixed layout of 1360 x 850 points is scaled as a whole, from 952 to 3400 points wide, always in the same shape: 16:10. From top to bottom: name, setups, Store/Restore, the original sound and Support; picture, main knobs and [Tonnetz](tonnetz.md); the tabs in a plain list on the left, with their settings beside them; keys; and the footer row: Latch and the controller on the left, then the sources of [modulation](modulation.md), then messages, and on the right the [chord](chord-display.md) and the version.
 
 Up to 1.7 the layout was 1040 x 860. A song from then opens with its contents at the same size, so the window is wider, unless it was already wider than the new layout.
 

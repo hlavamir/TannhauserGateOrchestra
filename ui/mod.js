@@ -1,4 +1,4 @@
-// Modulation: the pages for LFOs and macros, the sources under the keys (M1 to M8, L1 to L4 and MW, the wheel), and the two places every knob has for them.
+// Modulation: the pages for LFOs and macros, the sources under the keys (MW, the wheel, M1 to M8 and L1 to L4), and the two places every knob has for them.
 // Plugin only. The shapes are the ones in src/mod.h, number for number: tests/lfo.sh compares them.
 const LSHAPE = { sine: 'Sine', tri: 'Triangle', square: 'Square', down: 'Saw down', up: 'Saw up', noise: 'Noise', random: 'Random' };
 const chance = (i, k) => { let x = Math.imul(i | 0, 374761393) + Math.imul(k + 1, 668265263) >>> 0; x = Math.imul(x ^ x >>> 13, 1274126177) >>> 0; x = (x ^ x >>> 16) >>> 0; return x / 2147483647.5 - 1; };
@@ -6,7 +6,7 @@ const perlin = (x, k) => { const f = Math.floor(x), t = x - f, a = chance(f, k) 
 const lfoAt = (shape, x, k) => { const p = x - Math.floor(x); return shape === 'sine' ? Math.sin(p * 2 * Math.PI) : shape === 'tri' ? p < .25 ? 4 * p : p < .75 ? 2 - 4 * p : 4 * p - 4 : shape === 'square' ? p < .5 ? 1 : -1 : shape === 'down' ? 1 - 2 * p : shape === 'up' ? 2 * p - 1
   : shape === 'noise' ? Math.tanh(2.6 * (perlin(x, k) + perlin(x + .5, k + 8))) : chance(Math.floor(x), k); };
 //@end of shapes
-const SRC = [['L1', '#d6e8a0'], ['L2', '#9ad05c'], ['L3', '#4fb36f'], ['L4', '#2f9c8c'], ['MW', '#d9a62b'], ...Array.from({ length: 8 }, (_, i) => ['M' + (i + 1), '#8fb4d9'])], WHEEL = 4, USER = 5;      // the order is the one of the plugin, see NSRC in mod.h
+const SRC = [['L1', '#d6e8a0'], ['L2', '#9ad05c'], ['L3', '#4fb36f'], ['L4', '#2f9c8c'], ['MW', '#d9a62b'], ...Array.from({ length: 8 }, (_, i) => ['M' + (i + 1), '#ee5a34'])], WHEEL = 4, USER = 5;      // the order is the one of the plugin, see NSRC in mod.h
 const MODIX = new Map(window.FO.params.flatMap(([g, k, can], i) => can ? [[g + '.' + k, i]] : []));      // which knobs can be moved, and their number
 let MOD = new Map(), chosen = null, srcNowV = SRC.map(() => 0), turnsNow = [0, 0, 0, 0]; const places = new Map();      // MOD: knob -> [first, second], each { src, amt } or null. places: the knobs on the page
 let CALLED = Array(8).fill(''); const userName = i => CALLED[i] || 'Macro ' + (i + 1);
@@ -92,7 +92,7 @@ function drawRing(K, m) {
   m.forEach((s, p) => { if (!s) return; const R = R0 + near + gap * p, lo = bothWays(s.src) ? from - Math.abs(s.amt) : Math.min(from, from + s.amt), hi = bothWays(s.src) ? from + Math.abs(s.amt) : Math.max(from, from + s.amt), to = from + v[p], arc = (x, y) => { g.beginPath(); g.arc(c, c, R, a(x), a(y) + .001); g.stroke(); };
     g.lineWidth = big ? 3 : 2.2; g.strokeStyle = '#e6dfce1a'; arc(0, 1); g.strokeStyle = SRC[s.src][1]; g.globalAlpha = .3; arc(lo, hi); g.globalAlpha = 1; arc(Math.min(from, to), Math.max(from, to)); from = lim(to, 0, 1); });
 }
-const chips = SRC.map((_, i) => chip(i)); chips[0].classList.add('gap'); chips[WHEEL].classList.add('gap'); $('#chips').append(...chips.slice(USER), ...chips.slice(0, WHEEL + 1)); let views = [];
+const chips = SRC.map((_, i) => chip(i)); chips[USER].classList.add('gap'); chips[0].classList.add('gap'); $('#chips').append(chips[WHEEL], ...chips.slice(USER), ...chips.slice(0, WHEEL)); let views = [];
 eachFrame = () => {
   for (const [ix, K] of places) { if (!K.w.isConnected) { places.delete(ix); continue; } const m = MOD.get(ix); if (m) drawRing(K, m); }
   if (tab === 'LFOs') views.forEach(f => f());
