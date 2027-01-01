@@ -33,7 +33,10 @@ inline constexpr Def MACRO[] = {
     {"l2Shape", "LFO 2 shape", 0, 6, kChoice, uNone}, {"l2Rate", "LFO 2 speed", .01, 20, kLog, uRate}, {"l2Sync", "LFO 2 sync", 0, 1, kSwitch, uNone}, {"l2Beat", "LFO 2 speed synced", 0, NBEAT - 1, kChoice, uNone}, {"l2Both", "LFO 2 bipolar", 0, 1, kSwitch, uNone},
     {"l3Shape", "LFO 3 shape", 0, 6, kChoice, uNone}, {"l3Rate", "LFO 3 speed", .01, 20, kLog, uRate}, {"l3Sync", "LFO 3 sync", 0, 1, kSwitch, uNone}, {"l3Beat", "LFO 3 speed synced", 0, NBEAT - 1, kChoice, uNone}, {"l3Both", "LFO 3 bipolar", 0, 1, kSwitch, uNone},
     {"l4Shape", "LFO 4 shape", 0, 6, kChoice, uNone}, {"l4Rate", "LFO 4 speed", .01, 20, kLog, uRate}, {"l4Sync", "LFO 4 sync", 0, 1, kSwitch, uNone}, {"l4Beat", "LFO 4 speed synced", 0, NBEAT - 1, kChoice, uNone}, {"l4Both", "LFO 4 bipolar", 0, 1, kSwitch, uNone},
-    {"wheel", "Modulation wheel", 0, 1, kLin, uPct}};
+    {"wheel", "Modulation wheel", 0, 1, kLin, uPct},
+    // the eight macros: sources for modulation that the host can move, with names of the user's own. Bipolar ones are at rest in the middle
+    {"u1", "Macro 1", 0, 1, kLin, uPct}, {"u2", "Macro 2", 0, 1, kLin, uPct}, {"u3", "Macro 3", 0, 1, kLin, uPct}, {"u4", "Macro 4", 0, 1, kLin, uPct}, {"u5", "Macro 5", 0, 1, kLin, uPct}, {"u6", "Macro 6", 0, 1, kLin, uPct}, {"u7", "Macro 7", 0, 1, kLin, uPct}, {"u8", "Macro 8", 0, 1, kLin, uPct},
+    {"u1Both", "Macro 1 bipolar", 0, 1, kSwitch, uNone}, {"u2Both", "Macro 2 bipolar", 0, 1, kSwitch, uNone}, {"u3Both", "Macro 3 bipolar", 0, 1, kSwitch, uNone}, {"u4Both", "Macro 4 bipolar", 0, 1, kSwitch, uNone}, {"u5Both", "Macro 5 bipolar", 0, 1, kSwitch, uNone}, {"u6Both", "Macro 6 bipolar", 0, 1, kSwitch, uNone}, {"u7Both", "Macro 7 bipolar", 0, 1, kSwitch, uNone}, {"u8Both", "Macro 8 bipolar", 0, 1, kSwitch, uNone}};
 static_assert(sizeof MACRO / sizeof(Def) < 100);      // player ids start at 100
 inline constexpr Def PLAYER[] = {
     {"on", "On", 0, 1, kSwitch, uNone}, {"solo", "Solo", 0, 1, kSwitch, uNone}, {"level", "Level", 0, 1, kLin, uPct},
@@ -51,9 +54,10 @@ inline constexpr Def PLAYER[] = {
     {"arp", "Arp", 0, 1, kSwitch, uNone},
     {"decay", "Decay", .01, 15, kLog, uSec}, {"sus", "Sustain", 0, 1, kLin, uPct}, {"ampRate", "Amp LFO speed", .01, 8, kLog, uRate}};
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
-enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange, mLfo, mWheel = mLfo + 20 };      // first of each group
+enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange, mLfo, mWheel = mLfo + 20, mUser, mUserBoth = mUser + 8 };      // first of each group
 enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21, qSwell = 25, qEntry, qDrift, qTime, qSync, qBeat, qChance, qPlace = 34 };
-constexpr int NLFO = 4;
+constexpr int NLFO = 4, NUSER = 8;
+static_assert(mUserBoth + NUSER == NM);
 enum LfoShape { kSine4, kTri4, kSquare4, kDown4, kUp4, kNoise4, kRandom4 };
 enum NotesFrom { kAuto, kMidi, kListen };
 constexpr int UI_W = 1360, UI_H = 850, UI_MIN_W = 952, UI_MAX_W = 3400;      // the window keeps this shape
@@ -95,10 +99,12 @@ inline double toNorm(const Def& d, double v) {
 // What the host sees, in the order of its list. Live fills a plugin's panel by itself only up to 64 parameters, and controllers
 // go through the list in banks of 8, so it is short and sorted by what belongs together. Everything else stays inside the plugin.
 constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qLevel, qPlace, qWidth, qSolo, qOn};
-constexpr int NHM = sizeof HOST_MACROS / sizeof(int), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // then three more that only carry the pedal and the two wheels
+constexpr int NHM = sizeof HOST_MACROS / sizeof(int), NPH = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int)), NHOST = NPH + NUSER;      // then three more that only carry the pedal and the two wheels
 constexpr int NLIST = NHOST + 3;
-inline int hosted(int k) { return k < NHM ? HOST_MACROS[k] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
+inline int hosted(int k) { return k < NHM ? HOST_MACROS[k] : k >= NPH && k < NHOST ? mUser + k - NPH : k < NPH ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
 inline bool isHosted(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return true; return false; }
+inline bool isUser(int ix) { return ix >= mUser && ix < mUser + NUSER; }
+inline double userOut(double v, bool both) { return both ? 2 * v - 1 : v; }      // what a macro gives, from its value
 inline bool isPlace(int ix) { return ix >= NM && (ix - NM) % NQ == qPlace; }
 inline bool isFilter(int ix) { return ix >= NM && ((ix - NM) % NQ == qHp || (ix - NM) % NQ == qLp); }
 

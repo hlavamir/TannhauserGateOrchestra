@@ -2,6 +2,13 @@
 
 Being worked on, or waiting for someone. See also: [ideas](ideas.md), [opened](tasks-opened.md), [closed](tasks-closed.md).
 
+### 10. [Feature] Eight macros
+
+**Status:** in progress since 2027-01-01 (hlavamir), on the branch `macros`, which builds on `windows`. Built and checked. Waits for the test in Ableton Live. Planned for 1.9.3.
+**Problem:** the host can't move more than one knob at once, and only those in its list.
+**Fix:** eight macros as sources for [modulation](../wiki/entities/modulation.md), with names and polarity, at the end of the [host's list](../wiki/entities/host-parameters.md).
+**Done when:** they have been tried in Live: names in the device panel and on a controller, typing a name, automation.
+
 ### 4. [Feature] Windows version
 
 **Status:** in progress since 2026-12-31 (hlavamir), before #3, on the branch `windows`. What differs between the systems is separated. The build for Windows passes the validator and has its window. Next: trying it in Live.

@@ -24,9 +24,10 @@ let flashT = 0; const flash = t => { flashT = performance.now() + 4000; say(t); 
 const keyClick = n => { latched.has(n) ? latched.delete(n) : latched.add(n); post({ held: [...latched] }); };
 const holdKeys = n => { latched = new Set(n); post(n.length ? { held: n } : { release: 1 }); };      // from the Tonnetz
 $('#release').onclick = () => { latched.clear(); post({ release: 1 }); };
-const showSource = () => { $('#src').hidden = !isOutside();      // with a sound of its own, the plugin always knows the notes
-  srcNow = S.macros.source ?? srcNow; latchNow = S.macros.latch ?? latchNow; $('#latch').setAttribute('aria-pressed', latchNow > .5); document.querySelectorAll('#src button').forEach(b => b.setAttribute('aria-pressed', ENUM.source[b.dataset.s] === srcNow)); };
-$('#src').onclick = e => { if (e.target.dataset.s) { S.macros.source = ENUM.source[e.target.dataset.s]; showSource(); changed(); } };
+const notesFrom = $('#src'); notesFrom.remove();      // stands on the page for sound from outside: with a sound of its own, the plugin always knows the notes
+const showSource = () => {
+  srcNow = S.macros.source ?? srcNow; latchNow = S.macros.latch ?? latchNow; $('#latch').setAttribute('aria-pressed', latchNow > .5); notesFrom.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', ENUM.source[b.dataset.s] === srcNow)); };
+notesFrom.onclick = e => { if (e.target.dataset.s) { S.macros.source = ENUM.source[e.target.dataset.s]; showSource(); changed(); } };
 $('#latch').onclick = () => { S.macros.latch = latchNow > .5 ? 0 : 1; showSource(); changed(); flash(latchNow ? 'Latch on. The last chord stays.' : 'Latch off. Notes end when you let go.'); };
 
 // ---------- a Launch Control XL 3, connected past the host. Off until a channel is chosen ----------
@@ -55,10 +56,11 @@ function moved(p) {
 FO.tick = d => {
   if (d.p && d.p.length) {
     let redraw = d.p.length > 60;
-    for (let i = 0; i < d.p.length; i += 2) { const p = PAR[d.p[i]]; if (!p) continue; writeP(p, d.p[i + 1]); sent[d.p[i]] = readP(p); if (ENUM[p[1]] || ['on', 'solo', 'octave', 'bypass', 'wanderSync', 'arp', 'loop'].includes(p[1]) || /^l\d(Sync|Both)$/.test(p[1])) redraw = true; }
+    for (let i = 0; i < d.p.length; i += 2) { const p = PAR[d.p[i]]; if (!p) continue; writeP(p, d.p[i + 1]); sent[d.p[i]] = readP(p); if (ENUM[p[1]] || ['on', 'solo', 'octave', 'bypass', 'wanderSync', 'arp', 'loop'].includes(p[1]) || /^(l|u)\d(Sync|Both)$/.test(p[1])) redraw = true; }
     if (redraw) { const was = dirty; buildAll(); dirty = was; } else { painters.forEach(f => f()); macroPainters.forEach(f => f()); }
     showSource(); moved(d.p);
   }
+  if (d.names) showNames(d.names);
   if (d.mod) showMods(d.mod);
   if (d.v) { srcNowV = d.v; turnsNow = d.y; }
   if (d.k !== keptNow) canRestore(keptNow = d.k);

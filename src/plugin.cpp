@@ -7,6 +7,7 @@
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "public.sdk/source/main/pluginfactory.h"
+#include "public.sdk/source/vst/utility/stringconvert.h"
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -43,9 +44,23 @@ class Param : public Parameter {         // a row of the table in params.h
     }
     ParamValue toPlain(ParamValue n) const SMTG_OVERRIDE { return fo::toPlain(d, n); }
     ParamValue toNormalized(ParamValue v) const SMTG_OVERRIDE { return toNorm(d, v); }
-  private:
+  protected:
     const Def& d;
 };
+class Macro : public Param {             // one of the eight with names of their own. Shown from -100 to 100% while it is bipolar
+  public:
+    Macro(int k, const std::atomic<double>& b) : Param(mUser + k, kRootUnitId), both(b) {}
+    void call(const std::string& t) { Vst::StringConvert::convert(t.empty() ? std::string(d.title) : t, info.title); Vst::StringConvert::convert(t.empty() ? std::string(d.title) : t, info.shortTitle); }
+    void toString(ParamValue n, String128 s) const SMTG_OVERRIDE { if (both.load() < .5) { Param::toString(n, s); return; } char b[16]; const int v = (int)std::lround(userOut(n, true) * 100); std::snprintf(b, sizeof b, v ? "%+d%%" : "0%%", v); UString(s, 128).fromAscii(b); }
+    bool fromString(const TChar* s, ParamValue& n) const SMTG_OVERRIDE { if (!Param::fromString(s, n)) return false; if (both.load() < .5) return true; char a[128]; UString(const_cast<TChar*>(s), 128).toAscii(a, 128); n = clampd((std::strtod(a, nullptr) / 100 + 1) / 2, 0, 1); return true; }
+  private:
+    const std::atomic<double>& both;
+};
+// A name as the host may show it: one line, without spaces at the ends, and not endless. Cut between characters, never inside one
+std::string tidy(const std::string& t) {
+    std::string o; int n = 0; for (size_t i = 0; i < t.size() && n < 24;) { size_t e = i + 1; while (e < t.size() && ((unsigned char)t[e] & 0xc0) == 0x80) e++; if (e - i > 1 || ((unsigned char)t[i] >= 32 && (unsigned char)t[i] < 127)) { if (o.size() || t[i] != ' ') o += t.substr(i, e - i), n++; } i = e; }
+    while (!o.empty() && o.back() == ' ') o.pop_back(); return o;
+}
 constexpr int32 MAGIC = 0x31524f46, VERSION = 3;      // "FOR1"
 }  // namespace
 
@@ -69,7 +84,7 @@ tresult PLUGIN_API Plugin::initialize(FUnknown* context) {
     for (int p = 1; p <= NP; p++) { String128 n; UString(n, 128).fromAscii(("Player " + std::to_string(p)).c_str()); addUnit(new Vst::Unit(n, p, kRootUnitId)); }
     std::vector<int> order; for (int k = 0; k < NLIST; k++) order.push_back(hosted(k));      // first what the host may see, see getParameterCount
     for (int i = 0; i < NPAR; i++) if (std::find(order.begin(), order.end(), i) == order.end()) order.push_back(i);
-    for (int i : order) parameters.addParameter(new Param(i, i < NM ? kRootUnitId : playerOf(i) + 1));
+    for (int i : order) parameters.addParameter(isUser(i) ? new Macro(i - mUser, pv[i + NUSER]) : new Param(i, i < NM ? kRootUnitId : playerOf(i) + 1));
     return kResultOk;
 }
 
@@ -190,7 +205,8 @@ void Plugin::apply() {
 
 void Plugin::block() {
     refresh();
-    beat = onBeat ? eng->beat : beat + N / processSetup.sampleRate * eng->bpm / 60; mod.advance(N / processSetup.sampleRate, beat, eng->bar, lfo, pv[mWheel].load(std::memory_order_relaxed));
+    beat = onBeat ? eng->beat : beat + N / processSetup.sampleRate * eng->bpm / 60; double user[NUSER]; for (int k = 0; k < NUSER; k++) user[k] = userOut(pv[mUser + k].load(std::memory_order_relaxed), pv[mUserBoth + k].load(std::memory_order_relaxed) > .5);
+    mod.advance(N / processSetup.sampleRate, beat, eng->bar, lfo, pv[mWheel].load(std::memory_order_relaxed), user);
     if (targets) apply();
     for (int k = 0; k < NSRC; k++) srcNow[k].store((float)mod.out[k], std::memory_order_relaxed);
     for (int k = 0; k < NLFO; k++) lfoNow[k].store(mod.x[k], std::memory_order_relaxed);
@@ -275,6 +291,9 @@ static std::vector<Plugin::Assigned> readMod(IBStreamer& r) {
     for (int32 i = 0; i < n; i++) { int32 id, place, from; float amt; if (!r.readInt32(id) || !r.readInt32(place) || !r.readInt32(from) || !r.readFloat(amt)) break; a.push_back({ixOf((uint32)id), place, {from, amt}}); }
     return a;
 }
+// Since 1.10, after that: the names of the macros
+static void writeNames(IBStreamer& w, const std::array<std::string, NUSER>& a) { for (auto& t : a) writeText(w, t); }
+static std::array<std::string, NUSER> readNames(IBStreamer& r) { std::array<std::string, NUSER> a; for (auto& t : a) { if (!readText(r, t, 200)) { t.clear(); break; } t = tidy(t); } return a; }
 static double within(const Def& d, double v) { return d.kind == kLin || d.kind == kLog ? clampd(v, d.lo, d.hi) : std::round(clampd(v, d.lo, d.hi)); }
 
 tresult PLUGIN_API Plugin::getState(IBStream* s) {
@@ -287,9 +306,9 @@ tresult PLUGIN_API Plugin::getState(IBStream* s) {
     w.writeInt32(uiW); w.writeInt32(uiH);
     writeText(w, "off"); w.writeInt32(panel ? 100 + panel : 0);      // up to 1.7: a keyboard connected directly, and 1 for the Launch Control, which was on for everyone
     const std::string f = recording().path; writeText(w, f);
-    Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; }
+    Stored q; std::array<std::string, NUSER> own; { std::lock_guard<std::mutex> l(nameLock); q = kept; own = names; }
     w.writeInt32(q.any ? NPAR : 0); if (q.any) { for (int i = 0; i < NPAR; i++) w.writeInt32((int32)idOf(i)), w.writeDouble(q.v[i]); writeText(w, q.name); writeText(w, q.path); }
-    writeMod(w, assigned()); writeMod(w, q.mod);
+    writeMod(w, assigned()); writeMod(w, q.mod); writeNames(w, own); writeNames(w, q.names);
     return kResultOk;
 }
 
@@ -321,7 +340,7 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
         if (ver < 3) modernize(q.v);
         q.any = q.any && readText(r, q.name, 200) && readText(r, q.path, 4096);
     }
-    fillSlots(readMod(r), true); q.mod = readMod(r);
+    fillSlots(readMod(r), true); q.mod = readMod(r); showNames(readNames(r)); q.names = readNames(r);
     { std::lock_guard<std::mutex> l(nameLock); kept = q; }
     return kResultOk;
 }
@@ -355,6 +374,7 @@ void Plugin::edit(const std::vector<std::pair<int, double>>& changes, bool bulk,
         if (!bulk && isHosted(ix)) tell(ix, v); else inside = true;
     }
     for (int p = 0; p < NP; p++) if (moved >> p & 1) { const int ix = NM + p * NQ + qPlace; if (touching) shaping |= 1u << p; refit(p); if (!bulk) tell(ix, pv[ix].load()); }
+    if (!bulk && componentHandler && std::any_of(changes.begin(), changes.end(), [](auto& c) { return c.first >= mUserBoth && c.first < mUserBoth + NUSER; })) componentHandler->restartComponent(kParamValuesChanged);      // the same value reads differently now
     if (!bulk && inside) setDirty(true);      // the host cannot know: this parameter is not in its list
     if (bulk) { if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); setDirty(true); }      // a whole setup: tell the host once
 }
@@ -367,16 +387,23 @@ void Plugin::fillSlots(const std::vector<Assigned>& changes, bool all) {
 }
 std::vector<Plugin::Assigned> Plugin::assigned() { std::vector<Assigned> a; for (int i = 0; i < NPAR; i++) for (int k = 0; k < NSLOT; k++) if (const Link s = slots[i][k].load(); s.src >= 0) a.push_back({i, k, s}); return a; }
 
+std::vector<std::string> Plugin::macroNames() { std::lock_guard<std::mutex> l(nameLock); return {names.begin(), names.end()}; }
+void Plugin::nameMacro(int k, const std::string& text) { if (k < 0 || k >= NUSER) return; std::array<std::string, NUSER> a; { std::lock_guard<std::mutex> l(nameLock); a = names; } a[(size_t)k] = tidy(text); showNames(a); setDirty(true); }
+void Plugin::showNames(std::array<std::string, NUSER> to) {
+    { std::lock_guard<std::mutex> l(nameLock); if (to == names) return; names = std::move(to); } uver++;
+    onMain(this, [](Plugin* p) { const auto a = p->macroNames(); for (int k = 0; k < NUSER; k++) if (auto* m = p->parameters.getParameter(idOf(mUser + k))) static_cast<Macro*>(m)->call(a[(size_t)k]); if (p->componentHandler) p->componentHandler->restartComponent(kParamTitlesChanged); });
+}
+
 void Plugin::store() {
     Stored q; q.any = true; for (int i = 0; i < NPAR; i++) q.v[i] = pv[i].load();
-    q.name = setupName(); q.path = recording().path; q.mod = assigned(); { std::lock_guard<std::mutex> l(nameLock); kept = q; } setDirty(true);
+    q.name = setupName(); q.path = recording().path; q.mod = assigned(); { std::lock_guard<std::mutex> l(nameLock); q.names = names; kept = q; } setDirty(true);
 }
 std::string Plugin::storedName() { std::lock_guard<std::mutex> l(nameLock); return kept.any ? kept.name.empty() ? "Setup" : kept.name : ""; }
 std::string Plugin::restore() {
     Stored q; { std::lock_guard<std::mutex> l(nameLock); q = kept; } if (!q.any) return "Nothing stored yet.";
     if (q.path != recording().path) loadSample(q.path, false);
     std::vector<std::pair<int, double>> c; for (int i = 0; i < NPAR; i++) if (i != mBypass && i != mSource && i != mSustain && i != mLatch && i != mBend && i != mWheel) c.push_back({i, q.v[i]});      // how you play it is not part of the sound
-    assign(q.mod, true); edit(c, true, q.name); return "Restored what you stored.";
+    assign(q.mod, true); showNames(q.names); edit(c, true, q.name); return "Restored what you stored.";
 }
 
 void Plugin::touch(bool d) { touching = d; if (d) return; for (int ix : open) endEdit(idOf(ix)); open.clear(); shaping = 0; }

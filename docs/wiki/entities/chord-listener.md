@@ -2,17 +2,18 @@
 title: "Chord listener"
 type: entity
 created: 2026-12-28
-modified: 2026-12-28
+modified: 2027-01-01
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
+  - "2027-01-01 19:43 hlavamir"
 ---
 
 # Chord listener
 
 > Works out the chord from the sound alone, for when no MIDI arrives.
 
-The bodies and single-note players need to know the notes. MIDI says it exactly; the listener is the fallback. It is only used with an [external sound source](sound-source.md), chosen with "Notes from": Auto (MIDI as soon as it arrives), MIDI, or Listening.
+The bodies and single-note players need to know the notes. MIDI says it exactly; the listener is the fallback. It is only used with an [external sound source](sound-source.md), chosen with "Notes from" on the page of that source: Auto (MIDI as soon as it arrives), MIDI, or Listening.
 
 ## How it hears
 

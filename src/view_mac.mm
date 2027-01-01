@@ -11,13 +11,18 @@ namespace fo { class View; }
 // Class names are shared by everything loaded into the host, hence the long ones.
 @interface ZeysTannhauserGateWeb : WKWebView
 @property(nonatomic, copy) void (^dropped)(NSString* path);
+@property(nonatomic) BOOL typing;      // in the name of a macro: all keys are for the page
 @end
 @implementation ZeysTannhauserGateWeb
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { return YES; }
-- (BOOL)performKeyEquivalent:(NSEvent*)e { return NO; }      // Cmd+Z, Cmd+S and friends belong to the host
+// Cmd+Z, Cmd+S and friends belong to the host. Only cut, copy, paste and select all work in a text
+- (BOOL)performKeyEquivalent:(NSEvent*)e {
+    if (!self.typing || (e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption)) != NSEventModifierFlagCommand) return NO;
+    NSString* k = e.charactersIgnoringModifiers.lowercaseString; const SEL a = [k isEqual:@"x"] ? @selector(cut:) : [k isEqual:@"c"] ? @selector(copy:) : [k isEqual:@"v"] ? @selector(paste:) : [k isEqual:@"a"] ? @selector(selectAll:) : nil; return a && [NSApp sendAction:a to:self from:self];
+}
 static BOOL ours(NSEvent* e) { switch (e.keyCode) { case 123: case 124: case 125: case 126: case 116: case 121: case 48: case 36: case 53: case 51: case 117: return YES; } return NO; }      // arrows, page up/down, tab, return, escape. Delete too, always: it frees modulation here, and in Live it would delete the device
-- (void)keyDown:(NSEvent*)e { if (ours(e)) [super keyDown:e]; else [self.nextResponder keyDown:e]; }      // space must still start Live
-- (void)keyUp:(NSEvent*)e { if (ours(e)) [super keyUp:e]; else [self.nextResponder keyUp:e]; }
+- (void)keyDown:(NSEvent*)e { if (self.typing || ours(e)) [super keyDown:e]; else [self.nextResponder keyDown:e]; }      // space must still start Live
+- (void)keyUp:(NSEvent*)e { if (self.typing || ours(e)) [super keyUp:e]; else [self.nextResponder keyUp:e]; }
 // Audio files dropped on the window, from Finder or from Live's browser
 static NSString* audioIn(id<NSDraggingInfo> d) {
     for (NSURL* u in [d.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}]) { UTType* t = [UTType typeWithFilenameExtension:u.pathExtension]; if ([t conformsToType:UTTypeAudio]) return u.path; }
@@ -101,7 +106,7 @@ class View : public Vst::EditorView, public Bridge {
     }
     void posted(id m) {
         if (![NSJSONSerialization isValidJSONObject:m]) return;
-        NSData* d = [NSJSONSerialization dataWithJSONObject:m options:0 error:nil]; if (d) message(std::string((const char*)d.bytes, d.length));
+        NSData* d = [NSJSONSerialization dataWithJSONObject:m options:0 error:nil]; if (d) message(std::string((const char*)d.bytes, d.length)); web.typing = typing;
     }
 
     // ---- recordings ----

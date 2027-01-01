@@ -21,6 +21,7 @@
 #include "steps.h"
 #include "../src/detect.h"
 #include "public.sdk/source/common/memorystream.h"
+#include "public.sdk/source/vst/utility/stringconvert.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/module.h"
@@ -43,6 +44,8 @@ using namespace Steinberg; using namespace Steinberg::Vst; using namespace fo;
 
 static int fails = 0;
 #define CHECK(ok, ...) do { const bool k_ = (ok); std::printf("%s  ", k_ ? "ok  " : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); if (!k_) fails++; } while (0)
+
+constexpr size_t NONAMES = 16 * 4;      // the last bytes of a saved state while no macro has a name
 
 struct Handler : IComponentHandler, IComponentHandler2 {      // counts what the plugin tells its host, and passes edits on like a host does
     std::map<ParamID, double> edits; std::vector<std::pair<ParamID, double>> queue; int begin = 0, end = 0, restarts = 0, dirty = 0; int32 flags = 0;

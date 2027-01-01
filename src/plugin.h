@@ -5,6 +5,7 @@
 #include "public.sdk/source/vst/vstsinglecomponenteffect.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include <array>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -47,6 +48,8 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     void assign(const std::vector<Assigned>& changes, bool all);      // all: these and no others
     std::vector<Assigned> assigned(); uint32_t assignments() const { return mver.load(); }      // the second one changes whenever they do
     float sourceNow(int k) const { return srcNow[k].load(std::memory_order_relaxed); } double turns(int k) const { return lfoNow[k].load(std::memory_order_relaxed); }
+    std::vector<std::string> macroNames(); uint32_t namings() const { return uver.load(); }      // "" where none was given
+    void nameMacro(int k, const std::string& text);
     void hold(const std::vector<int>& notes);
     void turn(int ix, double norm);                     // a control on the Launch Control moved
     void settle(double now);                            // finish the gestures of controls that have come to rest
@@ -78,8 +81,8 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     std::atomic<float> telemetry[NP * TELE], level{0}; std::atomic<uint64_t> latch[2], current[2]; std::atomic<bool> midiSeen{false}, linger{false}, let{false};
     std::atomic<uint32_t> shaping{0};      // one bit per player whose filters the mouse is changing: what the host says about its place is old news then
     // interface side
-    std::mutex nameLock; std::string name = "Full orchestra";
-    struct Stored { bool any = false; double v[NPAR]; std::string name, path; std::vector<Assigned> mod; } kept;      // under nameLock
+    std::mutex nameLock; std::string name = "Full orchestra"; std::array<std::string, NUSER> names; std::atomic<uint32_t> uver{1};
+    struct Stored { bool any = false; double v[NPAR]; std::string name, path; std::vector<Assigned> mod; std::array<std::string, NUSER> names; } kept;      // under nameLock
     Recording rec; std::atomic<int> recVer{1}; bool touching = false; std::vector<int> open; std::vector<std::pair<int, double>> turning;
     std::atomic<Sample*> incoming{nullptr}, outgoing{nullptr};      // a new recording for the audio thread, and the one it no longer needs
     // audio side
@@ -92,6 +95,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     bool caught[128]; double gone[128];      // latch: notes that stay after the keys are let go, and how long each has been let go
     NoteList want, entered; double since = 0; double shrink = 0, midiAge = 0, silence = 0;
 
+    void showNames(std::array<std::string, NUSER> to);      // takes them over and tells the host
     void fillSlots(const std::vector<Assigned>& changes, bool all);
     void put(int ix, double plain) { pv[ix].store(plain, std::memory_order_relaxed); pver.fetch_add(1, std::memory_order_release); }
     void note(int ch, int pitch, bool on, double vel);

@@ -1,11 +1,11 @@
-// Modulation: four LFOs and the modulation wheel, and the knobs they move. Works on the settings before the engine sees
+// Modulation: four LFOs, the modulation wheel and eight macros, and the knobs they move. Works on the settings before the engine sees
 // them, so the engine knows nothing about it, and a knob always keeps the value it was set to. ui/mod.js draws the same shapes.
 #pragma once
 #include "params.h"
 
 namespace fo {
 
-constexpr int NSRC = NLFO + 1, NSLOT = 2;            // the LFOs, then the wheel; places per knob
+constexpr int NSRC = NLFO + 1 + NUSER, NSLOT = 2;      // the LFOs, the wheel, then the macros; places per knob. Saved with songs, so the order stays
 struct Link { int32_t src = -1; float amt = 0; };    // amt: how far it moves the knob, as a part of its whole way. Negative turns it around
 struct Links { Link s[NSLOT]; bool any() const { for (auto& x : s) if (x.src >= 0) return true; return false; } };
 
@@ -13,7 +13,7 @@ struct Links { Link s[NSLOT]; bool any() const { for (auto& x : s) if (x.src >= 
 inline bool canMod(int ix) {
     if (def(ix).kind != kLin && def(ix).kind != kLog) return false;
     if (ix >= NM) return (ix - NM) % NQ != qEntry && !isPlace(ix);
-    return ix != mBend && ix != mWheel && ix != mFilm && ix != mSampler + 3 && ix != mSampler + 5;
+    return ix != mBend && ix != mWheel && !isUser(ix) && ix != mFilm && ix != mSampler + 3 && ix != mSampler + 5;
 }
 
 // Chance that is the same every time: step i of LFO k, from -1 to 1.
@@ -43,14 +43,14 @@ struct Modulator {
     double x[NLFO] = {}, mid[NSRC] = {}, out[NSRC] = {}; bool fresh = true;      // where each LFO is, in turns; what every source gives right now
     void reset() { *this = Modulator(); }
     // dt in seconds, beat: song position in quarter notes, bar: quarter notes per bar
-    void advance(double dt, double beat, double bar, const LfoSet* l, double wheel) {
+    void advance(double dt, double beat, double bar, const LfoSet* l, double wheel, const double* user) {
         // Rounds off the edges of a square and the steps of a wheel, twice so that they neither start nor end abruptly. Shapes without edges hardly need it
         const auto to = [&](int k, double v, double secs) { const double s = fresh ? 1 : 1 - std::exp(-dt / secs); mid[k] += (v - mid[k]) * s; out[k] += (mid[k] - out[k]) * s; };
         for (int k = 0; k < NLFO; k++) {
             if (l[k].sync) x[k] = beat / (BEATS[l[k].beat] * (l[k].beat >= BARS ? bar / 4 : 1)); else x[k] = std::fmod(x[k] + (fresh ? 0 : l[k].rate * dt), 1 << 24);
             const int s = l[k].shape; const double v = lfoAt(s, x[k], k); to(k, l[k].both ? v : (v + 1) / 2, s == kSine4 || s == kTri4 || s == kNoise4 ? .0015 : .01);
         }
-        to(NLFO, wheel, .012); fresh = false;
+        to(NLFO, wheel, .012); for (int k = 0; k < NUSER; k++) to(NLFO + 1 + k, user[k], .012); fresh = false;
     }
     double moved(const Def& d, double norm, const Links& s) const { for (auto& q : s.s) if (q.src >= 0) norm += q.amt * out[q.src]; return toPlain(d, norm); }
 };

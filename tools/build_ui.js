@@ -9,6 +9,7 @@ h = once(h, '<!--@@FOOT@@-->\n', rd(web ? 'foot-web.html' : 'foot-plugin.html'))
 h = once(h, '<!--@@WORKLET@@-->\n', web ? once(rd('worklet.html'), '//@@DSP@@', rd('dsp.js')) : '');
 h = once(h, '//@@SCRIPTS@@\n', [rd('presets.js'), web ? rd('detect.js') : '', rd('chord.js'), rd('tonnetz.js'), rd('ui.js'), rd('film.js'), web ? '' : rd('source.js') + '\n' + rd('mod.js'), rd(web ? 'web.js' : 'plugin.js')].join('\n'));
 const put = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== s) fs.writeFileSync(f, s); };
+new Function(h.split('<script>').pop().split('</script>')[0]);      // a page that can't be read stops the build here
 put(out, h);
 if (gen) {
   const { PRESETS, SOUND } = new Function(rd('presets.js') + ';return {PRESETS, SOUND}')(), P = PRESETS['Full orchestra'];

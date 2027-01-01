@@ -20,7 +20,7 @@ function sourcePanel(R) {
   if (M.sound === 'external') {
     const t = el('div', 'ext'); t.append(el('p', '', 'The players get their sound from another track, for example your hardware synth.'));
     const o = el('ol'); for (const s of ['In Live, open the Sidechain section on the left of this device.', 'Choose the track, or one chain of a rack, that carries the sound.', 'Play. Notes come from this MIDI track.']) o.append(el('li', '', s)); t.append(o);
-    const m = el('div', 'mt'); inBar = el('i'); m.append(inBar); const w = el('div', 'lv'); w.append(el('span', '', 'Incoming sound'), m); t.append(w); box.append(t); return;
+    const m = el('div', 'mt'); inBar = el('i'); m.append(inBar); const w = el('div', 'lv'); w.append(el('span', '', 'Incoming sound'), m); t.append(w, notesFrom); box.append(t); return;
   }
   if (M.sound === 'synth') {
     const pick = (k, label) => { const w = el('label', 'mk wave'), s = el('select'); for (const x in WAVE) s.append(new Option(WAVE[x], x)); s.value = M[k]; s.onchange = () => { M[k] = s.value; changed(); }; const c = waveIcon(() => M[k]); painters.push(c.draw); s.addEventListener('change', c.draw); w.append(c.k, el('b', '', label), s); return w; };

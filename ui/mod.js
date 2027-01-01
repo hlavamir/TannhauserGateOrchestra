@@ -1,4 +1,4 @@
-// Modulation: the LFO page, the sources under the keys (L1 to L4 and M, the wheel), and the two places every knob has for them.
+// Modulation: the pages for LFOs and macros, the sources under the keys (M1 to M8, L1 to L4 and MW, the wheel), and the two places every knob has for them.
 // Plugin only. The shapes are the ones in src/mod.h, number for number: tests/lfo.sh compares them.
 const LSHAPE = { sine: 'Sine', tri: 'Triangle', square: 'Square', down: 'Saw down', up: 'Saw up', noise: 'Noise', random: 'Random' };
 const chance = (i, k) => { let x = Math.imul(i | 0, 374761393) + Math.imul(k + 1, 668265263) >>> 0; x = Math.imul(x ^ x >>> 13, 1274126177) >>> 0; x = (x ^ x >>> 16) >>> 0; return x / 2147483647.5 - 1; };
@@ -6,10 +6,11 @@ const perlin = (x, k) => { const f = Math.floor(x), t = x - f, a = chance(f, k) 
 const lfoAt = (shape, x, k) => { const p = x - Math.floor(x); return shape === 'sine' ? Math.sin(p * 2 * Math.PI) : shape === 'tri' ? p < .25 ? 4 * p : p < .75 ? 2 - 4 * p : 4 * p - 4 : shape === 'square' ? p < .5 ? 1 : -1 : shape === 'down' ? 1 - 2 * p : shape === 'up' ? 2 * p - 1
   : shape === 'noise' ? Math.tanh(2.6 * (perlin(x, k) + perlin(x + .5, k + 8))) : chance(Math.floor(x), k); };
 //@end of shapes
-const SRC = [['L1', '#d6e8a0'], ['L2', '#9ad05c'], ['L3', '#4fb36f'], ['L4', '#2f9c8c'], ['M', '#d9a62b']], WHEEL = 4;
+const SRC = [['L1', '#d6e8a0'], ['L2', '#9ad05c'], ['L3', '#4fb36f'], ['L4', '#2f9c8c'], ['MW', '#d9a62b'], ...Array.from({ length: 8 }, (_, i) => ['M' + (i + 1), '#8fb4d9'])], WHEEL = 4, USER = 5;      // the order is the one of the plugin, see NSRC in mod.h
 const MODIX = new Map(window.FO.params.flatMap(([g, k, can], i) => can ? [[g + '.' + k, i]] : []));      // which knobs can be moved, and their number
-let MOD = new Map(), chosen = null, srcNowV = [0, 0, 0, 0, 0], turnsNow = [0, 0, 0, 0]; const places = new Map();      // MOD: knob -> [first, second], each { src, amt } or null. places: the knobs on the page
-const bothWays = src => src !== WHEEL && S.macros[`l${src + 1}Both`] > .5, amount = (src, a) => (bothWays(src) ? '±' : a < 0 ? '−' : '+') + Math.round(Math.abs(a) * 100) + '%';
+let MOD = new Map(), chosen = null, srcNowV = SRC.map(() => 0), turnsNow = [0, 0, 0, 0]; const places = new Map();      // MOD: knob -> [first, second], each { src, amt } or null. places: the knobs on the page
+let CALLED = Array(8).fill(''); const userName = i => CALLED[i] || 'Macro ' + (i + 1);
+const bothWays = src => src !== WHEEL && S.macros[src < USER ? `l${src + 1}Both` : `u${src - USER + 1}Both`] > .5, amount = (src, a) => (bothWays(src) ? '±' : a < 0 ? '−' : '+') + Math.round(Math.abs(a) * 100) + '%';
 
 // ---------- the places at a knob ----------
 attach = (w, o, g, d) => {
@@ -28,16 +29,16 @@ function showSlots(K) {
   }
   if (!m && K.ring) { K.ring.remove(); K.ring = null; }
 }
-const sourceName = src => src === WHEEL ? 'The modulation wheel' : 'LFO ' + (src + 1), shown = ix => { const K = places.get(ix); return K && K.w.isConnected ? K : null; }, repaint = ix => { const K = shown(ix); if (K) showSlots(K); };
+const sourceName = src => src === WHEEL ? 'The modulation wheel' : src >= USER ? userName(src - USER) : 'LFO ' + (src + 1), shown = ix => { const K = places.get(ix); return K && K.w.isConnected ? K : null; }, repaint = ix => { const K = shown(ix); if (K) showSlots(K); };
 function choose(ix, place) { const was = chosen; chosen = ix == null ? null : { ix, place }; for (const c of [was, chosen]) if (c) { const K = shown(c.ix); if (K) [...K.box.children].forEach((b, p) => b.classList.toggle('sel', !!chosen && chosen.ix === c.ix && chosen.place === p && !b.classList.contains('free'))); } }
 const send = (ix, p) => { const s = (MOD.get(ix) || [])[p]; return [ix, p, s ? s.src : -1, s ? s.amt : 0]; };
 function setSlot(ix, place, s) {
   const m = MOD.get(ix) || [null, null]; m[place] = s; if (!m[0]) { m[0] = m[1]; m[1] = null; }      // the second one moves up
-  if (m[0]) MOD.set(ix, m); else MOD.delete(ix); post({ mod: [...send(ix, 0), ...send(ix, 1)] }); repaint(ix);
+  if (m[0]) MOD.set(ix, m); else MOD.delete(ix); post({ mod: [...send(ix, 0), ...send(ix, 1)] }); repaint(ix); showGoes();
 }
-function showMods(list) { MOD = new Map(); for (let i = 0; i + 3 < list.length; i += 4) { const m = MOD.get(list[i]) || [null, null]; m[list[i + 1]] = { src: list[i + 2], amt: list[i + 3] }; MOD.set(list[i], m); } for (const m of MOD.values()) if (!m[0]) { m[0] = m[1]; m[1] = null; } choose(null); for (const K of places.values()) if (K.w.isConnected) showSlots(K); }
+function showMods(list) { MOD = new Map(); for (let i = 0; i + 3 < list.length; i += 4) { const m = MOD.get(list[i]) || [null, null]; m[list[i + 1]] = { src: list[i + 2], amt: list[i + 3] }; MOD.set(list[i], m); } for (const m of MOD.values()) if (!m[0]) { m[0] = m[1]; m[1] = null; } choose(null); for (const K of places.values()) if (K.w.isConnected) showSlots(K); showGoes(); }
 // A setup brings its own values for the players and most of the main knobs. What moved them goes with the old ones.
-forget = all => { const main = MAC.map(d => d[0]).filter(k => k !== 'volume' && k !== 'mix'); for (const ix of [...MOD.keys()]) { const [g, k] = window.FO.params[ix]; if (g >= 0 || all && main.includes(k)) MOD.delete(ix); } chosen = null; post({ mod: [...MOD.keys()].flatMap(ix => [...send(ix, 0), ...send(ix, 1)]), all: 1 }); };
+forget = all => { const main = MAC.map(d => d[0]).filter(k => k !== 'volume' && k !== 'mix'); for (const ix of [...MOD.keys()]) { const [g, k] = window.FO.params[ix]; if (g >= 0 || all && main.includes(k)) MOD.delete(ix); } chosen = null; post({ mod: [...MOD.keys()].flatMap(ix => [...send(ix, 0), ...send(ix, 1)]), all: 1 }); showGoes(); };
 
 // ---------- dragging: a source onto a knob, or an assigned one away from it ----------
 let ghost = null, target = null;
@@ -54,10 +55,10 @@ function drop(to, src, amt) {      // true: it is there now
   const K = shown(to.ix); if (amt == null) amt = !bothWays(src) && K && K.o.at() > .75 ? -.25 : .25; setSlot(to.ix, place, { src, amt }); choose(to.ix, place); return true;
 }
 function chip(src) {
-  const b = el('button', 'chip', SRC[src][0]); b.style.setProperty('--c', SRC[src][1]); b.title = src === WHEEL ? 'The modulation wheel of your keyboard. Drag it onto a knob' : `LFO ${src + 1}. Drag it onto a knob. A click shows its settings`; b.setAttribute('aria-label', sourceName(src));
+  const b = el('button', 'chip', SRC[src][0]); b.style.setProperty('--c', SRC[src][1]); const call = () => { b.title = src === WHEEL ? 'The modulation wheel of your keyboard. Drag it onto a knob' : `${sourceName(src)}. Drag it onto a knob. A click shows its settings`; b.setAttribute('aria-label', sourceName(src)); }; call(); b.call = call;
   b.onpointerdown = e => { if (e.button) return; const x = e.clientX, y = e.clientY; let to = null, moving = false; b.setPointerCapture(e.pointerId);
     b.onpointermove = m => { if (!moving && Math.hypot(m.clientX - x, m.clientY - y) < 5) return; moving = true; to = carry(m, src); };
-    b.onpointerup = b.onpointercancel = u => { b.onpointermove = b.onpointerup = b.onpointercancel = null; const ok = moving && ghost && u.type === 'pointerup'; letGo(); if (ok) { if (to) drop(to, src); } else if (!moving && src !== WHEEL) { tab = 'LFOs'; buildTabs(); buildRows(); } }; };
+    b.onpointerup = b.onpointercancel = u => { b.onpointermove = b.onpointerup = b.onpointercancel = null; const ok = moving && ghost && u.type === 'pointerup'; letGo(); if (ok) { if (to) drop(to, src); } else if (!moving && src !== WHEEL) { tab = src < USER ? 'LFOs' : 'Macros'; buildTabs(); buildRows(); } }; };
   return b;
 }
 // Dragged with the left button it goes to another knob or away, with the right one (or Control held) it sets how far it moves this one
@@ -66,7 +67,7 @@ function grabSlot(e, ix, place, b) {
   choose(ix, place); const s = MOD.get(ix)[place], first = s.amt, x = e.clientX, y0 = e.clientY, K = shown(ix); let y = y0, to = null, moving = false; b.setPointerCapture(e.pointerId); const over = new AbortController(), on = (k, f) => addEventListener(k, f, { signal: over.signal }); if (range) document.body.classList.add('range');
   on('pointermove', m => {
     if (!range) { if (moving || Math.hypot(m.clientX - x, m.clientY - y0) >= 5) { moving = true; to = carry(m, s.src, true); } return; }
-    s.amt = lim(s.amt + (y - m.clientY) / (m.altKey ? 700 : 170), -1, 1); y = m.clientY; K.o.out.textContent = amount(s.src, s.amt); K.o.out.style.color = SRC[s.src][1]; post({ mod: send(ix, place) });
+    s.amt = lim(s.amt + (y - m.clientY) / (m.altKey ? 700 : 170), -1, 1); y = m.clientY; K.o.out.textContent = amount(s.src, s.amt); K.o.out.style.color = SRC[s.src][1]; post({ mod: send(ix, place) }); showGoes();
   });
   const end = u => { over.abort(); document.body.classList.remove('range'); const real = u.type === 'pointerup' && ghost; letGo();
     if (range) { K.o.out.style.color = ''; K.o.draw(); if (s.amt !== first) repaint(ix); } else if (real && !to) free(ix, place); else if (real && to.ix !== ix && drop(to, s.src, first)) { const c = chosen; free(ix, place); choose(c.ix, c.place); } }; on('pointerup', end); on('pointercancel', end);
@@ -91,10 +92,11 @@ function drawRing(K, m) {
   m.forEach((s, p) => { if (!s) return; const R = R0 + near + gap * p, lo = bothWays(s.src) ? from - Math.abs(s.amt) : Math.min(from, from + s.amt), hi = bothWays(s.src) ? from + Math.abs(s.amt) : Math.max(from, from + s.amt), to = from + v[p], arc = (x, y) => { g.beginPath(); g.arc(c, c, R, a(x), a(y) + .001); g.stroke(); };
     g.lineWidth = big ? 3 : 2.2; g.strokeStyle = '#e6dfce1a'; arc(0, 1); g.strokeStyle = SRC[s.src][1]; g.globalAlpha = .3; arc(lo, hi); g.globalAlpha = 1; arc(Math.min(from, to), Math.max(from, to)); from = lim(to, 0, 1); });
 }
-const chips = SRC.map((_, i) => chip(i)); $('#chips').append(...chips); let views = [];
+const chips = SRC.map((_, i) => chip(i)); chips[0].classList.add('gap'); chips[WHEEL].classList.add('gap'); $('#chips').append(...chips.slice(USER), ...chips.slice(0, WHEEL + 1)); let views = [];
 eachFrame = () => {
   for (const [ix, K] of places) { if (!K.w.isConnected) { places.delete(ix); continue; } const m = MOD.get(ix); if (m) drawRing(K, m); }
   if (tab === 'LFOs') views.forEach(f => f());
+  typing();
 };
 
 // ---------- the LFO page ----------
@@ -117,3 +119,33 @@ EXTRA.LFOs = R => {
   }
 };
 EXTRA.LFOs.last = true;
+
+// ---------- the macro page: eight knobs the host can move, with names of the user's own ----------
+let goes = [];
+const signed = x => Math.abs(x) < .005 ? '0%' : (x > 0 ? '+' : '−') + Math.round(Math.abs(x) * 100) + '%';
+function showGoes() {      // under each macro: what it moves
+  if (tab !== 'Macros') return; const none = ![...MOD.values()].some(m => m.some(s => s && s.src >= USER));
+  goes.forEach((box, i) => { box.innerHTML = ''; const all = []; for (const [ix, m] of MOD) for (const s of m) if (s && s.src === USER + i) all.push([window.FO.params[ix], s.amt, ix]); all.sort((a, b) => a[2] - b[2]); const most = all.length > 6 ? 5 : 6;
+    for (const [[g, , , title], amt] of all.slice(0, most)) { const d = el('div'), t = el('span', '', (g >= 0 ? g + 1 + ' ' : '') + title); d.title = (g >= 0 ? `Player ${g + 1}: ` : '') + title; d.append(t, el('i', '', amount(USER + i, amt))); box.append(d); }
+    if (all.length > most) box.append(el('div', 'none', `and ${all.length - most} more`)); if (!all.length) box.append(el('div', 'none', none && !i ? 'Drag M1 to a knob' : '–')); });
+}
+function showNames(n) { CALLED = n; chips.forEach(b => b.call()); for (const K of places.values()) if (K.w.isConnected) showSlots(K); if (tab === 'Macros') document.querySelectorAll('.user').forEach((u, i) => u.show(i)); }
+EXTRA.Macros = R => {
+  const M = S.macros, page = el('div', 'users'); goes = []; R.append(page);
+  for (let i = 0; i < 8; i++) {
+    const key = 'u' + (i + 1), two = M[key + 'Both'] > .5, box = el('div', 'user'), c = chip(USER + i), name = el('input'), both = el('button', 'sync', two ? 'Bipolar' : 'Unipolar'), list = el('div', 'goes');
+    const o = two ? knob([key, '', -1, 1, 0, signed], () => 2 * M[key] - 1, v => { M[key] = (v + 1) / 2; }, '', 64, () => 0) : knob([key, '', 0, 1, 0, pct], () => M[key], v => { M[key] = v; }, '', 64, () => 0);
+    o.k.title = 'Turn it here, with automation, or with a controller mapped in your host. Double-click to reset'; painters.push(o.draw); box.style.setProperty('--c', SRC[USER + i][1]);
+    name.type = 'text'; name.maxLength = 24; name.spellcheck = false; name.autocomplete = 'off'; name.placeholder = 'Macro ' + (i + 1); name.setAttribute('aria-label', `Name of macro ${i + 1}`);
+    box.show = () => { if (document.activeElement !== name) name.value = CALLED[i]; name.title = userName(i) + '. Click to rename. Your host shows this name too'; o.k.setAttribute('aria-label', userName(i)); }; box.show();
+    name.onfocus = () => { name.select(); typing(); }; name.onkeydown = e => { if (e.key === 'Escape') name.value = CALLED[i]; if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); name.blur(); } };
+    name.onblur = () => { typing(); const t = name.value.trim(); if (t !== CALLED[i]) { const n = [...CALLED]; n[i] = t; post({ call: i, text: t }); showNames(n); } box.show(); };
+    both.setAttribute('aria-pressed', two); both.title = 'Unipolar: moves a knob only one way from where it stands. Bipolar: both ways, and in the middle it does nothing'; both.setAttribute('aria-label', `Macro ${i + 1} ${two ? 'bipolar' : 'unipolar'}`);
+    both.onclick = () => { M[key] = two ? lim(2 * M[key] - 1, 0, 1) : (M[key] + 1) / 2; M[key + 'Both'] = two ? 0 : 1; buildRows(); for (const [ix, m] of MOD) if (m.some(q => q && q.src === USER + i)) repaint(ix); changed(); };      // what it gives stays the same, if it can
+    box.append(c, o.k, name, o.out, both, list); goes.push(list); page.append(box);
+  }
+  showGoes();
+};
+EXTRA.Macros.last = true;
+// Letters and space start things in the host, so it gets them unless a name is being typed
+let typed = false; function typing() { const t = !!document.activeElement && document.activeElement.tagName === 'INPUT'; if (t !== typed) post({ typing: +(typed = t) }); }

@@ -2,7 +2,7 @@
 title: "Plugin window"
 type: entity
 created: 2026-12-28
-modified: 2026-12-31
+modified: 2027-01-01
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
@@ -15,6 +15,7 @@ history:
   - "2026-12-31 16:56 hlavamir"
   - "2026-12-31 18:42 hlavamir"
   - "2026-12-31 21:09 hlavamir"
+  - "2027-01-01 19:43 hlavamir"
 ---
 
 # Plugin window
@@ -50,7 +51,7 @@ The mouse position comes from the system, not from the page, because positions i
 
 ## Living inside a host
 
-- Only arrows, page up and down, tab, return, escape and delete stay in the window. Delete removes [modulation](modulation.md); in the host it would delete the plugin. All other keys go on to the host, so the space bar still starts the song.
+- Only arrows, page up and down, tab, return, escape and delete stay in the window. Delete removes [modulation](modulation.md); in the host it would delete the plugin. All other keys go on to the host, so the space bar still starts the song. The only exception is the name of a [macro](modulation.md): while it is being typed, the page tells the plugin, and all keys stay here.
 - On a Mac, class names are unusually long. Objective-C classes share one name space in the host, and two plugins with the same class name would get in each other's way.
 - If the system ends the page's process, the page is loaded again.
 

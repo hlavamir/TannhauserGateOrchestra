@@ -35,7 +35,7 @@ bool isAudio(const std::wstring& f) { const size_t d = f.rfind(L'.'); if (d == s
 // Arrows, page up and down, tab, return, escape, and delete stay in the page. Delete always: it frees modulation here, and in Live it would delete the device
 bool ours(UINT k) { switch (k) { case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: case VK_PRIOR: case VK_NEXT: case VK_TAB: case VK_RETURN: case VK_ESCAPE: case VK_BACK: case VK_DELETE: return true; } return false; }
 // Runs before the page. The browser reports shortcuts and the like by itself (AcceleratorKeyPressed), but not letters and space, which must still start Live
-constexpr const char* FIRST = R"((()=>{const ours=/^(Arrow|Page|Tab$|Enter$|Escape$|Backspace$|Delete$)/;for(const t of['keydown','keyup'])addEventListener(t,e=>{if(ours.test(e.key))return;e.preventDefault();e.stopImmediatePropagation();)"
+constexpr const char* FIRST = R"((()=>{const ours=/^(Arrow|Page|Tab$|Enter$|Escape$|Backspace$|Delete$)/;for(const t of['keydown','keyup'])addEventListener(t,e=>{if(ours.test(e.key)||e.target.tagName==='INPUT')return;e.preventDefault();e.stopImmediatePropagation();)"
     R"(chrome.webview.postMessage({key:[+(t==='keydown'),e.keyCode,e.key.length===1?e.key.charCodeAt(0):0,+(e.location===3),+e.repeat]})},true)})();)"
     // The browser doesn't notice when the window is covered, and would go on drawing. So we tell the page when its pictures have to wait
     R"((()=>{const next=requestAnimationFrame.bind(window);let wait=null;window.requestAnimationFrame=f=>wait?wait.push(f):next(f);window.FO.rest=on=>{const w=wait;wait=on?wait||[]:null;if(!on&&w)w.forEach(next)}})();)";
@@ -130,6 +130,7 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
         place(); tame(); EventRegistrationToken t;
         ctl->add_AcceleratorKeyPressed(then<ICoreWebView2AcceleratorKeyPressedEventHandler>([](View* v, ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs* a) {
             UINT k = 0; INT l = 0; COREWEBVIEW2_KEY_EVENT_KIND e; if (FAILED(a->get_VirtualKey(&k)) || ours(k) || FAILED(a->get_KeyEventKind(&e))) return;
+            if (v->typing && e < 2) return;      // in the name of a macro: copy, paste and the like are for the text
             a->put_Handled(TRUE); a->get_KeyEventLParam(&l); static const UINT KIND[] = {WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP}; v->toHost(KIND[e & 3], k, l); }).Get(), &t);
         ctl->add_MoveFocusRequested(then<ICoreWebView2MoveFocusRequestedEventHandler>([](View* v, ICoreWebView2Controller* q, ICoreWebView2MoveFocusRequestedEventArgs* a) { COREWEBVIEW2_MOVE_FOCUS_REASON r; if (SUCCEEDED(a->get_Reason(&r))) { a->put_Handled(TRUE); q->MoveFocus(r); } }).Get(), &t);      // tab goes round in the page
         web->add_WebMessageReceived(then<ICoreWebView2WebMessageReceivedEventHandler>([](View* v, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* a) { v->posted(narrow(text(&ICoreWebView2WebMessageReceivedEventArgs::get_WebMessageAsJson, a).c_str())); }).Get(), &t);

@@ -10,7 +10,7 @@ static double heard(const std::vector<float>& x, double sr, double from) { Sampl
 static double off(double hz, int note) { return hz > 0 ? std::fabs(1200 * std::log2(hz / mtof(note))) : 9999; }      // in cents
 // Loads a recording the way a saved set does: after the path come only three empty lists, and a state may end before them.
 static bool giveRecording(Inst& p, const std::string& path) {
-    MemoryStream s; p.comp->getState(&s); std::vector<char> b(s.getData(), s.getData() + s.getSize()); int32 n = (int32)path.size(); b.resize(b.size() - 16); b.insert(b.end(), (char*)&n, (char*)&n + 4); b.insert(b.end(), path.begin(), path.end());
+    MemoryStream s; p.comp->getState(&s); std::vector<char> b(s.getData(), s.getData() + s.getSize()); int32 n = (int32)path.size(); b.resize(b.size() - 16 - NONAMES); b.insert(b.end(), (char*)&n, (char*)&n + 4); b.insert(b.end(), path.begin(), path.end());
     MemoryStream t; t.write(b.data(), (int32)b.size(), nullptr); t.seek(0, IBStream::kIBSeekSet, nullptr); return p.comp->setState(&t) == kResultOk;
 }
 // Sets saved with an earlier version: everything it knew must come back, everything new must stay out of the way.

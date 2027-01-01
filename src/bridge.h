@@ -14,10 +14,10 @@ class Bridge {
     // To run before anything in the page does
     static std::string intro() {
         std::string t = "window.FO={enums:"; t += ENUMS_JSON; t += ",params:[";
-        for (int i = 0; i < NPAR; i++) t += (i ? ",[" : "[") + std::to_string(playerOf(i)) + ",\"" + def(i).key + "\"," + (canMod(i) ? "1]" : "0]");
+        for (int i = 0; i < NPAR; i++) t += (i ? ",[" : "[") + std::to_string(playerOf(i)) + ",\"" + def(i).key + "\"," + (canMod(i) ? "1,\"" : "0,\"") + def(i).title + "\"]";
         t += "],version:\"" FO_VERSION; if (*FO_TAG) t += " " FO_TAG; return t + "\"};";
     }
-    void fresh() { std::fill(known, known + NPAR, NAN); knownRec = 0; knownMod = 0; }      // a page that has just loaded knows nothing yet
+    void fresh() { std::fill(known, known + NPAR, NAN); knownRec = 0; knownMod = knownNames = 0; }      // a page that has just loaded knows nothing yet
     // To run about 30 times a second while the window can be seen
     std::string tick() {
         std::vector<double> p; for (int i = 0; i < NPAR; i++) { const double v = plug->shown(i); if (!isPlace(i) && !(std::fabs(v - known[i]) < 1e-9)) { known[i] = v; p.push_back(i); p.push_back(v); } }
@@ -30,6 +30,7 @@ class Bridge {
             o += ",\"rec\":{"; put("name", q.name); put("path", q.path); put("seconds", q.seconds); put("missing", q.missing); put("peaks", peaks); o += '}';
         }
         if (const uint32_t k = plug->assignments(); k != knownMod) { knownMod = k; std::vector<double> a; for (auto& x : plug->assigned()) for (double v : {(double)x.ix, (double)x.place, (double)x.s.src, (double)x.s.amt}) a.push_back(v); put("mod", a); }
+        if (const uint32_t k = plug->namings(); k != knownNames) { knownNames = k; o += ",\"names\":["; for (auto& t : plug->macroNames()) { if (o.back() != '[') o += ','; add(o, t); } o += ']'; }
         if (ticks++ % 30 == 0) unit = xl3::here(); put("x", std::vector<int>{unit, plug->panel.load()});
         if (!news.empty()) { put("say", news); news.clear(); }
         return o + "});0";
@@ -45,6 +46,8 @@ class Bridge {
             const auto v = m["mod"].numbers(); std::vector<Plugin::Assigned> c; for (size_t i = 0; i + 3 < v.size(); i += 4) c.push_back({(int)v[i], (int)v[i + 1], {(int32_t)v[i + 2], (float)v[i + 3]}});
             const bool same = knownMod == plug->assignments(); plug->assign(c, m["all"].yes()); if (same) knownMod = plug->assignments();      // the page already shows these
         }
+        if (m["call"].kind == Json::kNumber) { plug->nameMacro((int)m["call"].n, m["text"].s); }
+        if (m["typing"]) typing = m["typing"].yes();
         if (m["load"]) choose();
         if (m["touch"]) plug->touch(m["touch"].yes());
         if (m["store"]) plug->store();
@@ -65,9 +68,9 @@ class Bridge {
     static double along(double w, double h) { return UI_W * (w * UI_W + h * UI_H) / (UI_W * (double)UI_W + UI_H * (double)UI_H); }      // nearest width on the line of fixed shape
     static int widthFor(double w) { return (int)clampd(std::round(w), UI_MIN_W, UI_MAX_W); }
     static int widthFor(double w, double h, int oldW, int oldH) { return widthFor(h == oldH ? w : w == oldW ? h * UI_W / UI_H : along(w, h)); }      // follow the side that was dragged, or the corner
-    Plugin* plug;
+    Plugin* plug; bool typing = false;      // typing: the user is writing a name, so letters and space are not for the host
 
   private:
-    std::string news; int knownRec = 0, ticks = 0; uint32_t knownMod = 0; bool unit = false; double known[NPAR];
+    std::string news; int knownRec = 0, ticks = 0; uint32_t knownMod = 0, knownNames = 0; bool unit = false; double known[NPAR];
 };
 }  // namespace fo

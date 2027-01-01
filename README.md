@@ -30,7 +30,7 @@ The first tab, **Sound source**, decides what the players work with:
 
 - **Synth** is a small built-in synth with two waves, a sub and a filter. It is on from the start. With **Glide**, the notes of a new chord slide there from the nearest notes of the one before.
 - **Sampler** plays a recording of your own, up to two minutes long. Drop a file onto the window; its pitch is found for you.
-- **External** takes the sound of another track, for example a hardware synth. Choose that track as the sidechain input of the plugin. Your MIDI track still brings the notes.
+- **External** takes the sound of another track, for example a hardware synth. Choose that track as the sidechain input of the plugin. Your MIDI track still brings the notes. **Notes from** on the same page can make the plugin listen for the chord instead.
 
 The **pitch wheel** bends the sound and all players with it. **Pitch bend**, at the right of the same tab, sets how far. With External, set the same range as on your instrument, so that the players stay in tune with it.
 
@@ -74,15 +74,17 @@ The knobs beside the picture change all players together:
 
 ## Modulation
 
-Almost every knob can move by itself. Under the keys are four LFOs, **L1** to **L4**, and **M**, the modulation wheel. Drag one onto a knob, then drag its label up or down with the right mouse button (or hold Control) to set how far it goes. A ring around the knob shows the range and where it is right now. Each knob takes two. Drag a label with the left button to move it to another knob, or drop it anywhere else to remove it. You can also click it and press Delete.
+Almost every knob can move by itself. Under the keys are four LFOs, **L1** to **L4**, eight macros, **M1** to **M8**, and **MW**, the modulation wheel. Drag one onto a knob, then drag its label up or down with the right mouse button (or hold Control) to set how far it goes. A ring around the knob shows the range and where it is right now. Each knob takes two. Drag a label with the left button to move it to another knob, or drop it anywhere else to remove it. You can also click it and press Delete.
 
 The **LFOs** tab sets their shape and speed, whether they follow the tempo of your song, and whether they move a knob both ways or only one.
 
 ![The LFOs tab, with some knobs modulated](docs/assets/lfos.jpg)
 
+A **macro** is a knob of your own that can move many others at once, each by its own amount. The **Macros** tab shows all eight and what they move. Click a name to change it; your music software shows that name too. A unipolar macro moves knobs one way from where they stand, a bipolar one both ways, and in its middle it does nothing.
+
 ## Controllers and automation
 
-Your music software sees 48 controls, in this order:
+Your music software sees 56 controls, in this order:
 
 | Controls | Does |
 |---|---|
@@ -92,6 +94,7 @@ Your music software sees 48 controls, in this order:
 | 25-32 | Stereo width of players 1-8 |
 | 33-40 | Solo players 1-8 |
 | 41-48 | Players 1-8 on or off |
+| 49-56 | Your macros, under the names you gave them |
 
 Automate them, or map any controller to them in your music software. In Ableton Live they appear in the device by themselves, and controllers that follow the selected device reach them without any mapping. All other settings are changed in the plugin window and saved with your song.
 

@@ -2,7 +2,7 @@
 title: "Host parameters and controllers"
 type: entity
 created: 2026-12-31
-modified: 2026-12-31
+modified: 2027-01-01
 schema_version: "1.4.0"
 history:
   - "2026-12-31 11:37 hlavamir"
@@ -13,11 +13,12 @@ history:
   - "2026-12-31 14:11 hlavamir"
   - "2026-12-31 15:43 hlavamir"
   - "2026-12-31 16:56 hlavamir"
+  - "2027-01-01 19:43 hlavamir"
 ---
 
 # Host parameters and controllers
 
-> The host sees 48 of the plugin's parameters, sorted so that controllers find them. Mapping is the host's job.
+> The host sees 56 of the plugin's parameters, sorted so that controllers find them. Mapping is the host's job.
 
 ## The list
 
@@ -29,12 +30,15 @@ history:
 | 25 to 32 | Width of players 1 to 8 |
 | 33 to 40 | Solo of players 1 to 8 |
 | 41 to 48 | Players 1 to 8 on or off |
+| 49 to 56 | The eight macros of the user, see [modulation](modulation.md) |
 
 Three more entries carry the sustain pedal, the pitch wheel and the modulation wheel, see [MIDI input](midi-input.md). They can't be automated.
 
-**Why so few.** Ableton Live fills a plugin's panel by itself only up to 64 parameters. With more, the panel starts empty and every control has to be added by hand. The plugin has over 300, so it shows the ones that are played, and leaves room for 16 more.
+**Why so few.** Ableton Live fills a plugin's panel by itself only up to 64 parameters. With more, the panel starts empty and every control has to be added by hand. The plugin has over 300, so it shows the ones that are played, and stays below that even if Live counts the three for pedal and wheels.
 
 **Why this order.** Controllers go through the list in banks of eight. So every bank is one row that belongs together. The first two are the most important ones, because some controllers reach no more than 16: the main knobs, then the level of each player.
+
+**Names.** The macros carry the names the user gives them. When one changes, the plugin asks the host to read all names again (`kParamTitlesChanged`). Their values read from 0 to 100%, or from -100 to 100% while they are bipolar.
 
 Everything else is changed in the window only. It is saved with the song, but can't be automated, and the host doesn't record its changes for undo.
 
@@ -60,9 +64,11 @@ Live saves MIDI mappings with the song only, not with a rack or a device. A temp
 
 ## Open questions
 
-- Does Live count the three entries for pedal and wheels towards its 64? It matters once 16 more are added.
+- Does Live show a new macro name at once, also on a controller and after a song is opened?
+- Does Live count the three entries for pedal and wheels towards its 64? It matters if more than five are added.
 
 ## History
 
+- 2027-01-01: the eight macros were added at the end.
 - 2026-12-31: the list took over the layout of the direct connection to a [Launch Control XL 3](launch-control.md), which is now off by default.
 - 2026-12-27 → 2026-12-31: the host saw all parameters.

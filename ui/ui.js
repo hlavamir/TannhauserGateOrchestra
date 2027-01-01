@@ -99,6 +99,7 @@ const ICONS = {
   Grains: [[4, 5, 1.3], [9, 3.4, .9], [13.4, 6.2, 1.2], [7.6, 8.4, 1.4], [3.2, 11, .9], [11.6, 11.2, 1.3], [7, 13.6, 1]].map(([x, y, r]) => `<circle class="dot" cx="${x}" cy="${y}" r="${r}"/>`).join(''),
   Filter: '<path d="M2 7h5c1.4 0 1.7-2.6 3-2.6 2.1 0 2.2 5.6 5 9.2"/>',
   Space: '<circle class="dot" cx="8.5" cy="8.5" r="1.3"/><path d="M5.7 5.4a4.4 4.4 0 0 0 0 6.2M11.3 5.4a4.4 4.4 0 0 1 0 6.2M3.3 3a7.8 7.8 0 0 0 0 11M13.7 3a7.8 7.8 0 0 1 0 11"/>',
+  Macros: [[4.4, 5], [12.6, 5], [4.4, 12.4], [12.6, 12.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.7"/><path d="M${x} ${y}V${y - 2.7}"/>`).join(''),
   LFOs: '<path d="M1.8 8.5 5 4l5 9 3.2-4.5h2"/>',
   Timing: '<circle cx="8.5" cy="8.5" r="6.2"/><path d="M8.5 4.8v3.7l2.5 1.7"/>',
 }, icon = (inside, c = '') => `<svg class="ic ${c}" viewBox="0 0 17 17" aria-hidden="true">${inside}</svg>`;

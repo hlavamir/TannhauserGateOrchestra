@@ -2,7 +2,7 @@
 title: "Parameters and saved state"
 type: entity
 created: 2026-12-28
-modified: 2026-12-31
+modified: 2027-01-01
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
@@ -10,6 +10,7 @@ history:
   - "2026-12-31 13:28 hlavamir"
   - "2026-12-31 14:51 hlavamir"
   - "2026-12-31 16:56 hlavamir"
+  - "2027-01-01 19:43 hlavamir"
 ---
 
 # Parameters and saved state
@@ -30,6 +31,7 @@ The starting values come from the setup "Full orchestra" in [ui/presets.js](../.
 2. The name of the setup, keys clicked in the window, window size, an unused field (up to 1.7 a keyboard), the channel of the [Launch Control](launch-control.md), and the path of the sampler's recording.
 3. The state kept with **Store**, if there is one.
 4. The [modulation](modulation.md) on the knobs, in use and stored. Older versions stop reading before it, so they still open such a song, without modulation.
+5. The names of the eight macros, in use and stored.
 
 Plain values instead of 0 to 1 mean that a range can be widened later without shifting old songs. When an older song opens, parameters it doesn't know get the starting value, and missing parts at the end are skipped. New parameters are therefore chosen so that their starting value sounds like the version before, for example glide off and the wander pattern Random.
 
