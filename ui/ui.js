@@ -21,7 +21,7 @@ const TABS = {
   Space: [['pan', 'Position', -1, 1, 0, panTxt], ['width', 'Width', 0, 1, .4, pct], ['distance', 'Distance', 0, 1, .35, pct], ['panRate', 'Pan LFO speed', .01, 4, .06, rate, 1], ['panDepth', 'Pan LFO depth', 0, 1, 0, pct]],
 };
 const EXTRA = {};      // tabs that are not about players: name -> function that fills the space below. With .last it comes after the others
-let attach = (w, o, player, def) => {}, forget = all => {}, eachFrame = () => {};      // for mod.js, which only the plugin has: a knob was made, the settings of all players were replaced (or everything), a picture is drawn
+let attach = (w, o, player, def) => {}, bring = (setup, all) => {}, eachFrame = () => {};      // for mod.js, which only the plugin has: a knob was made, the settings of all players were replaced (or everything), a picture is drawn
 const WTIME = [['wanderTime', 'Time', .1, 30, 4, sec, 1], ['wanderBeat', 'Time', 0, 11, 5, v => BEAT[v], 0, 1]];      // free, synced
 const MAC = [['alien', 'Alien', -1, 1, 0, bi], ['motion', 'Motion', -1, 1, 0, bi], ['swell', 'Attack', -1, 1, 0, bi], ['distance', 'Distance', -1, 1, 0, bi],
   ['room', 'Room length', 1, 15, 5, sec, 1], ['guard', 'Space guard', 0, 1, .7, pct], ['mix', 'Dry/Wet', 0, 1, 1, pct], ['volume', 'Volume', 0, 1, .8, pct]];
@@ -121,19 +121,19 @@ function buildKeys() {
     keyEl[n] = b; K.append(b); }
 }
 $('#bypass').onclick = () => { S.bypass = !S.bypass; $('#bypass').setAttribute('aria-pressed', S.bypass); changed(); };
-for (const n in PRESETS) $('#preset').append(new Option(n, n));
+for (const g in GROUPS) { const o = el('optgroup'); o.label = g; for (const n in GROUPS[g]) o.append(new Option(n, n)); $('#preset').append(o); }
 // After Surprise me the menu shows that name. It is not a setup to choose, so it is in the list only while it is true.
 const SURPRISE = 'Surprise', showName = () => { const s = $('#preset'); for (const o of [...s.options]) if (!PRESETS[o.value]) o.remove(); if (!PRESETS[presetName]) s.prepend(new Option(presetName === 'Random' ? SURPRISE : presetName, presetName)); s.value = presetName; };
 $('#store').onclick = () => { if (dirty) { dirty = false; persist(); } store(); }; $('#restore').onclick = () => { if (dirty) { dirty = false; persist(); } restore(); };
 const canRestore = name => { const b = $('#restore'); b.disabled = !name; b.title = name ? `Back to what you stored (${name})` : 'Nothing stored yet'; }; canRestore('');
-$('#preset').onchange = e => { if (!PRESETS[e.target.value]) return; presetName = e.target.value; showName(); const old = S.macros; S = copy(PRESETS[presetName]); for (const k of ['volume', 'mix', ...Object.keys(SOUND)]) if (k in old) S.macros[k] = old[k]; forget(true); buildAll(); };
+$('#preset').onchange = e => { if (!PRESETS[e.target.value]) return; presetName = e.target.value; showName(); const old = S.macros; S = copy(PRESETS[presetName]); for (const k of ['volume', 'mix', ...Object.keys(SOUND)]) if (k in old && !S.own.includes(k)) S.macros[k] = old[k]; bring(S, true); buildAll(); };
 const roll = () => { const n = 1 + Math.floor(Math.random() * 6), at = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; $('#pips').innerHTML = at.map(k => `<circle class="dot" cx="${5 + k % 3 * 3.5}" cy="${5 + Math.floor(k / 3) * 3.5}" r="1.15"/>`).join(''); }; roll();
 $('#rand').onclick = () => { roll();
   const r = (a, b) => a + Math.random() * (b - a), of = a => a[Math.floor(Math.random() * a.length)], seat = [[-1, 28, 280], [-1, 60, 700], [0, 90, 1600], [0, 180, 3000], [0, 300, 5000], [1, 450, 7000], [1, 800, 9000], [2, 2200, 13000]], side = Math.random() < .5 ? 1 : -1;
   S.players.forEach((p, i) => { const s = seat[i], wide = i === 3 || i === 7; Object.assign(p, copy(BASE), { solo: false, notes: i < 2 ? 'low' : of(['all', 'high', 'mid', 'wander', 'wander']), octave: s[0], body: of(['none', 'string', 'metal', 'glass', 'choir', 'breath', 'metal', 'glass']), amount: r(.4, 1), ring: r(.5, 6), tone: r(.2, .9),
     size: Math.exp(r(Math.log(40), Math.log(700))), density: r(1.5, 6), delay: r(0, .6), spray: r(.05, 1), reverse: Math.random() < .3 ? r(.2, 1) : 0, feedback: Math.random() < .4 ? r(.2, .6) : 0, hp: s[1] * r(.8, 1.3), lp: s[2] * r(.7, 1.4), res: r(0, .4), lfoRate: Math.exp(r(-3.2, -1)), lfoDepth: r(0, 1.3),
     pan: i === 0 || wide ? 0 : side * (i % 2 ? 1 : -1) * r(.25, .9), width: wide ? 1 : r(.1, .35), panDepth: i > 3 ? r(0, .3) : 0, panRate: Math.exp(r(-3.6, -1.6)), distance: wide ? r(.6, .9) : r(.1, .6), swell: Math.exp(r(-1.5, 1.4)) + (i ? r(0, 2.2) : 0), release: i < 2 ? r(1.5, 3) : r(2.5, 7), drift: r(.1, .7), ampRate: Math.exp(r(-3.4, -2.3)), level: i > 5 ? .58 : .7 });
-    if (p.notes === 'wander') Object.assign(p, { wanderTime: Math.exp(r(-.5, 2.2)), wanderSync: Math.random() < .4 ? 1 : 0, wanderBeat: of([2, 5, 7, 8, 9]), wanderChance: r(.5, 1), wanderOrder: of(['random', 'random', 'random', 'up', 'down', 'updown', 'converge', 'played']) }); }); presetName = SURPRISE; forget(false); buildAll(); };
+    if (p.notes === 'wander') Object.assign(p, { wanderTime: Math.exp(r(-.5, 2.2)), wanderSync: Math.random() < .4 ? 1 : 0, wanderBeat: of([2, 5, 7, 8, 9]), wanderChance: r(.5, 1), wanderOrder: of(['random', 'random', 'random', 'up', 'down', 'updown', 'converge', 'played']) }); }); presetName = SURPRISE; Object.assign(S.macros, atRest(ANY)); bring(given(ANY), false); buildAll(); };
 
 // ---------- stage ----------
 const cv = $('#stage'), g = cv.getContext('2d'); let W = 0, H = 0; const F0 = 21, F1 = 18000, BZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000];

@@ -24,7 +24,7 @@ It was made for and tried in Ableton Live 12. Other VST3 hosts should work, but 
 
 ## Play
 
-Choose a setup at the top, play a chord and hold it. The players enter one after another.
+Choose a setup at the top, play a chord and hold it. The players enter one after another. Then open the **Macros** tab and turn its eight knobs: every setup brings its own.
 
 The first tab, **Sound source**, decides what the players work with:
 
@@ -70,7 +70,35 @@ The knobs beside the picture change all players together:
 | Space guard | Eases players that crowd the same range |
 | Dry/Wet, Volume | The balance with the original sound, and the level |
 
-**Surprise me** makes up a new orchestra. **Store** remembers everything as it is now, so you can try things and come back with **Restore**. What you stored is saved with your song.
+## Setups
+
+Sixteen complete orchestras to start from, each with eight [macros](#modulation) made for it:
+
+| Classical | |
+|---|---|
+| Full orchestra | Low strings and choir, glass and high strings on top. What a new plugin starts with |
+| String section | Basses to violins, seated as on a stage |
+| String quartet | Four players close to you, with more of them behind the macros |
+| Slow brass | Dark swells that open slowly |
+| Woodwinds | Reeds and flutes, one of them wandering |
+| Cathedral choir | Voices in a very long room, and an organ on request |
+| Pizzicato | Short plucks in time with your song |
+| Harp and celesta | Running arpeggios over soft strings |
+
+| Experimental | |
+|---|---|
+| Glass choir | Vowels below, glass above |
+| Bowed metal | Long, wide and metallic |
+| Broken tape | Short and backward pieces, echoes, dropouts |
+| Event horizon | Deep drones that fall into a huge room |
+| Solar wind | Gusts of resonant noise that cross the picture |
+| Lost satellite | Blips, radio voices and static over a low hum |
+| Pulsar | Pulses in several rhythms at once |
+| Tears in rain | Glass and metal drops over a dark pad |
+
+A setup leaves the sound source, Volume and Dry/Wet as they are, so you can go through them with your own sound.
+
+**Surprise me** makes up a new orchestra, with macros that suit any of them. **Store** remembers everything as it is now, so you can try things and come back with **Restore**. What you stored is saved with your song.
 
 ## Modulation
 

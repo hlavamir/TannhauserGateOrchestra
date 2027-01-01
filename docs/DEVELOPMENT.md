@@ -36,6 +36,7 @@ The plugin is then in `build/win/Tannhauser Gate Orchestra.vst3`.
 | `tools/pack_win.sh` | On Windows: runs `tests/win.sh`, makes the zip for the download in `build/release` and checks the plugin inside it. Publishes nothing |
 | `tests/speed.sh` | Shows what needs the processor: engine, page and drawing (the engine part is in `run.sh`) |
 | `ninja -C <build folder> plainhost` | Builds the tests that need no window as plain C++, for macOS and Windows. Then `plainhost <test> <plugin>` with `automation`, `wander`, `source`, `mod`, `bend`, or `render` and a number from 1 to 5 |
+| `build/mac/host presets <plugin> <setups>` | Measures every setup and each of its macros (part of `run.sh`). The setups come from `node tests/setups.js <file>` |
 | `build/mac/host bend <plugin>` | Measures pitch bend and glide in the sound (part of `run.sh`) |
 | `build/mac/host old <plugin> <older plugin>` | Do songs saved with an older version open and sound the same |
 | `build/mac/host pictures <plugin> <prefix>` | Takes the pictures for the README |

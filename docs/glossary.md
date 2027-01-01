@@ -6,6 +6,6 @@ The words this project coined, A–Z, with every earlier name pointing to the cu
 - [Player](wiki/entities/player.md) — One of the eight virtual musicians; each makes its own part out of the same sound · coined 2026-12-28
 - Preset → [Setup](wiki/entities/setups.md)
 - [Resonant body](wiki/entities/resonant-bodies.md) — What a player's sound rings in: string, bowed metal, glass, choir or breath · coined 2026-12-28
-- [Setup](wiki/entities/setups.md) — A complete arrangement of all eight players and the main knobs · coined 2026-12-28
+- [Setup](wiki/entities/setups.md) — A complete arrangement of all eight players, the main knobs and the eight macros · coined 2026-12-28
 - [Space guard](wiki/entities/space-guard.md) — Turns down players that crowd the same range at the same place in the stereo picture · coined 2026-12-28
 - [Wandering](wiki/concepts/wandering-and-patterns.md) — A player that follows one note at a time and moves through the chord by itself · coined 2026-12-28

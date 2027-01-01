@@ -57,7 +57,7 @@ Modulation sits between the settings and the [engine](sound-engine.md). Once per
 - Noise and Random are not really chance: the same place in a song always gives the same value, so an export sounds like the playback.
 - The wheel arrives as a hidden [parameter](parameters-and-saved-state.md), because VST3 has no plain controller messages.
 
-A [setup](setups.md) brings its own values for the players and most main knobs, and takes the modulation on them away. Modulation on Volume, Dry/Wet, the synth and the sampler stays, like those knobs themselves. Macros keep their names, values and polarity. **Store** and **Restore** include them.
+A [setup](setups.md) brings its own values for the players and most main knobs, and takes the modulation on them away. It also brings its own eight macros: names, polarity, resting place and what they move. If it uses one of the LFOs, it brings that LFO's settings too. Modulation on Volume, Dry/Wet, the synth and the sampler stays, like those knobs themselves, unless it came from a macro or from an LFO the setup now uses. **Store** and **Restore** include them.
 
 ## In the code
 

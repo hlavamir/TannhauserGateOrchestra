@@ -30,10 +30,11 @@ int main(int argc, char** argv) {
             step(*o, a[0], a[1], b[0], b[1], s); out.insert(out.end(), b[0], b[0] + N);
         }
         std::vector<float> d(out.size(), 0); for (size_t i = 3; i < out.size(); i++) d[i] = std::fabs(out[i] - 3 * out[i - 1] + 3 * out[i - 2] - out[i - 3]);
-        double e = 0; for (float x : out) e += x * x; e = std::sqrt(e / out.size()); int hits = 0; double big = 0; std::vector<float> w; size_t last = 0; std::string when;
+        double e = 0; for (float x : out) e += x * x; e = std::sqrt(e / out.size()); int hits = 0; double big = 0; const double floor = move || lfo ? .00316 : .002;      // -54 dB, and -50 dB while every knob is being moved at once
+        std::vector<float> w; size_t last = 0; std::string when;
         for (size_t i = 4800; i + 480 < d.size(); i += 240) {
             w.assign(d.begin() + i - 480, d.begin() + i + 480); std::nth_element(w.begin(), w.begin() + 720, w.end()); const float q3 = w[720];
-            for (size_t j = i; j < i + 240; j++) if (d[j] > q3 * 12 && d[j] / 3 > e * .002 && j - last > 480) { hits++; last = j; big = std::max(big, d[j] / 3.); if (hits <= 6) { char t[24]; std::snprintf(t, 24, " %.2f", j / 48000.); when += t; } }
+            for (size_t j = i; j < i + 240; j++) if (d[j] > q3 * 12 && d[j] / 3 > e * floor && j - last > 480) { hits++; last = j; big = std::max(big, d[j] / 3.); if (hits <= 6) { char t[24]; std::snprintf(t, 24, " %.2f", j / 48000.); when += t; } }
         }
         total += hits; if (big) loudest = std::max(loudest, 20 * std::log10(big / e)); if (hits) std::printf("   player %d: %3d clicks, largest %.0f dB from its level, at%s s\n", who + 1, hits, 20 * std::log10(big / e), when.c_str());
     }

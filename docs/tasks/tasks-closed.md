@@ -2,6 +2,16 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 11. [Feature] Sixteen setups
+
+**Closed:** 2027-01-01. Released with 1.9.4.
+Eight classical and eight experimental setups, each with eight macros of its own, in a menu with two halves. Five of them existed before. See [setups](../wiki/entities/setups.md).
+
+### 10. [Feature] Eight macros
+
+**Closed:** 2027-01-01. Released with 1.9.3.
+Eight knobs with names and polarity that move others, for the host, too. See [modulation](../wiki/entities/modulation.md).
+
 ### 9. [Feature] Modulation: four LFOs and the wheel
 
 **Closed:** 2026-12-31. Released with 1.9.1.

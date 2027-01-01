@@ -68,6 +68,8 @@ Plugin::Plugin() {
     for (int i = 0; i < NPAR; i++) pv[i] = factory(i);
     for (auto& t : telemetry) t = 0;
     for (auto& k : slots) for (auto& s : k) s = Link();
+    for (auto& m : FACTORY_MOVES) slots[m.ix][m.place] = Link{m.src, m.amt};
+    for (int k = 0; k < NUSER; k++) names[(size_t)k] = FACTORY_NAMES[k];
     for (auto& v : srcNow) v = 0;
     for (auto& v : lfoNow) v = 0;
     for (int i = 0; i < 2; i++) latch[i] = current[i] = 0;
@@ -84,7 +86,7 @@ tresult PLUGIN_API Plugin::initialize(FUnknown* context) {
     for (int p = 1; p <= NP; p++) { String128 n; UString(n, 128).fromAscii(("Player " + std::to_string(p)).c_str()); addUnit(new Vst::Unit(n, p, kRootUnitId)); }
     std::vector<int> order; for (int k = 0; k < NLIST; k++) order.push_back(hosted(k));      // first what the host may see, see getParameterCount
     for (int i = 0; i < NPAR; i++) if (std::find(order.begin(), order.end(), i) == order.end()) order.push_back(i);
-    for (int i : order) parameters.addParameter(isUser(i) ? new Macro(i - mUser, pv[i + NUSER]) : new Param(i, i < NM ? kRootUnitId : playerOf(i) + 1));
+    for (int i : order) if (isUser(i)) { auto* m = new Macro(i - mUser, pv[i + NUSER]); m->call(names[(size_t)(i - mUser)]); parameters.addParameter(m); } else parameters.addParameter(new Param(i, i < NM ? kRootUnitId : playerOf(i) + 1));
     return kResultOk;
 }
 
@@ -318,7 +320,8 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     if (!r.readInt32(magic) || magic != MAGIC || !r.readInt32(ver) || !r.readInt32(n) || n < 0 || n > 4096) return kResultFalse;
     std::vector<std::pair<int, double>> in; for (int32 i = 0; i < n; i++) { int32 id; double v; if (!r.readInt32(id) || !r.readDouble(v)) return kResultFalse; const int ix = ixOf((uint32)id); if (ver < 2 && ix == mMix && v >= 0) v = std::atan2(1., v) * 2 / PI;      // version 1 had "Original", which added dry sound to a full wet one
         if (ix >= 0) in.push_back({ix, v}); }
-    std::vector<double> val(NPAR); const auto base = [&](auto&& x) { for (int i = 0; i < NPAR; i++) { x[i] = factory(i); const int s = i < NM ? -1 : (i - NM) % NQ - qTime; if (ver < 3 && s >= 0 && s < 4) x[i] = OLD_STEPS[s]; } };
+    std::vector<double> val(NPAR); const auto base = [&](auto&& x) { for (int i = 0; i < NPAR; i++) { x[i] = i >= mUser && i < mUserBoth + NUSER ? 0 : factory(i);      // macros that a song doesn't know move nothing
+        const int s = i < NM ? -1 : (i - NM) % NQ - qTime; if (ver < 3 && s >= 0 && s < 4) x[i] = OLD_STEPS[s]; } };
     base(val); for (auto& [ix, v] : in) if (std::isfinite(v)) val[ix] = within(def(ix), v);
     if (ver < 3) modernize(val);
     for (int i = 0; i < NPAR; i++) put(i, val[i]);
@@ -389,6 +392,7 @@ std::vector<Plugin::Assigned> Plugin::assigned() { std::vector<Assigned> a; for 
 
 std::vector<std::string> Plugin::macroNames() { std::lock_guard<std::mutex> l(nameLock); return {names.begin(), names.end()}; }
 void Plugin::nameMacro(int k, const std::string& text) { if (k < 0 || k >= NUSER) return; std::array<std::string, NUSER> a; { std::lock_guard<std::mutex> l(nameLock); a = names; } a[(size_t)k] = tidy(text); showNames(a); setDirty(true); }
+void Plugin::nameMacros(const std::vector<std::string>& t) { std::array<std::string, NUSER> a; for (size_t k = 0; k < a.size() && k < t.size(); k++) a[k] = tidy(t[k]); showNames(a); setDirty(true); }
 void Plugin::showNames(std::array<std::string, NUSER> to) {
     { std::lock_guard<std::mutex> l(nameLock); if (to == names) return; names = std::move(to); } uver++;
     onMain(this, [](Plugin* p) { const auto a = p->macroNames(); for (int k = 0; k < NUSER; k++) if (auto* m = p->parameters.getParameter(idOf(mUser + k))) static_cast<Macro*>(m)->call(a[(size_t)k]); if (p->componentHandler) p->componentHandler->restartComponent(kParamTitlesChanged); });

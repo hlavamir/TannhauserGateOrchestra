@@ -4,6 +4,7 @@
 //   host wander <plugin.vst3>             when wandering players change notes, against a pretend song position
 //   host source <plugin.vst3>             its inputs, its synth and its sampler
 //   host bend <plugin.vst3>               pitch wheel and glide, in the synth and in the players
+//   host presets <plugin.vst3> <setups> [n]  every setup, or only number n: level, and what its macros do. setups: from tests/setups.js
 //   host old <plugin.vst3> <older plugin.vst3>  do sets from an older version still open and sound the same
 //   host sourcewindow <plugin.vst3> <out-prefix>  the Sound source tab
 //   host pictures <plugin.vst3> <out-prefix>      pictures for the README
@@ -37,15 +38,24 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
+#include <sstream>
 using namespace Steinberg; using namespace Steinberg::Vst; using namespace fo;
 
 static int fails = 0;
 #define CHECK(ok, ...) do { const bool k_ = (ok); std::printf("%s  ", k_ ? "ok  " : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); if (!k_) fails++; } while (0)
 
 constexpr size_t NONAMES = 16 * 4;      // the last bytes of a saved state while no macro has a name
+constexpr size_t NFACTORY = sizeof FACTORY_MOVES / sizeof *FACTORY_MOVES;
+// A new plugin starts with the first setup, its macros and what they move. Most tests want a plugin in which nothing moves: this takes them out of its state
+static void calm(std::vector<char>& b) {
+    size_t tail = 4 + 16 * NFACTORY + 4 + NONAMES; for (auto* n : FACTORY_NAMES) tail += std::strlen(n); b.resize(b.size() - tail); b.insert(b.end(), 8 + NONAMES, 0);
+    for (size_t p = 12, n = NPAR; n--; p += 12) { int32 id; std::memcpy(&id, &b[p], 4); const int ix = ixOf((uint32_t)id); const double zero = 0; if (ix >= mUser && ix < mUserBoth + NUSER) std::memcpy(&b[p + 4], &zero, 8); }
+}
 
 struct Handler : IComponentHandler, IComponentHandler2 {      // counts what the plugin tells its host, and passes edits on like a host does
     std::map<ParamID, double> edits; std::vector<std::pair<ParamID, double>> queue; int begin = 0, end = 0, restarts = 0, dirty = 0; int32 flags = 0;
@@ -77,9 +87,10 @@ static const std::vector<std::vector<int>> PROG = {{48, 55, 60, 63, 67}, {44, 51
 
 struct Inst {
     IPtr<PlugProvider> prov; IPtr<IComponent> comp; IPtr<IEditController> ctl; FUnknownPtr<IAudioProcessor> proc{nullptr}; Handler h; double sr = 0; int64 at = 0; ProcessContext* ctx = nullptr; std::vector<std::pair<int64, double>> wheel; std::vector<std::pair<int, bool>> later;      // notes for the next buffer; the pitch wheel: sample, -1 to 1
-    explicit Inst(VST3::Hosting::Module::Ptr m, bool fresh = false) {
+    explicit Inst(VST3::Hosting::Module::Ptr m, bool fresh = false, bool factory = false) {      // fresh: with the synth. factory: with the macros of the first setup
         for (auto& c : m->getFactory().classInfos()) if (c.category() == kVstAudioEffectClass && c.subCategoriesString().find("Instrument") != std::string::npos) { prov = owned(new PlugProvider(m->getFactory(), c, true)); break; }
-        prov->initialize(); comp = prov->getComponentPtr(); ctl = prov->getControllerPtr(); proc = FUnknownPtr<IAudioProcessor>(comp.get()); ctl->setComponentHandler(&h); if (!fresh) outside();
+        prov->initialize(); comp = prov->getComponentPtr(); ctl = prov->getControllerPtr(); proc = FUnknownPtr<IAudioProcessor>(comp.get()); if (!factory) { MemoryStream s; comp->getState(&s); std::vector<char> b(s.getData(), s.getData() + s.getSize()); calm(b); MemoryStream t; t.write(b.data(), (int32)b.size(), nullptr); t.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&t); }
+        ctl->setComponentHandler(&h); if (!fresh) outside();
     }
     void outside() {      // rewrites the state of a fresh plugin: sound source External
         MemoryStream s; comp->getState(&s); std::vector<char> b(s.getData(), s.getData() + s.getSize()); const auto num = [&](size_t at) { int32 v; memcpy(&v, &b[at], 4); return v; }; size_t p = 12; const double zero = 0;
@@ -172,6 +183,7 @@ static void listen() {
 #include "../src/mod.h"
 #include "host_bend.inc"
 #include "host_mod.inc"
+#include "host_presets.inc"
 #ifdef __OBJC__      // everything with a window
 int ui(VST3::Hosting::Module::Ptr m, NSString* prefix);
 static int panelOf(Inst& p);
@@ -218,6 +230,7 @@ int main(int argc, char** argv) {
     if (what == "source") return sourceTest(m);
     if (what == "mod") return modTest(m);
     if (what == "bend") return bendTest(m);
+    if (what == "presets") return presetTest(m, more, argc > 4 ? std::atoi(argv[4]) : -1);
     if (what != "render") { std::printf("no such test here: %s\n", what.c_str()); return 2; }
     const int part = std::atoi(more); if (part == 5) listen(); else render(m, part); std::printf("%d failed\n", fails); return fails;
 }

@@ -49,7 +49,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     std::vector<Assigned> assigned(); uint32_t assignments() const { return mver.load(); }      // the second one changes whenever they do
     float sourceNow(int k) const { return srcNow[k].load(std::memory_order_relaxed); } double turns(int k) const { return lfoNow[k].load(std::memory_order_relaxed); }
     std::vector<std::string> macroNames(); uint32_t namings() const { return uver.load(); }      // "" where none was given
-    void nameMacro(int k, const std::string& text);
+    void nameMacro(int k, const std::string& text); void nameMacros(const std::vector<std::string>& all);
     void hold(const std::vector<int>& notes);
     void turn(int ix, double norm);                     // a control on the Launch Control moved
     void settle(double now);                            // finish the gestures of controls that have come to rest

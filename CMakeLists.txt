@@ -40,7 +40,7 @@ endif()
 find_program(NODE node REQUIRED)
 file(GLOB UI_SRC CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
 set(UI ${CMAKE_BINARY_DIR}/ui.html)
-add_custom_command(OUTPUT ${UI}.stamp BYPRODUCTS ${UI} COMMAND ${NODE} ${CMAKE_SOURCE_DIR}/tools/build_ui.js plugin ${UI} ${CMAKE_SOURCE_DIR}/src/generated.h COMMAND ${CMAKE_COMMAND} -E touch ${UI}.stamp
+add_custom_command(OUTPUT ${UI}.stamp BYPRODUCTS ${UI} ${CMAKE_SOURCE_DIR}/src/generated.h COMMAND ${NODE} ${CMAKE_SOURCE_DIR}/tools/build_ui.js plugin ${UI} ${CMAKE_SOURCE_DIR}/src/generated.h COMMAND ${CMAKE_COMMAND} -E touch ${UI}.stamp
   DEPENDS ${UI_SRC} ${CMAKE_SOURCE_DIR}/tools/build_ui.js ${CMAKE_SOURCE_DIR}/src/params.h)
 add_custom_target(ui DEPENDS ${UI}.stamp)
 
@@ -109,9 +109,15 @@ if(WIN32)
 endif()
 add_executable(plainhost EXCLUDE_FROM_ALL tests/host.cpp)      # the tests that need no window
 target_link_libraries(plainhost PRIVATE hosting)
+foreach(t plainhost wintest windowtest)      # they read the factory settings too, so these have to be made first
+  if(TARGET ${t})
+    add_dependencies(${t} ui)
+  endif()
+endforeach()
 if(WIN32)
   return()
 endif()
 add_executable(host EXCLUDE_FROM_ALL tests/host.mm)
 set_source_files_properties(tests/host.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
 target_link_libraries(host PRIVATE hosting "-framework AudioToolbox" "-framework Cocoa" "-framework WebKit")
+add_dependencies(host ui)

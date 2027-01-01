@@ -37,8 +37,14 @@ function setSlot(ix, place, s) {
   if (m[0]) MOD.set(ix, m); else MOD.delete(ix); post({ mod: [...send(ix, 0), ...send(ix, 1)] }); repaint(ix); showGoes();
 }
 function showMods(list) { MOD = new Map(); for (let i = 0; i + 3 < list.length; i += 4) { const m = MOD.get(list[i]) || [null, null]; m[list[i + 1]] = { src: list[i + 2], amt: list[i + 3] }; MOD.set(list[i], m); } for (const m of MOD.values()) if (!m[0]) { m[0] = m[1]; m[1] = null; } choose(null); for (const K of places.values()) if (K.w.isConnected) showSlots(K); showGoes(); }
-// A setup brings its own values for the players and most of the main knobs. What moved them goes with the old ones.
-forget = all => { const main = MAC.map(d => d[0]).filter(k => k !== 'volume' && k !== 'mix'); for (const ix of [...MOD.keys()]) { const [g, k] = window.FO.params[ix]; if (g >= 0 || all && main.includes(k)) MOD.delete(ix); } chosen = null; post({ mod: [...MOD.keys()].flatMap(ix => [...send(ix, 0), ...send(ix, 1)]), all: 1 }); showGoes(); };
+// A setup brings its own values for the players, most of the main knobs, the macros and the LFOs it uses. What moved these knobs, or came from these sources, goes with the old ones.
+// all: a setup from the menu. Surprise me leaves the main knobs as they are, and what the LFOs and the wheel do to them
+bring = (setup, all) => {
+  const main = MAC.map(d => d[0]).filter(k => k !== 'volume' && k !== 'mix'), its = new Set(setup.moves.map(m => m[2]).filter(s => s < WHEEL));
+  for (const [ix, m] of [...MOD]) { const [g, k] = window.FO.params[ix]; if (g >= 0 || all && main.includes(k)) { MOD.delete(ix); continue; } const left = m.filter(s => s && s.src < USER && !its.has(s.src)); if (left.length) MOD.set(ix, [left[0], left[1] || null]); else MOD.delete(ix); }
+  for (const [g, k, src, amt] of setup.moves) { const ix = MODIX.get(g + '.' + k), m = MOD.get(ix) || [null, null], p = m.indexOf(null); if (p >= 0) { m[p] = { src, amt }; MOD.set(ix, m); } }
+  chosen = null; showNames(setup.names); post({ names: setup.names, mod: [...MOD.keys()].flatMap(ix => [...send(ix, 0), ...send(ix, 1)]), all: 1 }); showGoes();
+};
 
 // ---------- dragging: a source onto a knob, or an assigned one away from it ----------
 let ghost = null, target = null;

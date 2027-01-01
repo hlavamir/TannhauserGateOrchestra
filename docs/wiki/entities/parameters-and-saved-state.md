@@ -21,7 +21,7 @@ history:
 
 [src/params.h](../../../src/params.h) lists each parameter once: 69 for the whole orchestra and 39 for each of the eight [players](player.md), 381 in all. The table gives the key, the name shown in the host, the range, the kind (linear, logarithmic, switch, choice, whole steps) and the unit. The saved state and the window are made from it, and so is the short list of [host parameters](host-parameters.md).
 
-The starting values come from the setup "Full orchestra" in [ui/presets.js](../../../ui/presets.js). A build step writes them into `src/generated.h`, so they exist in one place only.
+The starting values come from the setup "Full orchestra" in [ui/presets.js](../../../ui/presets.js). A build step writes them into `src/generated.h`, so they exist in one place only. Names and modulation of its macros are in there too. A song that doesn't know macros opens without them, not with these.
 
 **Only add at the end of a list.** The number of a parameter follows from its place: orchestra parameters count from 1, those of player 1 from 100, of player 2 from 200 and so on. Songs and automation refer to these numbers.
 

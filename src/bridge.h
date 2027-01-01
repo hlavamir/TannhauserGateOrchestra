@@ -46,6 +46,9 @@ class Bridge {
             const auto v = m["mod"].numbers(); std::vector<Plugin::Assigned> c; for (size_t i = 0; i + 3 < v.size(); i += 4) c.push_back({(int)v[i], (int)v[i + 1], {(int32_t)v[i + 2], (float)v[i + 3]}});
             const bool same = knownMod == plug->assignments(); plug->assign(c, m["all"].yes()); if (same) knownMod = plug->assignments();      // the page already shows these
         }
+        if (m["names"]) {      // a setup brings all eight
+            std::vector<std::string> t; for (auto& x : m["names"].a) t.push_back(x.s); const bool same = knownNames == plug->namings(); plug->nameMacros(t); if (same) knownNames = plug->namings();
+        }
         if (m["call"].kind == Json::kNumber) { plug->nameMacro((int)m["call"].n, m["text"].s); }
         if (m["typing"]) typing = m["typing"].yes();
         if (m["load"]) choose();
