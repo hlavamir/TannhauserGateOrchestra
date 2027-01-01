@@ -35,7 +35,7 @@ let xlNow = ''; { const s = $('#xl select'); s.innerHTML = '<option value="0">Of
   s.onchange = () => { post({ xl: +s.value }); flash(+s.value ? `LCXL3 works on channel ${s.value}.` : 'LCXL3 is off.'); }; }
 function showXl([here, channel]) {      // hidden from everyone who has no use for it
   if (xlNow === here + '.' + channel) return; xlNow = here + '.' + channel; const b = $('#xl'); b.hidden = !+here && !channel; $('#xl select').value = channel;
-  $('#xl span').textContent = 'LCXL3' + (+here ? '' : ' (offline)'); b.title = 'Launch Control XL 3' + (+here ? '' : ', not connected') + '. Controls all players directly, without mapping. Choose the channel your custom mode sends on: custom mode 4 uses channel 4'; }
+  $('#xl span').textContent = 'LCXL3' + (+here ? '' : ' (offline)'); b.title = 'Launch Control XL 3' + (+here ? '' : ', not connected') + '. Controls the macros and all players directly, without mapping. Choose the channel your custom mode sends on: custom mode 4 uses channel 4'; }
 
 // ---------- store and restore: the plugin keeps the stored state, so it outlives the window and is saved with the set ----------
 const store = () => { post({ store: 1 }); flash('Stored. Restore brings this back.'); }, restore = () => post({ restore: 1 }); let keptNow = '';

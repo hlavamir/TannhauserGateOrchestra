@@ -58,11 +58,12 @@ static void calm(std::vector<char>& b) {
 }
 
 struct Handler : IComponentHandler, IComponentHandler2 {      // counts what the plugin tells its host, and passes edits on like a host does
-    std::map<ParamID, double> edits; std::vector<std::pair<ParamID, double>> queue; int begin = 0, end = 0, restarts = 0, dirty = 0; int32 flags = 0;
+    std::map<ParamID, double> edits; std::vector<std::pair<ParamID, double>> queue; int begin = 0, end = 0, restarts = 0, titles = 0, dirty = 0;      // restarts: whatever is not only about the names of the macros
+    int32 flags = 0;
     tresult PLUGIN_API beginEdit(ParamID) override { begin++; return kResultOk; }
     tresult PLUGIN_API performEdit(ParamID i, ParamValue v) override { edits[i] = v; queue.push_back({i, v}); return kResultOk; }
     tresult PLUGIN_API endEdit(ParamID) override { end++; return kResultOk; }
-    tresult PLUGIN_API restartComponent(int32 f) override { restarts++; flags |= f; return kResultOk; }
+    tresult PLUGIN_API restartComponent(int32 f) override { (f == kParamTitlesChanged ? titles : restarts)++; flags |= f; return kResultOk; }
     tresult PLUGIN_API setDirty(TBool) override { dirty++; return kResultOk; }
     tresult PLUGIN_API requestOpenEditor(FIDString) override { return kResultOk; }
     tresult PLUGIN_API startGroupEdit() override { return kResultOk; }

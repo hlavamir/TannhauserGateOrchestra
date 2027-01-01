@@ -53,7 +53,7 @@ void send(int channel, int cc, int v) {
 int par(int player, int q) { return NM + player * NQ + q; }
 int target(int cc) {
     if (cc < TOP) return par(cc - FADERS, qLevel);
-    if (cc < MIDDLE) return HOST_MACROS[cc - TOP];
+    if (cc < MIDDLE) return mUser + cc - TOP;
     if (cc < LOW) return par(cc - MIDDLE, qPlace);
     if (cc < UPPER) return par(cc - LOW, qWidth);
     return cc < BOTTOM ? par(cc - UPPER, qSolo) : par(cc - BOTTOM, qOn);
@@ -62,6 +62,7 @@ double get(Plugin& p, int cc) { return p.getParamNormalized(idOf(target(cc))); }
 void set(Plugin& p, int cc, double v) {
     const int ix = target(cc); const Def& d = def(ix); v = clampd(v, 0, 1); if (cc >= UPPER) v = v > .5;
     if (d.lo < 0 && std::fabs(toPlain(d, v)) < .012) v = toNorm(d, 0);      // the middle of 128 steps is not quite zero
+    if (isUser(ix) && p.shown(mUserBoth + ix - mUser) > .5 && std::fabs(v - .5) < .006) v = .5;      // nor is it for a bipolar macro
     if (isPlace(ix) && !Reach(p.shown(ix - qPlace + qHp), p.shown(ix - qPlace + qLp)).any()) return;      // a player that fills the whole range stays where it is
     p.turn(ix, v);
 }

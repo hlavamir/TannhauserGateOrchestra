@@ -134,14 +134,14 @@ A Novation Launch Control XL 3 can also control everything at once, with no mapp
 
 | Control | CC | Does |
 |---|---|---|
-| Top encoders | 13-20 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
+| Top encoders | 13-20 | Your macros, M1 to M8 |
 | Middle encoders | 21-28 | Up/Down of players 1-8: shifts the high-pass and low-pass together, so the player sounds darker or brighter |
 | Bottom encoders | 29-36 | Stereo width of players 1-8 |
 | Faders | 5-12 | Level of players 1-8 |
 | Upper buttons | 37-44 | Solo players 1-8 |
 | Lower buttons | 45-52 | Players 1-8 on or off |
 
-Hold a button longer than 0.6 seconds and it only works while you hold it. The channel is saved with your song. With several orchestras in one song, give each its own channel and custom mode.
+Hold a button longer than 0.6 seconds and it only works while you hold it. The channel is saved with your song. With several orchestras in one song, give each its own channel and custom mode. The main knobs (Alien, Motion and so on) are not on the unit in this mode; you can reach them through your music software, or put a macro on them.
 
 ## Good to know
 
