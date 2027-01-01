@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every check there is for Windows, in Git Bash, about five minutes. "tests/win.sh build" only builds.
+# Every check there is for Windows, in Git Bash, about eleven minutes. "tests/win.sh build" only builds.
 # Its last part opens test windows for three minutes. They lie on top but don't take the focus, apart from a file dialog. Leave the mouse alone meanwhile: one of them opens under it. "tests/win.sh window" runs that part alone.
 cd "$(dirname "$0")/.." || exit 1; O=build/out; B="build/win/Tannhauser Gate Orchestra.vst3"; W() { cygpath -w "$PWD/$1"; }
 same() { node tests/compare.js build/compare/keys "build/compare/$1.bin" "$2" || return 1; r=$(build/compare/run "build/compare/$1.bin"); c=$?; printf '%-18s %s\n' "$2" "$r"; return $c; }
