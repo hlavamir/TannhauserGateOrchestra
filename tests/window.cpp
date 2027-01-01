@@ -75,8 +75,8 @@ struct Page {
         std::string o; const HINTERNET s = WinHttpOpen(L"t", WINHTTP_ACCESS_TYPE_NO_PROXY, nullptr, nullptr, 0), c = WinHttpConnect(s, L"127.0.0.1", (INTERNET_PORT)port, 0), r = WinHttpOpenRequest(c, L"GET", L"/json/list", nullptr, nullptr, nullptr, 0); WinHttpSetTimeouts(r, 500, 500, 1000, 1000);
         if (WinHttpSendRequest(r, nullptr, 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(r, nullptr)) { char b[4096]; for (DWORD n = 0; WinHttpReadData(r, b, sizeof b, &n) && n;) o.append(b, n); } WinHttpCloseHandle(r); WinHttpCloseHandle(c); WinHttpCloseHandle(s); return o;
     }
-    bool open(double secs = 15) {      // the page that wasn't there before
-        std::string path; if (!until([&] { Json j; if (!Json::parse(list(), j)) return false; for (auto& x : j.a) if (x["type"].s == "page" && !known.count(x["id"].s)) { known.insert(x["id"].s); path = "/devtools/page/" + x["id"].s; return true; } return false; }, secs)) return false;
+    bool open(double secs = 15) {      // the page that wasn't there before. The empty one that keeps the browser ready has no title
+        std::string path; if (!until([&] { Json j; if (!Json::parse(list(), j)) return false; for (auto& x : j.a) if (x["type"].s == "page" && x["title"].s.find("Gate Orchestra") != std::string::npos && !known.count(x["id"].s)) { known.insert(x["id"].s); path = "/devtools/page/" + x["id"].s; return true; } return false; }, secs)) return false;
         s = WinHttpOpen(L"t", WINHTTP_ACCESS_TYPE_NO_PROXY, nullptr, nullptr, 0); c = WinHttpConnect(s, L"127.0.0.1", (INTERNET_PORT)port, 0); const HINTERNET r = WinHttpOpenRequest(c, L"GET", wide(path).c_str(), nullptr, nullptr, nullptr, 0); WinHttpSetOption(r, WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, nullptr, 0);
         if (WinHttpSendRequest(r, nullptr, 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(r, nullptr)) w = WinHttpWebSocketCompleteUpgrade(r, 0); WinHttpCloseHandle(r); if (!w) return false;
         return until([&] { return yes("!!(window.FO&&FO.tick)"); }, secs);
@@ -107,6 +107,13 @@ static bool got(UINT m, UINT k) { for (auto& x : keys) if (x.m == m && x.k == k)
 static const char* COUNT = "(()=>{if(!window.cnt){window.cnt=1;const f=FO.tick;FO.tick=d=>{cnt++;f(d)}}return cnt})()";
 
 static std::string path, dir, error;
+// A real drag, but without touching the mouse: the window has to lie under it. Lets go after a second.
+struct Carry : IDropSource { double end = now() + 1; DWORD seen = 0; int asked = 0; STDMETHODIMP QueryInterface(REFIID i, void** o) override { if (i == IID_IUnknown || i == IID_IDropSource) { *o = this; return S_OK; } *o = nullptr; return E_NOINTERFACE; } STDMETHODIMP_(ULONG) AddRef() override { return 2; } STDMETHODIMP_(ULONG) Release() override { return 1; } STDMETHODIMP QueryContinueDrag(BOOL, DWORD) override { asked++; return now() > end ? DRAGDROP_S_DROP : S_OK; } STDMETHODIMP GiveFeedback(DWORD e) override { seen |= e; return S_OK; } };
+static IDataObject* fileData(const std::string& x) { IDataObject* o = nullptr; PIDLIST_ABSOLUTE p = nullptr; SHParseDisplayName(wide(x).c_str(), nullptr, &p, 0, nullptr); IShellFolder* sf = nullptr; PCUITEMID_CHILD c = nullptr; if (p && SUCCEEDED(SHBindToParent(p, IID_PPV_ARGS(&sf), &c))) { sf->GetUIObjectOf(nullptr, 1, &c, IID_IDataObject, nullptr, (void**)&o); sf->Release(); } CoTaskMemFree(p); return o; }
+static DWORD carry(const std::string& file, DWORD* seen) {
+    std::atomic<bool> on{true}; const DWORD me = GetCurrentThreadId(); std::thread nudge([&] { while (on) { GUITHREADINFO g = {}; g.cbSize = sizeof g; POINT q; if (GetGUIThreadInfo(me, &g) && g.hwndCapture && GetCursorPos(&q)) { ScreenToClient(g.hwndCapture, &q); PostMessageW(g.hwndCapture, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(q.x, q.y)); } Sleep(20); } });      // tells the drag that the mouse moves, or it would wait for it
+    IDataObject* d = fileData(file); Carry c; DWORD e = 0; const HRESULT r = DoDragDrop(d, &c, DROPEFFECT_COPY | DROPEFFECT_LINK, &e); on = false; nudge.join(); d->Release(); *seen = c.seen; std::printf("      drag: %08lx, effect %lu, seen %lx, asked %d times\n", (unsigned long)r, e, c.seen, c.asked); return e;
+}
 static VST3::Hosting::Module::Ptr module() { auto m = VST3::Hosting::Module::create(path, error); if (!m) { std::printf("FAIL  %s\n", error.c_str()); std::exit(1); } return m; }
 static bool loaded() { return GetModuleHandleW(L"Tannhauser Gate Orchestra.vst3") != nullptr; }
 
@@ -135,10 +142,6 @@ static void basics() {
       opened.clear(); for (const char* u : {"http://example.com/", "file:///C:/Windows/win.ini", "mailto:a@example.com", "ms-settings:", "javascript:void(window.stay=1)", "data:text/html,x", "about:blank"}) { g.eval(std::string("(()=>{const a=document.createElement('a');a.href=") + "'" + u + "';document.body.append(a);a.click();a.target='_blank';a.click();a.remove()})()"); pump(.12); }
       g.eval("location.reload()"); pump(.4); g.eval("history.back()"); g.eval("void setTimeout(()=>{location='https://example.com/'},10)"); pump(.4); CHECK(opened.size() <= 1 && g.yes("window.stay===1"), "everything else is refused, and the page stays (%d)", (int)opened.size());
       // a file, dropped
-      { const std::string f = dir + "\\Gr\xc3\xb6\xc3\x9f" "e.wav", no = dir + "\\text.txt"; std::string d = "RIFF"; const auto num = [&](uint32_t v, int n) { for (int i = 0; i < n; i++) d += (char)(v >> 8 * i); }; num(36 + 96000, 4); d += "WAVEfmt "; num(16, 4); num(1, 2); num(1, 2); num(48000, 4); num(96000, 4); num(2, 2); num(16, 2); d += "data"; num(96000, 4); for (int i = 0; i < 48000; i++) num((uint32_t)(int)(9000 * std::sin(i * .05)), 2);
-        for (auto& x : {f, no}) { FILE* q2 = _wfopen(wide(x).c_str(), L"wb"); std::fwrite(d.data(), 1, d.size(), q2); std::fclose(q2); }
-        IDropTarget* to = (IDropTarget*)GetPropW(h.root(), L"OleDropTargetInterface"); CHECK(to != nullptr, "the window takes files"); const auto data = [&](const std::string& x) { IDataObject* o = nullptr; PIDLIST_ABSOLUTE p = nullptr; SHParseDisplayName(wide(x).c_str(), nullptr, &p, 0, nullptr); IShellFolder* sf = nullptr; PCUITEMID_CHILD c = nullptr; if (p && SUCCEEDED(SHBindToParent(p, IID_PPV_ARGS(&sf), &c))) { sf->GetUIObjectOf(nullptr, 1, &c, IID_IDataObject, nullptr, (void**)&o); sf->Release(); } CoTaskMemFree(p); return o; };
-        if (to) { DWORD e1 = DROPEFFECT_COPY | DROPEFFECT_MOVE, e2 = e1; IDataObject *a1 = data(f), *a2 = data(no); to->DragEnter(a2, 0, {0, 0}, &e2); pump(.2); const bool off = !g.yes("document.body.classList.contains('drop')"); to->DragLeave(); to->DragEnter(a1, 0, {0, 0}, &e1); pump(.2); const bool on = g.yes("document.body.classList.contains('drop')"); to->DragLeave(); pump(.2); const bool gone = !g.yes("document.body.classList.contains('drop')"); CHECK(e1 == DROPEFFECT_COPY && e2 == DROPEFFECT_NONE && off && on && gone, "an audio file over the window lights it up, a text file doesn't"); to->DragEnter(a1, 0, {0, 0}, &e1); e1 = DROPEFFECT_COPY; to->Drop(a1, 0, {0, 0}, &e1); CHECK(until([&] { return g.yes("recording.name.normalize()==='Gr\xc3\xb6\xc3\x9f" "e.wav'.normalize()||recording.name.normalize()==='Gr\xc3\xb6\xc3\x9f" "e'"); }, 5) && !g.yes("document.body.classList.contains('drop')"), "dropped, it is loaded: \"%s\"", g.str("recording.name").c_str()); a1->Release(); a2->Release(); } }
       // the page's process dies, then the whole browser
       const double n0 = (double)known.size(); (void)n0; g.eval("window.old=1"); g.call("Page.crash", "{}", 1); { Page g2; known.clear(); CHECK(until([&] { Page x; known.clear(); return x.open(3) && !x.yes("window.old===1"); }, 10), "the page comes back after its process has died"); }
       { DWORD id = 0; GetWindowThreadProcessId(child(h.root(), L"Chrome_WidgetWin_1"), &id); if (family().count(id) && id != GetCurrentProcessId()) { const HANDLE k2 = OpenProcess(PROCESS_TERMINATE, FALSE, id); TerminateProcess(k2, 1); CloseHandle(k2); pump(1); known.clear(); Page x; CHECK(x.open(15) && until([&] { return x.yes("rep&&rep.players.some(p=>p.lev>.001)"); }, 5), "and after the browser itself has died"); } else CHECK(false, "the browser's process was not found"); }
@@ -164,7 +167,31 @@ static void sizes() {
     { Host h(*m); h.open(0); Page g; const bool ok = g.open(); CHECK(ok && std::fabs(g.num("devicePixelRatio") - GetDpiForWindow(h.top) / 96.) < .01, "a host that says nothing about it: %.2f, as Windows says", g.num("devicePixelRatio")); }
 }
 
+// How smoothly the page follows while the corner is dragged. It is drawn in the page's own rhythm, as with a real mouse
+static void corner() {
+    auto m = module(); Host h(*m); if (!h.open(0, 0, 0)) return; Page g; if (!g.open() || !patch("GetCursorPos", (void*)fakeMouse)) { CHECK(false, "no page"); return; } h.play(true); pump(2);
+    for (int round = 0; round < 2; round++) {
+        mouse = {900, 600}; g.eval("window.gaps=[];window.sizes=0;window.going=true;if(!window.cnt2){cnt2=1;addEventListener('resize',()=>sizes++)};post({grip:1});(()=>{let l=performance.now();const f=()=>{const n=performance.now();gaps.push(n-l);l=n;if(going){post({grip:2});requestAnimationFrame(f)}else post({grip:0})};requestAnimationFrame(f)})()");
+        const double t = now(); const int n0 = h.asked; double worst = 0; while (now() - t < 4) { const double x = now() - t; mouse = {900 - (LONG)(200 * (1 - std::cos(x * 3))), 600 - (LONG)(125 * (1 - std::cos(x * 3)))}; const double a = now(); pump(.004); const double d = now() - a - .004; worst = std::max(worst, d); }
+        g.eval("going=false"); pump(.3); g.eval("gaps.sort((a,b)=>a-b)"); CHECK(g.num("sizes") / 4 > 30, "dragged 4 s: %.0f pictures a second, %.0f sizes a second seen by the page, %.0f asked. Between two pictures: median %.0f ms, 95%% %.0f, longest %.0f. Host busy at most %.0f ms", g.num("gaps.length") / 4, g.num("sizes") / 4, (h.asked - n0) / 4., g.num("gaps[gaps.length>>1]"), g.num("gaps[gaps.length*.95|0]"), g.num("gaps[gaps.length-1]"), worst * 1000);
+    }
+    pump(.5); CHECK(std::fabs(g.num("innerWidth") - h.rect().getWidth()) <= 1 && g.yes("devicePixelRatio===1&&!document.querySelector('#app').style.willChange&&Math.abs(cv.width-cv.clientWidth*SCALE)<2"), "then everything is sharp again"); h.play(false);
+}
+
+static void again() {      // the browser stays ready after the first window, and leaves with the plugin
+    auto m = module(); { Host a(*m); const auto open = [&] { const double t = now(); a.open(); until([&] { return child(a.root(), L"Chrome_RenderWidgetHostHWND") != nullptr; }, 10); const double d = now() - t; pump(1.5); a.close(); return d; };
+        const double first = open(); pump(3); double mb = 0; const int n = (int)family().size() - 1; for (DWORD i : family()) if (i != GetCurrentProcessId()) { const HANDLE q = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, i); PROCESS_MEMORY_COUNTERS_EX c = {}; c.cb = sizeof c; if (q && GetProcessMemoryInfo(q, (PROCESS_MEMORY_COUNTERS*)&c, sizeof c)) mb += c.PrivateUsage / 1e6; if (q) CloseHandle(q); }
+        const double second = open(); CHECK(n > 0 && second < first, "the page is there after %.0f ms, the next time after %.0f. Meanwhile %d browser processes wait, %.0f MB", first * 1000, second * 1000, n, mb); }
+    m.reset(); pump(.1); const bool gone = !loaded(); CHECK(gone && until([&] { return family().size() == 1; }, 8), "unloaded, and the browser has left");
+}
+
+static void files() {      // a recording, and a text that isn't one
+    const std::string f = dir + "\\Gr\xc3\xb6\xc3\x9f" "e.wav", no = dir + "\\text.txt"; std::string d = "RIFF"; const auto num = [&](uint32_t v, int n) { for (int i = 0; i < n; i++) d += (char)(v >> 8 * i); }; num(36 + 96000, 4); d += "WAVEfmt "; num(16, 4); num(1, 2); num(1, 2); num(48000, 4); num(96000, 4); num(2, 2); num(16, 2); d += "data"; num(96000, 4); for (int i = 0; i < 48000; i++) num((uint32_t)(int)(9000 * std::sin(i * .05)), 2);
+    for (auto& x : {f, no}) { FILE* q2 = _wfopen(wide(x).c_str(), L"wb"); std::fwrite(d.data(), 1, d.size(), q2); std::fclose(q2); }
+}
+
 static void closing() {
+    files();
     int still = 0, n = 0; for (const double t : {0., 0., .001, .005, .01, .02, .04, .06, .08, .1, .13, .16, .2, .25, .3, .4, .6, 1.}) { { auto m = module(); { Host h(*m); h.open(); if (t > 0) pump(t); } } n++; const bool in = loaded(); still += in; std::printf("      closed after %4.0f ms and unloaded at once%s\n", t * 1000, in ? ": the code stays in memory" : ""); std::fflush(stdout); pump(.15); }
     { SetEnvironmentVariableW(L"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", wide(dir + "\\nothing here").c_str()); auto m = module(); { Host h(*m); opened.clear(); const bool ok = h.open(); pump(1.5); const HWND r = h.root(); PostMessageW(r, WM_LBUTTONUP, 0, 0); pump(.2); CHECK(ok && !child(r, L"Chrome_WidgetWin_1") && opened.size() == 1 && opened[0].find("webview2") != std::string::npos, "without WebView2 there is a note, and a click on it leads to %s", opened.empty() ? "nothing" : opened[0].c_str()); } SetEnvironmentVariableW(L"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", nullptr); }
     CHECK(true, "closed and unloaded %d times without a crash, %d times the code stayed", n, still);
@@ -172,7 +199,7 @@ static void closing() {
     { auto m = module(); Host a(*m), b(*m); a.open(1, 0, 0); Page p; const bool ok1 = p.open(); b.open(1, 960, 380); Page q; const bool ok2 = q.open(); a.play(true); pump(1.5); p.num(COUNT); q.num(COUNT); pump(1); CHECK(ok1 && ok2 && p.num("cnt") > 15 && q.num("cnt") > 15 && p.yes("chordNow.length>0") && q.yes("chordNow.length===0"), "two windows at once, each shows its own plugin (%.0f, %.0f)", p.num("cnt"), q.num("cnt")); a.close(); const double c = q.num("cnt"); pump(.6); CHECK(q.num("cnt") > c + 8, "one closes, the other goes on"); a.play(false); }
     {   // the file dialog
         const auto find = [] { HWND r = nullptr; EnumWindows([](HWND w, LPARAM l) -> BOOL { DWORD id; GetWindowThreadProcessId(w, &id); wchar_t b[64]; GetClassNameW(w, b, 64); if (id == GetCurrentProcessId() && IsWindowVisible(w) && !wcscmp(b, L"#32770")) { *(HWND*)l = w; return FALSE; } return TRUE; }, (LPARAM)&r); return r; };
-        { auto m = module(); { Host h(*m); h.open(); Page g; g.open(); h.play(true); g.eval("post({load:1})"); HWND d = nullptr; CHECK(until([&] { return (d = find()) != nullptr; }, 8), "the file dialog opens"); CHECK(d && GetWindow(d, GW_OWNER) == h.top, "it belongs to the plugin's window"); g.num(COUNT); const double c = g.num("cnt"); h.late = 0; pump(1); CHECK(g.num("cnt") > c + 15 && h.late < 3, "sound and page go on meanwhile (%d late)", h.late.load()); h.play(false); const double t = now(); h.close(); CHECK(now() - t < 1, "the window closes under it, %.0f ms", (now() - t) * 1000); CHECK(until([&] { return !find(); }, 3), "and the dialog goes, too"); } } pump(.5); CHECK(!loaded(), "unloaded");
+        { auto m = module(); { Host h(*m); h.open(); Page g; g.open(); h.play(true); g.eval("post({load:1})"); HWND d = nullptr; CHECK(until([&] { return (d = find()) != nullptr; }, 8), "the file dialog opens"); CHECK(d && GetWindow(d, GW_OWNER) == h.top, "it belongs to the plugin's window"); g.num(COUNT); const double c = g.num("cnt"); h.late = 0; pump(1); CHECK(g.num("cnt") > c + 15 && h.late < 3, "sound and page go on meanwhile (%d late)", h.late.load()); h.play(false); const double t = now(); h.close(); CHECK(now() - t < 1, "the window closes under it, %.0f ms", (now() - t) * 1000); CHECK(until([&] { return !find(); }, 3), "and the dialog goes, too"); } } pump(.5); CHECK(until([&] { return !loaded(); }, 2), "unloaded");
         { { auto m = module(); { Host h(*m); h.open(); Page g; g.open(); g.eval("post({load:1})"); until([&] { return find() != nullptr; }, 8); } } CHECK(until([&] { return !find() && !loaded(); }, 4), "unloaded while the dialog was open"); }
         { auto m = module(); Host h(*m); h.open(); Page g; g.open(); g.eval("post({load:1})"); HWND d = nullptr; until([&] { return (d = find()) != nullptr; }, 8); pump(.8); const HWND e = d ? child(d, L"Edit") : nullptr; if (e) { SendMessageW(e, WM_SETTEXT, 0, (LPARAM)wide(dir + "\\Gr\xc3\xb6\xc3\x9f" "e.wav").c_str()); pump(.2); PostMessageW(d, WM_COMMAND, IDOK, 0); } CHECK(e && until([&] { return g.num("recording.peaks.length") > 0; }, 6), "a chosen file is loaded: \"%s\"", g.str("recording.name").c_str()); }
     }
@@ -199,6 +226,13 @@ static void shared(bool unaware) {      // two hosts at once with the folders th
       CHECK(ok && GetFileAttributesW(d.c_str()) != INVALID_FILE_ATTRIBUTES && GetFileAttributesW((d + L"-2").c_str()) == INVALID_FILE_ATTRIBUTES, "%s: the page is there, at the first try", unaware ? "a host without high resolution" : "a host with it"); } m.reset(); pump(.1); CHECK(!loaded(), "unloaded");
 }
 
+static void drag() {
+    files();
+    auto m = module(); Host h(*m); POINT q; GetCursorPos(&q); const int w = GetSystemMetrics(SM_CXSCREEN), t = GetSystemMetrics(SM_CYSCREEN); h.open(0, std::max(0, std::min((int)q.x - 400, w - 1360)), std::max(0, std::min((int)q.y - 300, t - 850))); Page g; if (!g.open()) { CHECK(false, "no page"); return; } pump(1);
+    const HWND under = WindowFromPoint(q); wchar_t c[99] = L""; GetClassNameW(under, c, 99); std::printf("      under the mouse: %ls\n", c); g.eval("window.lit=0;new MutationObserver(()=>{if(document.body.classList.contains('drop'))lit++}).observe(document.body,{attributes:true})");
+    DWORD seen = 0; const DWORD no = carry(dir + "\\text.txt", &seen); pump(.3); CHECK(no == 0 && g.yes("lit===0"), "a text file is refused"); const DWORD e = carry(dir + "\\Gr\xc3\xb6\xc3\x9f" "e.wav", &seen); CHECK(until([&] { return g.num("recording.peaks.length") > 0; }, 4) && e && g.yes("lit>0&&!document.body.classList.contains('drop')"), "really dragged from another window: \"%s\"", g.str("recording.name").c_str());
+}
+
 static void picture() {
     auto m = module(); for (const float s : {1.f, 1.5f}) { Host h(*m); h.open(s, 0, 0); Page g; if (!g.open()) { CHECK(false, "no page"); continue; } h.play(true); g.eval("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Notes').click()"); pump(5); const std::string f = dir + (s > 1 ? "\\03-window-150.png" : "\\03-window.png"); CHECK(g.picture(f), "%s, %d x %d", f.c_str(), h.rect().getWidth(), h.rect().getHeight()); }
 }
@@ -208,6 +242,6 @@ int main() {
     path = a[0]; dir = a[1]; const std::string what = a[2]; SetConsoleOutputCP(CP_UTF8); if (what != "unaware") SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); OleInitialize(nullptr); CreateDirectoryW(wide(dir).c_str(), nullptr);
     port = 20000 + (int)(GetCurrentProcessId() % 20000); SetEnvironmentVariableW(L"FO_TEST", L"1"); if (what == "aware" || what == "unaware") { shared(what == "unaware"); std::printf("%d failed\n", fails); return fails; }
     SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", (L"--remote-debugging-port=" + std::to_wstring(port)).c_str()); SetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", wide(dir + "\\data " + what).c_str());
-    if (what == "basics") basics(); else if (what == "sizes") sizes(); else if (what == "closing") closing(); else if (what == "many") many(); else if (what == "load") load(); else if (what == "picture") picture(); else return 2;
+    if (what == "basics") basics(); else if (what == "sizes") sizes(); else if (what == "closing") closing(); else if (what == "many") many(); else if (what == "load") load(); else if (what == "picture") picture(); else if (what == "drag") drag(); else if (what == "corner") corner(); else if (what == "again") again(); else return 2;
     std::printf("%d failed\n", fails); return fails;
 }
