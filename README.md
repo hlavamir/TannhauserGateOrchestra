@@ -110,6 +110,8 @@ The **LFOs** tab sets their shape and speed, whether they follow the tempo of yo
 
 A **macro** is a knob of your own that can move many others at once, each by its own amount. The **Macros** tab shows all eight and what they move. Click a name to change it; your music software shows that name too. A unipolar macro moves knobs one way from where they stand, a bipolar one both ways, and in its middle it does nothing.
 
+![The Macros tab with the setup Tears in rain](docs/assets/macros.jpg)
+
 ## Controllers and automation
 
 Your music software sees 56 controls, in this order:
