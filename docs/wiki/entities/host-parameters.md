@@ -14,6 +14,7 @@ history:
   - "2026-12-31 15:43 hlavamir"
   - "2026-12-31 16:56 hlavamir"
   - "2027-01-01 19:43 hlavamir"
+  - "2027-01-01 22:16 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -60,7 +61,7 @@ Tried in Live 12 on 2026-12-31: the panel fills by itself with all 48, a Launch 
 
 The eight macros were tried there on 2027-01-01 and work.
 
-A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the same first 16 on its macros, so a controller finds them no matter whether the rack or the plugin in it is selected. Live keeps a list of the parameters in the rack, in its own order. [tools/rack.py](../../../tools/rack.py) puts that list and the macros right, and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some.
+A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the same first 16 on its macros, so a controller finds them no matter whether the rack or the plugin in it is selected. Live keeps a list of the parameters in the rack, in its own order. [tools/rack.py](../../../tools/rack.py) puts that list and the macros right, and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some. Live opens a rack only if it is at least as new as the Live that saved it. This one was saved in 12.2.6, and 12.0 refuses it.
 
 Live saves MIDI mappings with the song only, not with a rack or a device. A template set or a controller that follows the selected device gets around that. For the Launch Control XL 3 there is also a [direct connection](launch-control.md).
 

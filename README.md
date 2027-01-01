@@ -18,7 +18,7 @@ A free VST3 instrument for macOS that turns one sound into an orchestra from the
 
 4. Restart your music software and put the plugin on a MIDI track.
 
-In Ableton Live 12 you can also use the Instrument Rack from the zip, `Tannhauser Gate Orchestra.adg`. It has the main knobs and the level of each player on its 16 macros.
+In Ableton Live 12.2.6 or newer you can also use the Instrument Rack from the zip, `Tannhauser Gate Orchestra.adg`. Older versions of Live can't open it. It has the main knobs and the level of each player on its 16 macros.
 
 It was made for and tried in Ableton Live 12. Other VST3 hosts should work, but nobody has tested them yet.
 
