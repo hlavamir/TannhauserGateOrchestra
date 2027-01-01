@@ -78,6 +78,8 @@ Almost every knob can move by itself. Under the keys are four LFOs, **L1** to **
 
 The **LFOs** tab sets their shape and speed, whether they follow the tempo of your song, and whether they move a knob both ways or only one.
 
+![The LFOs tab, with some knobs modulated](docs/assets/lfos.jpg)
+
 ## Controllers and automation
 
 Your music software sees 48 controls, in this order:
