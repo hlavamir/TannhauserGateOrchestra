@@ -2,7 +2,7 @@
 const fs = require('fs'), U = __dirname + '/../ui/', [kf, out, what] = process.argv.slice(2);
 const M = new Function(fs.readFileSync(U + 'dsp.js', 'utf8') + fs.readFileSync(U + 'presets.js', 'utf8') + ';return {Orchestra,PadSynth,PRESETS,BLOCK}')();
 const mul = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const en = { notes: ['all', 'high', 'low', 'mid', 'wander'], body: ['none', 'string', 'metal', 'glass', 'choir', 'breath'], wanderOrder: ['random', 'up', 'down', 'updown', 'downup', 'converge', 'diverge', 'played'] };
+const en = { notes: ['all', 'high', 'low', 'mid', 'wander', 'bass'], body: ['none', 'string', 'metal', 'glass', 'choir', 'breath'], wanderOrder: ['random', 'up', 'down', 'updown', 'downup', 'converge', 'diverge', 'played'] };
 const keys = fs.readFileSync(kf, 'utf8').trim().split('\n').map(l => l.split(' ')), seed = 7, rE = mul(seed), rT = mul(what.length * 131 + (+what.split(':')[1] || 0));
 const as = (r, f) => { Math.random = r; return f(); }, R = rT, pick = a => a[R() * a.length | 0], ext = () => R() < .35 ? 0 : R() < .5 ? 1 : R();
 const fuzz = what.startsWith('fuzz'); let st = JSON.parse(JSON.stringify(what.startsWith('setup:') ? Object.values(M.PRESETS)[what.slice(6)] : M.PRESETS[fuzz ? 'Broken tape' : what]));

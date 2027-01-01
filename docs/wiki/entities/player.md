@@ -2,7 +2,7 @@
 title: "Player"
 type: entity
 created: 2026-12-28
-modified: 2026-12-31
+modified: 2027-01-01
 schema_version: "1.4.0"
 term: "Player"
 definition: "One of the eight virtual musicians; each makes its own part out of the same sound"
@@ -12,6 +12,7 @@ history:
   - "2026-12-31 14:11 hlavamir"
   - "2026-12-31 14:51 hlavamir"
   - "2026-12-31 16:56 hlavamir"
+  - "2027-01-01 22:39 hlavamir"
 ---
 
 # Player
@@ -35,6 +36,7 @@ On/off, solo and level are in every tab.
 
 - **All notes:** the chord, at most its five highest notes.
 - **Highest, Lowest, Middle:** a single voice, like a section of an orchestra.
+- **Bass:** the lowest note, moved by octaves so that it always lands between E1 and D#2, 41 to 78 Hz. *Lowest* is only as deep as the hands are: with the lowest key at middle C and one octave down, nothing is left below 90 Hz. The Octave setting is added on top, so Bass at +1 gives 82 to 156 Hz.
 - **Wandering:** one note at a time, moving through the chord, see [wandering and patterns](../concepts/wandering-and-patterns.md).
 
 ## Knobs for all players together

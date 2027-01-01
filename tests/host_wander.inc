@@ -45,6 +45,7 @@ static void arpTest(VST3::Hosting::Module::Ptr m) {
     { auto a = play(kLow, 1, 1, .01, .15, 7), b = play(kLow, 1, 1, .01, 8, 7); const double x = rms(*a, 3.75, .05) / rms(*a, 3.2, .05), y = rms(*b, 3.75, .05) / rms(*b, 3.2, .05); CHECK(x < .02 && y > .1, "a short release makes it staccato, a long one not (%.0f and %.0f dB)", 20 * std::log10(x), 20 * std::log10(y)); }
     { auto s = play(kLow, 1, 0, .01, .5, 5); CHECK(rms(*s, 4, 2) < 1e-4, "0%%: only the first one"); }
     { auto s = play(kLow, 1, .5, .01, .3, 2); int n = 0; for (double t = 1; t < 7.9; t += .25) n += rms(*s, t + .05, .05) > .01; CHECK(n > 6 && n < 22, "50%%: %d of 28 steps", n); }
+    { bool deep = true; for (int n = 0; n < 128; n++) { const int k = n + home(n); deep &= k >= 28 && k < 40 && (k - n) % 12 == 0; } auto a = play(kBass, 0, 1, .01, 4, 5), b = play(kLow, 0, 1, .01, 4, 5); double x = 0; for (double t = 2; t < 7; t += .5) x = std::max(x, rms(*a, t, .4)); CHECK(deep && x > .001 && a->out != b->out, "Bass: every note lands between 41 and 78 Hz"); }
     { auto s = play(kLow, 0, 1, .01, 4, 5); double lo = 1e9, hi = 0; for (double t = 2; t < 7.5; t += .02) { const double r = rms(*s, t, .05); lo = std::min(lo, r); hi = std::max(hi, r); } CHECK(hi / lo < 2, "arp off: a held note stays (%.1f dB up and down)", 20 * std::log10(hi / lo)); }
     { auto a = play(kWander, 0, 1, .01, 4, 5), b = play(kWander, 1, 1, .01, 4, 5); CHECK(a->out == b->out, "a wandering player does not care"); }
 }

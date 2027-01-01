@@ -14,13 +14,13 @@ put(out, h);
 if (gen) {
   const { PRESETS, SOUND, ANY, given } = new Function(rd('presets.js') + ';return {PRESETS, SOUND, ANY, given}')(), P = PRESETS['Full orchestra'];
   const src = fs.readFileSync(path.join(__dirname, '../src/params.h'), 'utf8'), keys = n => [...src.split(`Def ${n}[] = {`)[1].split('};')[0].matchAll(/\{"(\w+)"/g)].map(m => m[1]);
-  const en = { notes: ['all', 'high', 'low', 'mid', 'wander'], body: ['none', 'string', 'metal', 'glass', 'choir', 'breath'], wanderOrder: ['random', 'up', 'down', 'updown', 'downup', 'converge', 'diverge', 'played'], source: ['auto', 'midi', 'listen'], sound: ['external', 'synth', 'sampler'], wave: ['saw', 'square', 'tri', 'sine'], wave2: ['saw', 'square', 'tri', 'sine'] }; for (const k of [1, 2, 3, 4]) en[`l${k}Shape`] = ['sine', 'tri', 'square', 'down', 'up', 'noise', 'random'];
+  const en = { notes: ['all', 'high', 'low', 'mid', 'wander', 'bass'], body: ['none', 'string', 'metal', 'glass', 'choir', 'breath'], wanderOrder: ['random', 'up', 'down', 'updown', 'downup', 'converge', 'diverge', 'played'], source: ['auto', 'midi', 'listen'], sound: ['external', 'synth', 'sampler'], wave: ['saw', 'square', 'tri', 'sine'], wave2: ['saw', 'square', 'tri', 'sine'] }; for (const k of [1, 2, 3, 4]) en[`l${k}Shape`] = ['sine', 'tri', 'square', 'down', 'up', 'noise', 'random'];
   const val = (o, k) => { const v = k === 'place' || k === 'bypass' || k === 'source' || k === 'sustain' || k === 'bend' || k === 'wheel' ? 0 : k === 'latch' ? 1 : o[k]; if (v === undefined) throw Error('no factory value for ' + k); return en[k] && typeof v === 'string' ? en[k].indexOf(v) : +v; };
   const MK = keys('MACRO'), PK = keys('PLAYER'), smooth = new Set([...src.matchAll(/\{"(\w+)", "[^"]+", [^,]+, [^,]+, k(?:Lin|Log)/g)].map(m => m[1])), MAIN = ['alien', 'motion', 'swell', 'distance', 'room', 'guard'];
   // A setup that could not be loaded as it is written stops the build
   for (const [n, s] of [...Object.entries(PRESETS), ['Surprise me', given(ANY)]]) {
     const no = why => { throw Error(`Setup "${n}": ${why}`); }, at = {}; if (s.names.length !== 8 || s.names.some(t => !t || t.length > 24)) no('needs eight names of up to 24 characters'); if (s.players && s.players.length !== 8) no('needs eight players');
-    for (const p of s.players || []) for (const k in p) if (!PK.includes(k)) no('unknown knob ' + k);
+    for (const p of s.players || []) for (const k in p) if (!PK.includes(k)) no('unknown knob ' + k); else if (en[k] ? !en[k].includes(p[k]) : !Number.isFinite(+p[k])) no(`${k} has no value`);
     for (const [g, k, , amt] of s.moves) { if (g < 0 ? !MAIN.includes(k) : !PK.includes(k) || !smooth.has(k)) no(`nothing can move ${k} here`); if (!(Math.abs(amt) <= 1)) no('moves ' + k + ' too far'); if ((at[g + k] = (at[g + k] || 0) + 1) > 2) no(`more than two move ${k} of player ${g + 1}`); } }
   const spot = {}, MOVES = P.moves.map(([g, k, s, amt]) => { const ix = g < 0 ? MK.indexOf(k) : MK.length + g * PK.length + PK.indexOf(k), place = spot[ix] = (spot[ix] ?? -1) + 1; return `{${ix},${place},${s},${amt}f}`; });
   put(gen, `// Made by tools/build_ui.js from ui/presets.js. Do not edit.

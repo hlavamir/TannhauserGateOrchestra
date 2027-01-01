@@ -127,7 +127,8 @@ static void basics() {
       CHECK(g.yes("FO.params.length>200&&!!FO.enums&&!document.querySelector('#version').hidden"), "the page knows the parameters, version \"%s\"", g.str("document.querySelector('#version').textContent").c_str());
       h.play(true); pump(1); const double a = g.num(COUNT), t = now(); pump(4); const double rate = (g.num(COUNT) - a) / (now() - t); CHECK(rate > 24 && rate < 36, "%.1f messages a second", rate); CHECK(until([&] { return g.yes("rep&&rep.players.some(p=>p.lev>.001)&&chordNow.length>=3"); }, 3), "the page shows levels and the chord");
       // changes in both directions
-      const double was = g.num("S.macros.size??S.macros.level??0"); (void)was; const int ix = 3; const FUnknownPtr<IEditController> e(h.c.get()); ParamID which = 0; ParameterInfo pi; e->getParameterInfo(ix, pi); e->setParamNormalized(pi.id, .25); CHECK(until([&] { return g.yes("Math.abs(sent[" + std::to_string(ix) + "]-readP(PAR[" + std::to_string(ix) + "]))<1e-6"); }, 2), "a change from the host arrives");
+      const double was = g.num("S.macros.size??S.macros.level??0"); (void)was; const int ix = 3; const FUnknownPtr<IEditController> e(h.c.get()); ParamID which = 0; ParameterInfo pi; e->getParameterInfo(ix + 8, pi);      // the macros come before the main knobs
+       e->setParamNormalized(pi.id, .25); CHECK(until([&] { return g.yes("Math.abs(sent[" + std::to_string(ix) + "]-readP(PAR[" + std::to_string(ix) + "]))<1e-6"); }, 2), "a change from the host arrives");
       g.eval("post({store:1})"); CHECK(until([&] { return g.yes("keptNow!==''"); }, 2), "Store works, and comes back as \"%s\"", g.str("keptNow").c_str());
       // keys. First as the browser passes them to the page, then through its windows
       g.eval("window.ks=[];addEventListener('keydown',e=>ks.push(e.key),true)"); keys.clear();

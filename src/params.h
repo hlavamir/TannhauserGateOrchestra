@@ -40,7 +40,7 @@ inline constexpr Def MACRO[] = {
 static_assert(sizeof MACRO / sizeof(Def) < 100);      // player ids start at 100
 inline constexpr Def PLAYER[] = {
     {"on", "On", 0, 1, kSwitch, uNone}, {"solo", "Solo", 0, 1, kSwitch, uNone}, {"level", "Level", 0, 1, kLin, uPct},
-    {"notes", "Follows", 0, 4, kChoice, uNone}, {"octave", "Octave", -2, 2, kStep, uOct}, {"body", "Resonant body", 0, 5, kChoice, uNone},
+    {"notes", "Follows", 0, 5, kChoice, uNone}, {"octave", "Octave", -2, 2, kStep, uOct}, {"body", "Resonant body", 0, 5, kChoice, uNone},
     {"amount", "Body amount", 0, 1, kLin, uPct}, {"ring", "Ring", .1, 10, kLog, uSec}, {"tone", "Brightness", 0, 1, kLin, uPct},
     {"size", "Grain size", 20, 1000, kLog, uMs}, {"density", "Grain overlap", 1, 8, kLin, uTimes}, {"delay", "Delay", 0, 3, kLin, uSec}, {"spray", "Scatter", 0, 2, kLin, uSec},
     {"reverse", "Reverse", 0, 1, kLin, uPct}, {"feedback", "Feedback", 0, .85, kLin, uPct},
@@ -67,7 +67,7 @@ inline const char* const CH_SOURCE[] = {"Auto", "MIDI", "Listening"};
 inline const char* const CH_SOUND[] = {"External", "Synth", "Sampler"};
 inline const char* const CH_WAVE[] = {"Saw", "Square", "Triangle", "Sine"};
 inline const char* const CH_LFO[] = {"Sine", "Triangle", "Square", "Saw down", "Saw up", "Noise", "Random"};
-inline const char* const CH_NOTES[] = {"All notes", "Highest", "Lowest", "Middle", "Wandering"};
+inline const char* const CH_NOTES[] = {"All notes", "Highest", "Lowest", "Middle", "Wandering", "Bass"};
 inline const char* const CH_BODY[] = {"None", "Giant string", "Bowed metal", "Glass", "Choir", "Breath"};
 
 inline const char* const CH_BEAT[] = {"1/16", "1/8T", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1 bar", "2 bars", "4 bars", "8 bars"};      // T: triplet, D: dotted
@@ -99,9 +99,9 @@ inline double toNorm(const Def& d, double v) {
 // What the host sees, in the order of its list. Live fills a plugin's panel by itself only up to 64 parameters, and controllers
 // go through the list in banks of 8, so it is short and sorted by what belongs together. Everything else stays inside the plugin.
 constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qLevel, qPlace, qWidth, qSolo, qOn};
-constexpr int NHM = sizeof HOST_MACROS / sizeof(int), NPH = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int)), NHOST = NPH + NUSER;      // then three more that only carry the pedal and the two wheels
+constexpr int NHM = NUSER + (int)(sizeof HOST_MACROS / sizeof(int)), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // the user's macros come first. After these there are three more that only carry the pedal and the two wheels
 constexpr int NLIST = NHOST + 3;
-inline int hosted(int k) { return k < NHM ? HOST_MACROS[k] : k >= NPH && k < NHOST ? mUser + k - NPH : k < NPH ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
+inline int hosted(int k) { return k < NUSER ? mUser + k : k < NHM ? HOST_MACROS[k - NUSER] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
 inline bool isHosted(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return true; return false; }
 inline bool isUser(int ix) { return ix >= mUser && ix < mUser + NUSER; }
 inline double userOut(double v, bool both) { return both ? 2 * v - 1 : v; }      // what a macro gives, from its value

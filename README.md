@@ -48,7 +48,7 @@ The picture shows where every player sits, from left to right and from low to hi
 
 ![The Notes tab](docs/assets/notes.jpg)
 
-The tabs on the left set each player's notes, timing, character, grains, filter and space. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself.
+The tabs on the left set each player's notes, timing, character, grains, filter and space. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself. **Bass** is the lowest note too, moved by octaves until it is really deep (41 to 78 Hz), no matter where on the keyboard you play.
 
 A wandering player works like an arpeggiator. **Pattern** sets the order: Random, Up, Down, Up Down, Down Up, Converge (from the outer notes inwards), Diverge (from the middle outwards) or Played (as you pressed the keys). Switch **Sync** on to move exactly on the beat, and set **Chance** to 100% to take every step.
 
@@ -72,18 +72,18 @@ The knobs beside the picture change all players together:
 
 ## Setups
 
-Sixteen complete orchestras to start from, each with eight [macros](#modulation) made for it:
+Sixteen complete orchestras to start from, each with eight [macros](#modulation) made for it. Under every one lies a slow, deep drone, usually player 1:
 
 | Classical | |
 |---|---|
-| Full orchestra | Low strings and choir, glass and high strings on top. What a new plugin starts with |
+| Full orchestra | A bowed drone and growling brass below, choir, glass and high strings on top. What a new plugin starts with |
 | String section | Basses to violins, seated as on a stage |
-| String quartet | Four players close to you, with more of them behind the macros |
+| String quartet | Four players close to you over a low drone, with more of them behind the macros |
 | Slow brass | Dark swells that open slowly |
 | Woodwinds | Reeds and flutes, one of them wandering |
 | Cathedral choir | Voices in a very long room, and an organ on request |
 | Pizzicato | Short plucks in time with your song |
-| Harp and celesta | Running arpeggios over soft strings |
+| Harp and celesta | Running arpeggios over soft strings and a deep drone |
 
 | Experimental | |
 |---|---|
@@ -93,7 +93,7 @@ Sixteen complete orchestras to start from, each with eight [macros](#modulation)
 | Event horizon | Deep drones that fall into a huge room |
 | Solar wind | Gusts of resonant noise that cross the picture |
 | Lost satellite | Blips, radio voices and static over a low hum |
-| Pulsar | Pulses in several rhythms at once |
+| Pulsar | Deep pulses in several rhythms at once |
 | Tears in rain | Glass and metal drops over a dark pad |
 
 A setup leaves the sound source, Volume and Dry/Wet as they are, so you can go through them with your own sound.
@@ -118,13 +118,13 @@ Your music software sees 56 controls, in this order:
 
 | Controls | Does |
 |---|---|
-| 1-8 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
-| 9-16 | Level of players 1-8 |
-| 17-24 | Up/Down of players 1-8: shifts the high-pass and low-pass together, so the player sounds darker or brighter |
-| 25-32 | Stereo width of players 1-8 |
-| 33-40 | Solo players 1-8 |
-| 41-48 | Players 1-8 on or off |
-| 49-56 | Your macros, under the names you gave them |
+| 1-8 | Your macros, under the names you gave them |
+| 9-16 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
+| 17-24 | Level of players 1-8 |
+| 25-32 | Up/Down of players 1-8: shifts the high-pass and low-pass together, so the player sounds darker or brighter |
+| 33-40 | Stereo width of players 1-8 |
+| 41-48 | Solo players 1-8 |
+| 49-56 | Players 1-8 on or off |
 
 Automate them, or map any controller to them in your music software. In Ableton Live they appear in the device by themselves, and controllers that follow the selected device reach them without any mapping. All other settings are changed in the plugin window and saved with your song.
 
