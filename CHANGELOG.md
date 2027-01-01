@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.3 (2027-01-01)
+
+- Eight macros, M1 to M8: knobs of your own that move many others at once, each by its own amount. Drag one from the row under the keys onto a knob. The new tab Macros shows what each one moves; there you can also name them and choose whether they move knobs one way or both. Your music software sees all eight under these names. The labels in the row under the keys are calmer, with the modulation wheel first.
+
 ## 1.9.2 (2026-12-31)
 
 - The messages in the footer row moved to the left, right after the Launch Control options, and are shorter. L1 to L4 and M stay in their place beside them.
