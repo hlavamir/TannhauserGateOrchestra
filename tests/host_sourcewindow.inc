@@ -77,5 +77,7 @@ static int pictures(VST3::Hosting::Module::Ptr m, NSString* prefix) {
     live(1); live(7, {{0, 45, true}, {0, 52, true}, {0, 59, true}, {0, 60, true}, {0, 64, true}}); shot(@"source"); js(@"tab='Notes';buildAll()"); live(.6); shot(@"notes");
     js(@"$('#preset').value='Glass choir';$('#preset').onchange({target:$('#preset')});tab='Character';buildAll()"); live(6); shot(@"character"); js(@"tab=\'Timing\';buildAll()"); live(.6); shot(@"timing"); 
     js(@"tab='Sound source';S.macros.sound='sampler';buildAll()"); live(3, {{0, 45, false}, {0, 52, false}, {0, 59, false}, {0, 60, false}, {0, 64, false}, {0, 48, true}, {0, 55, true}, {0, 64, true}}); shot(@"sampler");
-    js(@"S.macros.sound='external';buildAll()"); live(3, {{0, 48, false}, {0, 55, false}, {0, 64, false}, {0, 49, true}, {0, 52, true}, {0, 56, true}, {0, 59, true}, {0, 63, true}, {0, 66, true}}); shot(@"external"); v->removed(); v = nullptr; [w close]; return 0;
+    js(@"S.macros.sound='external';buildAll()"); live(3, {{0, 48, false}, {0, 55, false}, {0, 64, false}, {0, 49, true}, {0, 52, true}, {0, 56, true}, {0, 59, true}, {0, 63, true}, {0, 66, true}}); shot(@"external");
+    js(@"$('#preset').value='Full orchestra';$('#preset').onchange({target:$('#preset')});S.macros.sound='synth';tab='LFOs';buildAll();changed()"); live(1); live(1, {{0, 49, false}, {0, 52, false}, {0, 56, false}, {0, 59, false}, {0, 63, false}, {0, 66, false}, {0, 41, true}, {0, 48, true}, {0, 55, true}, {0, 56, true}, {0, 60, true}});
+    js(@"for(const [k,s,a] of [['alien',0,.3],['swell',2,.2],['distance',1,.3],['distance',4,.2],['room',1,.25],['mix',3,-.15]])drop({ix:MODIX.get('-1.'+k),place:-1},s,a);choose(null)"); live(7.3); shot(@"lfos"); v->removed(); v = nullptr; [w close]; return 0;
 }
