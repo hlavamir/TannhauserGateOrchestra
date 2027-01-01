@@ -37,16 +37,41 @@ bool ours(UINT k) { switch (k) { case VK_LEFT: case VK_RIGHT: case VK_UP: case V
 // Runs before the page. The browser reports shortcuts and the like by itself (AcceleratorKeyPressed), but not letters and space, which must still start Live
 constexpr const char* FIRST = R"((()=>{const ours=/^(Arrow|Page|Tab$|Enter$|Escape$|Backspace$|Delete$)/;for(const t of['keydown','keyup'])addEventListener(t,e=>{if(ours.test(e.key)||e.target.tagName==='INPUT')return;e.preventDefault();e.stopImmediatePropagation();)"
     R"(chrome.webview.postMessage({key:[+(t==='keydown'),e.keyCode,e.key.length===1?e.key.charCodeAt(0):0,+(e.location===3),+e.repeat]})},true)})();)"
+    // Audio files dropped on the window, from Explorer or from Live's browser. Only the browser's own window is asked about them, and only the page can pass them on. What has no type here is looked at by its name later
+    R"((()=>{const lit=on=>document.body.classList.toggle('drop',on),ok=e=>e.dataTransfer.effectAllowed!=='move'&&[...e.dataTransfer.items].some(i=>i.kind==='file'&&(!i.type||/^audio|mp4$/.test(i.type)));)"
+    R"(for(const t of['dragenter','dragover'])addEventListener(t,e=>{const o=ok(e);e.preventDefault();e.dataTransfer.dropEffect=!o?'none':/^link/.test(e.dataTransfer.effectAllowed)?'link':'copy';lit(o)});)"
+    R"(addEventListener('dragleave',e=>{if(!e.relatedTarget)lit(false)});addEventListener('drop',e=>{e.preventDefault();lit(false);if(e.dataTransfer.files.length)chrome.webview.postMessageWithAdditionalObjects({files:1},e.dataTransfer.files)})})();)"
+    // While the size changes, the finished pictures are only stretched. Drawn anew for every size, the page can't keep up with the mouse. Once the size rests, or the corner is let go, everything becomes sharp again.
+    // For the page this looks as if the screen changed its resolution the other way round. If it really has changed, nothing is held, and neither for a single new size
+    R"((()=>{const real=Object.getOwnPropertyDescriptor(window,'devicePixelRatio'),now=()=>real.get.call(window);let at=now(),on=false,held=false,timer=0,last=-1e9;const app=()=>document.querySelector('#app'),)"
+    R"(rest=ms=>{clearTimeout(timer);timer=setTimeout(()=>{if(!on||held)return;on=false;Object.defineProperty(window,'devicePixelRatio',real);app().style.willChange='';fit()},ms)};)"
+    R"(addEventListener('resize',()=>{const d=now();if(d!==at){at=d;held=false;rest(0);return}const t=performance.now(),more=held||t-last<250;last=t;if(!on&&!more||!app()||typeof SCALE!=='number')return;)"
+    R"(if(!on){on=true;const k=d*SCALE;Object.defineProperty(window,'devicePixelRatio',{configurable:true,enumerable:true,get:()=>k/SCALE});app().style.willChange='transform'}rest(250)});)"
+    R"(addEventListener('pointerdown',e=>{held=e.target.id==='grip'},true);for(const t of['pointerup','pointercancel'])addEventListener(t,()=>{if(held){held=false;rest(60)}},true)})();)"
     // The browser doesn't notice when the window is covered, and would go on drawing. So we tell the page when its pictures have to wait
     R"((()=>{const next=requestAnimationFrame.bind(window);let wait=null;window.requestAnimationFrame=f=>wait?wait.push(f):next(f);window.FO.rest=on=>{const w=wait;wait=on?wait||[]:null;if(!on&&w)w.forEach(next)}})();)";
 
 // Everything the browser may still call after the window has gone holds one of these. It knows whether there is still a view.
 std::atomic<int> links{0};
 struct Tie { View* view; bool ole; explicit Tie(View* v) : view(v), ole(SUCCEEDED(OleInitialize(nullptr))) { links++; } ~Tie() { if (ole) OleUninitialize(); links--; } };
-// If one is left when the host unloads us, our code has to stay in memory.
-ModuleTerminator atEnd([] { HMODULE h; if (links) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)&self, &h); });
 
 struct Dpi { DPI_AWARENESS_CONTEXT old; explicit Dpi(HWND w) : old(SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(w))) {} ~Dpi() { if (old) SetThreadDpiAwarenessContext(old); } };      // so that all coordinates are counted like those of this window
+
+// Most of the time a window takes to open goes into starting the browser. An empty page that nobody sees keeps it running once a window was open, and for ten minutes after the last one was closed.
+struct Warm { std::shared_ptr<Tie> tie = std::make_shared<Tie>(nullptr); std::wstring dir; HWND in = nullptr; ComPtr<ICoreWebView2Controller> ctl; DWORD thread = GetCurrentThreadId(); };
+std::shared_ptr<Warm> warm; int views = 0;      // both only used by the thread of the windows
+void cool() { if (!warm || warm->thread != GetCurrentThreadId()) return; const auto w = std::move(warm); warm.reset(); if (w->ctl) w->ctl->Close(); w->ctl.Reset(); if (w->in) DestroyWindow(w->in); }
+void keepWarm(ICoreWebView2Environment* e, const std::wstring& dir, HWND like) {
+    if (!e || (warm && (warm->dir == dir || warm->thread != GetCurrentThreadId()))) return;
+    cool(); const Dpi same(like); const auto w = std::make_shared<Warm>(); w->dir = dir; w->in = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, self(), nullptr); if (!w->in) return;
+    warm = w; const auto ready = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([k = std::weak_ptr<Warm>(w), t = w->tie](HRESULT, ICoreWebView2Controller* c) -> HRESULT { if (!c) return S_OK; if (const auto q = k.lock(); q && q == warm) { q->ctl = c; c->put_IsVisible(FALSE); } else c->Close(); return S_OK; });
+    ComPtr<ICoreWebView2Environment10> e10; ComPtr<ICoreWebView2ControllerOptions> o; if (SUCCEEDED(e->QueryInterface(IID_PPV_ARGS(&e10))) && SUCCEEDED(e10->CreateCoreWebView2ControllerOptions(&o))) { o->put_IsInPrivateModeEnabled(TRUE); e10->CreateCoreWebView2ControllerWithOptions(w->in, o.Get(), ready.Get()); }
+}
+void viewOpens() { if (!views++ && warm) KillTimer(warm->in, 1); }
+void viewCloses() { if (!--views && warm) SetTimer(warm->in, 1, 600000, [](HWND w, UINT, UINT_PTR i, DWORD) { KillTimer(w, i); cool(); }); }
+
+// If one is left when the host unloads us, our code has to stay in memory.
+ModuleTerminator atEnd([] { cool(); HMODULE h; if (links) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)&self, &h); });
 
 // Choosing a file happens on a thread of its own: the host goes on as usual and may even close the window meanwhile. The thread keeps our code in memory.
 struct Asking { std::atomic<bool> closed{false}, done{false}; std::wstring folder, path; HWND owner = nullptr, tell = nullptr; };
@@ -90,7 +115,7 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
         WNDCLASSW c = {}; c.lpfnWndProc = proc; c.hInstance = self(); c.lpszClassName = NAME; c.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW); RegisterClassW(&c);
         root = CreateWindowExW(0, NAME, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, rect.getWidth(), rect.getHeight(), in, nullptr, c.hInstance, this);
         if (!root) { link.reset(); return kResultFalse; }
-        ComPtr<Files> d = Make<Files>(link); RegisterDragDrop(root, d.Get()); SetTimer(root, TICK, 30, nullptr);
+        viewOpens(); since = GetTickCount64(); hint = false; SetTimer(root, TICK, 30, nullptr);
         PostMessageW(root, RESCALE, 0, 0); start(); return EditorView::attached(parent, type);
     }
     tresult PLUGIN_API removed() SMTG_OVERRIDE { close(); return EditorView::removed(); }
@@ -107,11 +132,11 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
         dir += L"\\Tannhauser Gate Orchestra"; CreateDirectoryW(dir.c_str(), nullptr); dir += L"\\Window"; CreateDirectoryW(dir.c_str(), nullptr);
         // Hosts can only share a browser if they treat high resolutions alike, so each kind of host has a folder of its own: 0, 1 or 2. The second number is for when something is wrong with a folder
         dir += L"\\" + std::to_wstring((int)GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(root))); if (tries) dir += L"-" + std::to_wstring(tries + 1);
-        const HRESULT r = link->ole ? CreateCoreWebView2EnvironmentWithOptions(nullptr, dir.c_str(), nullptr, done<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([](View* v, HRESULT q, ICoreWebView2Environment* e) { if (FAILED(q) || !e) v->failed(q); else v->control(e); }).Get()) : E_FAIL;
+        folder = dir; const HRESULT r = link->ole ? CreateCoreWebView2EnvironmentWithOptions(nullptr, dir.c_str(), nullptr, done<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([](View* v, HRESULT q, ICoreWebView2Environment* e) { if (FAILED(q) || !e) v->failed(q); else v->control(e); }).Get()) : E_FAIL;
         if (FAILED(r)) failed(r);
     }
     void control(ICoreWebView2Environment* e) {
-        const Dpi same(root); const auto ready = done<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([](View* v, HRESULT q, ICoreWebView2Controller* c) { if (FAILED(q) || !c) v->failed(q); else v->begin(c); });
+        env = e; const Dpi same(root); const auto ready = done<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([](View* v, HRESULT q, ICoreWebView2Controller* c) { if (FAILED(q) || !c) v->failed(q); else v->begin(c); });
         HRESULT r = E_NOINTERFACE; ComPtr<ICoreWebView2Environment10> e10; ComPtr<ICoreWebView2ControllerOptions> o; ComPtr<ICoreWebView2ControllerOptions3> o3;
         if (SUCCEEDED(ComPtr<ICoreWebView2Environment>(e).As(&e10)) && SUCCEEDED(e10->CreateCoreWebView2ControllerOptions(&o))) { o->put_IsInPrivateModeEnabled(TRUE); if (SUCCEEDED(o.As(&o3))) o3->put_DefaultBackgroundColor({255, 12, 12, 13}); r = e10->CreateCoreWebView2ControllerWithOptions(root, o.Get(), ready.Get()); }
         if (r == E_NOINTERFACE) r = e->CreateCoreWebView2Controller(root, ready.Get());
@@ -126,14 +151,13 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
         ctl = c; if (FAILED(ctl->get_CoreWebView2(&web)) || !web) { failed(E_FAIL); return; }
         ctl->put_IsVisible(FALSE); awake = false; ComPtr<ICoreWebView2Controller2> c2; if (SUCCEEDED(ctl.As(&c2))) c2->put_DefaultBackgroundColor({255, 12, 12, 13});      // no white flash while it loads
         ComPtr<ICoreWebView2Controller3> c3; if (SUCCEEDED(ctl.As(&c3))) { c3->put_BoundsMode(COREWEBVIEW2_BOUNDS_MODE_USE_RAW_PIXELS); c3->put_ShouldDetectMonitorScaleChanges(FALSE); }
-        ComPtr<ICoreWebView2Controller4> c4; if (SUCCEEDED(ctl.As(&c4))) c4->put_AllowExternalDrop(FALSE);      // files go to our own drop target
         place(); tame(); EventRegistrationToken t;
         ctl->add_AcceleratorKeyPressed(then<ICoreWebView2AcceleratorKeyPressedEventHandler>([](View* v, ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs* a) {
             UINT k = 0; INT l = 0; COREWEBVIEW2_KEY_EVENT_KIND e; if (FAILED(a->get_VirtualKey(&k)) || ours(k) || FAILED(a->get_KeyEventKind(&e))) return;
             if (v->typing && e < 2) return;      // in the name of a macro: copy, paste and the like are for the text
             a->put_Handled(TRUE); a->get_KeyEventLParam(&l); static const UINT KIND[] = {WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP}; v->toHost(KIND[e & 3], k, l); }).Get(), &t);
         ctl->add_MoveFocusRequested(then<ICoreWebView2MoveFocusRequestedEventHandler>([](View* v, ICoreWebView2Controller* q, ICoreWebView2MoveFocusRequestedEventArgs* a) { COREWEBVIEW2_MOVE_FOCUS_REASON r; if (SUCCEEDED(a->get_Reason(&r))) { a->put_Handled(TRUE); q->MoveFocus(r); } }).Get(), &t);      // tab goes round in the page
-        web->add_WebMessageReceived(then<ICoreWebView2WebMessageReceivedEventHandler>([](View* v, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* a) { v->posted(narrow(text(&ICoreWebView2WebMessageReceivedEventArgs::get_WebMessageAsJson, a).c_str())); }).Get(), &t);
+        web->add_WebMessageReceived(then<ICoreWebView2WebMessageReceivedEventHandler>([](View* v, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* a) { const std::string m = narrow(text(&ICoreWebView2WebMessageReceivedEventArgs::get_WebMessageAsJson, a).c_str()); if (m == "{\"files\":1}") v->dropped(a); else v->posted(m); }).Get(), &t);
         // The page never leaves. A clicked link opens in the user's browser
         web->add_NavigationStarting(then<ICoreWebView2NavigationStartingEventHandler>([](View* v, ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* a) {
             if (v->mine) { v->mine = false; return; } a->put_Cancel(TRUE); BOOL by = FALSE; LPWSTR u = nullptr; a->get_IsUserInitiated(&by); if (by && SUCCEEDED(a->get_Uri(&u))) v->outside(u); CoTaskMemFree(u); }).Get(), &t);
@@ -163,13 +187,14 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
         if (h.empty()) h = "<body style='background:#0c0c0d;color:#ddd;font:14px sans-serif;padding:40px'>The interface file is missing. Install Tannh&auml;user Gate Orchestra again.</body>";
         mine = true; if (FAILED(web->NavigateToString(wide(h).c_str()))) mine = false;
     }
-    void loaded() { fresh(); alive = seen = true; busy = 0; looks = 0; show(); }
-    void again() { if (!root) return; if (dead || !web) { drop(); dead = false; start(); } else load(); }
-    void drop() { alive = false; if (ctl) ctl->Close(); web.Reset(); ctl.Reset(); }
+    void loaded() { fresh(); alive = seen = true; busy = 0; looks = 0; show(); keepWarm(env.Get(), folder, root); }
+    void again() { if (!root) return; if (dead || !web) { if (dead) cool(); drop(); dead = false; start(); } else load(); }
+    void drop() { alive = false; if (ctl) ctl->Close(); web.Reset(); ctl.Reset(); env.Reset(); }
     void run(const std::string& script) { busy++; if (FAILED(web->ExecuteScript(wide(script).c_str(), done<ICoreWebView2ExecuteScriptCompletedHandler>([](View* v, HRESULT, LPCWSTR) { if (v->busy) v->busy--; }).Get()))) busy = 0; }
 
     // ---- about 30 times a second ----
     void show() {
+        if (!alive && !hint && note.empty() && GetTickCount64() - since > 400) { hint = true; InvalidateRect(root, nullptr, TRUE); }
         if (!web || !alive) return;
         const HWND top = GetAncestor(root, GA_ROOT); DWORD away = 0; DwmGetWindowAttribute(top, DWMWA_CLOAKED, &away, sizeof away); const bool on = IsWindowVisible(root) && !IsIconic(top) && !away;
         if (on != awake) { ctl->put_IsVisible(on); awake = on; looks = 0; }      // sends the page to sleep
@@ -208,23 +233,11 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
         asking = std::make_shared<Asking>(); asking->folder = wide(plug->recording().path); asking->folder.resize(std::min(asking->folder.size(), asking->folder.find_last_of(L'\\'))); if (asking->folder.find(L'\\') == std::wstring::npos) asking->folder.clear();
         asking->owner = GetAncestor(root, GA_ROOT); asking->tell = root; std::thread(choosing, asking).detach();
     }
+    void dropped(ICoreWebView2WebMessageReceivedEventArgs* a) {      // takes the first audio file
+        ComPtr<ICoreWebView2WebMessageReceivedEventArgs2> a2; ComPtr<ICoreWebView2ObjectCollectionView> all; UINT32 n = 0; if (FAILED(a->QueryInterface(IID_PPV_ARGS(&a2))) || FAILED(a2->get_AdditionalObjects(&all)) || !all) return;
+        all->get_Count(&n); for (UINT32 i = 0; i < n; i++) { ComPtr<IUnknown> u; ComPtr<ICoreWebView2File> f; LPWSTR p = nullptr; if (FAILED(all->GetValueAtIndex(i, &u)) || !u || FAILED(u.As(&f)) || FAILED(f->get_Path(&p)) || !p) continue; const std::wstring w = p; CoTaskMemFree(p); if (isAudio(w)) { take(narrow(w.c_str())); return; } }
+    }
     void chosen() { if (asking && asking->done) { const std::string p = narrow(asking->path.c_str()); asking.reset(); if (!p.empty()) take(p); } }
-
-    struct Files : RuntimeClass<RuntimeClassFlags<ClassicCom>, IDropTarget> {      // audio files, from Explorer or from Live's browser
-        explicit Files(std::shared_ptr<Tie> l) : link(std::move(l)) {}
-        static std::wstring audioIn(IDataObject* d) {
-            FORMATETC f = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL}; STGMEDIUM m = {}; std::wstring found; if (!d || FAILED(d->GetData(&f, &m))) return found;
-            const HDROP h = (HDROP)m.hGlobal; for (UINT i = 0, n = DragQueryFileW(h, 0xffffffff, nullptr, 0); i < n && found.empty(); i++) { std::wstring p(DragQueryFileW(h, i, nullptr, 0) + 1u, 0); p.resize(DragQueryFileW(h, i, p.data(), (UINT)p.size())); if (isAudio(p)) found = p; }
-            ReleaseStgMedium(&m); return found;
-        }
-        void mark(bool on) { if (link->view && link->view->alive) link->view->run(std::string("document.body.classList.toggle('drop',") + (on ? "true" : "false") + ");0"); }
-        DWORD kind(DWORD can) const { return !ok ? DROPEFFECT_NONE : can & DROPEFFECT_COPY ? DROPEFFECT_COPY : can & DROPEFFECT_LINK; }
-        STDMETHODIMP DragEnter(IDataObject* d, DWORD, POINTL, DWORD* e) override { ok = !audioIn(d).empty(); *e = kind(*e); mark(ok); return S_OK; }
-        STDMETHODIMP DragOver(DWORD, POINTL, DWORD* e) override { *e = kind(*e); return S_OK; }
-        STDMETHODIMP DragLeave() override { mark(false); return S_OK; }
-        STDMETHODIMP Drop(IDataObject* d, DWORD, POINTL, DWORD* e) override { mark(false); const std::wstring p = audioIn(d); *e = kind(*e); if (IPtr<View> v = link->view) if (!p.empty()) v->take(narrow(p.c_str())); return S_OK; }
-        std::shared_ptr<Tie> link; bool ok = false;
-    };
 
     // ---- size ----
     ViewRect pixels(int w) const { return ViewRect(0, 0, (int32)std::lround(w * scale), (int32)std::lround(heightFor(w) * scale)); }
@@ -266,8 +279,8 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
             case WM_LBUTTONUP: if (click) { url = RUNTIME; open(); } return 0;
             case WM_ERASEBKGND: { RECT r; GetClientRect(w, &r); const HBRUSH h = CreateSolidBrush(DARK); FillRect((HDC)a, &r, h); DeleteObject(h); return 1; }
             case WM_PAINT: {
-                PAINTSTRUCT p; const HDC d = BeginPaint(w, &p); if (!note.empty()) { RECT r, n; GetClientRect(w, &r); n = r; const HFONT f = CreateFontW(-(int)std::lround(15 * scale), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI"); const HGDIOBJ o = SelectObject(d, f); SetBkMode(d, TRANSPARENT); SetTextColor(d, RGB(221, 221, 221));
-                    DrawTextW(d, note.c_str(), -1, &n, DT_CENTER | DT_WORDBREAK | DT_CALCRECT); const int h = n.bottom; n = r; n.top = (r.bottom - h) / 2; DrawTextW(d, note.c_str(), -1, &n, DT_CENTER | DT_WORDBREAK); SelectObject(d, o); DeleteObject(f); }
+                PAINTSTRUCT p; const HDC d = BeginPaint(w, &p); if (const std::wstring say = !note.empty() ? note : hint && !alive ? L"Opening \x2026" : L""; !say.empty()) { RECT r, n; GetClientRect(w, &r); n = r; const HFONT f = CreateFontW(-(int)std::lround(15 * scale), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI"); const HGDIOBJ o = SelectObject(d, f); SetBkMode(d, TRANSPARENT); SetTextColor(d, note.empty() ? RGB(110, 110, 112) : RGB(221, 221, 221));
+                    DrawTextW(d, say.c_str(), -1, &n, DT_CENTER | DT_WORDBREAK | DT_CALCRECT); const int h = n.bottom; n = r; n.top = (r.bottom - h) / 2; DrawTextW(d, say.c_str(), -1, &n, DT_CENTER | DT_WORDBREAK); SelectObject(d, o); DeleteObject(f); }
                 EndPaint(w, &p); return 0; }
             case WM_DESTROY: close(false); break;      // the host has destroyed its window without telling us first
         }
@@ -275,15 +288,15 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
     }
     void close(bool destroy = true) {
         if (!root) return;
-        plug->touch(false); const HWND w = root; root = nullptr; link->view = nullptr; SetWindowLongPtrW(w, GWLP_USERDATA, 0); KillTimer(w, TICK); KillTimer(w, AGAIN); RevokeDragDrop(w);
+        viewCloses(); plug->touch(false); const HWND w = root; root = nullptr; link->view = nullptr; SetWindowLongPtrW(w, GWLP_USERDATA, 0); KillTimer(w, TICK); KillTimer(w, AGAIN);
         if (asking) asking->closed = true;
         asking.reset(); drop(); gripping = mine = awake = dead = click = false; busy = 0; if (destroy) DestroyWindow(w);
         UnregisterClassW(NAME, self()); link.reset();      // the class: fails while another window of the kind is there, which then does it
     }
 
-    HWND root = nullptr; std::shared_ptr<Tie> link; ComPtr<ICoreWebView2Controller> ctl; ComPtr<ICoreWebView2> web; std::shared_ptr<Asking> asking; std::wstring note, url;
+    HWND root = nullptr; std::shared_ptr<Tie> link; ComPtr<ICoreWebView2Controller> ctl; ComPtr<ICoreWebView2> web; ComPtr<ICoreWebView2Environment> env; std::shared_ptr<Asking> asking; std::wstring note, url, folder; ULONGLONG since = 0;
     double scale = 1, fromW = 0; int pts = UI_W, busy = 0, tries = 0, deaths = 0; unsigned looks = 0; POINT from = {}, at = {};      // pts: the width now, in points
-    bool told = false, mine = false, alive = false, awake = false, seen = false, dead = false, click = false, gripping = false;      // told: the host has said the scale. mine: this navigation is ours. alive: the page is there. awake: it can draw
+    bool told = false, mine = false, alive = false, awake = false, seen = false, dead = false, click = false, gripping = false, hint = false;      // told: the host has said the scale. mine: this navigation is ours. alive: the page is there. awake: it can draw
 };
 
 IPlugView* makeView(Plugin* p) { return new View(p); }

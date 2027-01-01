@@ -32,7 +32,7 @@ The plugin is then in `build/win/Tannhauser Gate Orchestra.vst3`.
 | `tests/compare.sh` | Checks that the C++ engine gives the same samples as `ui/dsp.js` |
 | `tests/clicks.sh` | Searches every setup for clicks (part of `run.sh`) |
 | `tests/fluid.sh` | Checks in every setup that chord changes, short gaps and returning notes stay fluid (part of `run.sh`) |
-| `tests/win.sh` | Everything there is for Windows, about five minutes: builds, validator, the shared tests of `plainhost`, clicks, LFO shapes, reading recordings, several plugins and threads, the comparison with `ui/dsp.js`, chord changes, speed, and the window. For the window alone, which opens test windows for two minutes: `tests/win.sh window`. For pictures of it, in `build/window`: `tests/win.sh picture` |
+| `tests/win.sh` | Everything there is for Windows, about seven minutes: builds, validator, the shared tests of `plainhost`, clicks, LFO shapes, reading recordings, several plugins and threads, the comparison with `ui/dsp.js`, chord changes, speed, and the window. For the window alone, which opens test windows for three minutes: `tests/win.sh window`. Leave the mouse alone meanwhile. For pictures of it, in `build/window`: `tests/win.sh picture` |
 | `tools/pack_win.sh` | On Windows: runs `tests/win.sh`, makes the zip for the download in `build/release` and checks the plugin inside it. Publishes nothing |
 | `tests/speed.sh` | Shows what needs the processor: engine, page and drawing (the engine part is in `run.sh`) |
 | `ninja -C <build folder> plainhost` | Builds the tests that need no window as plain C++, for macOS and Windows. Then `plainhost <test> <plugin>` with `automation`, `wander`, `source`, `mod`, `bend`, or `render` and a number from 1 to 5 |

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Every check there is for Windows, in Git Bash, about five minutes. "tests/win.sh build" only builds.
-# Its last part opens test windows for two minutes. They lie on top but don't take the focus, apart from a file dialog. "tests/win.sh window" runs that part alone.
+# Its last part opens test windows for three minutes. They lie on top but don't take the focus, apart from a file dialog. Leave the mouse alone meanwhile: one of them opens under it. "tests/win.sh window" runs that part alone.
 cd "$(dirname "$0")/.." || exit 1; O=build/out; B="build/win/Tannhauser Gate Orchestra.vst3"; W() { cygpath -w "$PWD/$1"; }
 same() { node tests/compare.js build/compare/keys "build/compare/$1.bin" "$2" || return 1; r=$(build/compare/run "build/compare/$1.bin"); c=$?; printf '%-18s %s\n' "$2" "$r"; return $c; }
 case "$1" in      # one check, called from below
@@ -12,7 +12,7 @@ case "$1" in      # one check, called from below
   lfo|clicks) CXX="clang-cl --driver-mode=g++ -D_USE_MATH_DEFINES -DNOMINMAX -D_CRT_SECURE_NO_WARNINGS" exec sh "tests/$1.sh" ;;
   render?) exec build/win/plainhost render "$(cygpath -m "$PWD/$B")" "${1#render}" ;;      # with "/", or Steinberg's loader finds no name in the path
   automation|wander|source|mod|bend) exec build/win/plainhost "$1" "$(cygpath -m "$PWD/$B")" ;;
-  basics|sizes|closing|many|load|picture|aware|unaware) exec build/win/windowtest "$(W "$B")" "$(W build/window)" "$1" ;;
+  basics|sizes|closing|many|load|picture|aware|unaware|drag|corner|again) exec build/win/windowtest "$(W "$B")" "$(W build/window)" "$1" ;;
   fluid?) build/fluid/fluid "build/fluid/setup${1#fluid}" > "$O/f${1#fluid}"; grep "ok    fluid" "$O/f${1#fluid}" || { cat "$O/f${1#fluid}"; exit 1; }; exit 0 ;;
   same1) same 1 "Full orchestra"; exit ;; same2) same 2 "Bowed metal"; exit ;; same3) same 3 "Glass choir"; exit ;; same4) same 4 "Slow brass"; exit ;; same5) same 5 "Broken tape"; exit ;; same[678]) same "${1#same}" "fuzz:$((${1#same} - 5))"; exit ;;
 esac
@@ -27,14 +27,15 @@ build/compare/run | tr -d '\r' > build/compare/keys; node tests/clicks.js build/
 # Alone and before the rest, while nothing disturbs it and the processor is still cool
 for i in 0 1 2 3 4; do echo "setup $i  $(build/fluid/speed build/fluid/setup$i 10)"; done
 sh tests/win.sh render2 > $O/render2.log 2>&1 || touch $O/render2.bad      # measures the processor, too
-ALL="lfo chord tonnetz bend mod wander source render1 render3 render4 render5 automation json validator recordings plugin fluid0 fluid1 fluid2 fluid3 fluid4 same1 same2 same3 same4 same5 same6 same7 same8"
+sh tests/win.sh tonnetz > $O/tonnetz.log 2>&1 || touch $O/tonnetz.bad      # measures time, too
+ALL="lfo chord bend mod wander source render1 render3 render4 render5 automation json validator recordings plugin fluid0 fluid1 fluid2 fluid3 fluid4 same1 same2 same3 same4 same5 same6 same7 same8"
 echo $ALL | tr ' ' '\n' | xargs -P 6 -I{} sh -c 'sh tests/win.sh {} > build/out/{}.log 2>&1 || touch build/out/{}.bad'
 sh tests/win.sh clicks > $O/clicks.log 2>&1 || touch $O/clicks.bad      # uses the whole processor by itself
-for i in render2 $ALL clicks; do [ $i = validator ] && grep -a Result $O/$i.log || cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
+for i in render2 tonnetz $ALL clicks; do [ $i = validator ] && grep -a Result $O/$i.log || cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
 fi
 # The windows one after another, so that none covers the other. The first two don't mind
 sh tests/win.sh many > $O/many.log 2>&1 & p=$!; sh tests/win.sh sizes > $O/sizes.log 2>&1 & q=$!; wait $p || touch $O/many.bad; wait $q || touch $O/sizes.bad
 sh tests/win.sh aware > $O/aware.log 2>&1 & p=$!; sh tests/win.sh unaware > $O/unaware.log 2>&1 & q=$!; wait $p || touch $O/aware.bad; wait $q || touch $O/unaware.bad
-for i in basics closing load; do sh tests/win.sh $i > $O/$i.log 2>&1 || touch $O/$i.bad; done
-for i in many sizes aware unaware basics closing load; do cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
+for i in basics drag corner again closing load; do sh tests/win.sh $i > $O/$i.log 2>&1 || touch $O/$i.bad; done
+for i in many sizes aware unaware basics drag corner again closing load; do cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
 [ $rc = 0 ] && echo "ALL GOOD" || echo "SOMETHING FAILED"; exit $rc
