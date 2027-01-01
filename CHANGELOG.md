@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.5 (2027-01-01)
+
+- Launch Control XL 3, direct connection: the top encoders now turn your eight macros instead of the main knobs, so they do what the chosen setup has made for them. The main knobs are still reachable through your music software, or with a macro on them.
+
 ## 1.9.4 (2027-01-01)
 
 - Sixteen setups in a menu with two halves, eight classical and eight experimental. New are String section, String quartet, Woodwinds, Cathedral choir, Pizzicato, Harp and celesta, Event horizon, Solar wind, Lost satellite, Pulsar and Tears in rain. Each setup brings eight macros with names of their own, ready to play with in the Macros tab. Surprise me has macros too. Choosing a setup replaces your own macros: Store them first if you want them back.
