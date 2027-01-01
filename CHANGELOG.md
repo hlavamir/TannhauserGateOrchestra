@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.6 (2027-01-01)
+
+- Every setup now stands on a slow, deep drone, and the classical ones are darker and wider. For this there is a new choice under Follows: Bass takes the lowest note of your chord and moves it by octaves until it lies between 41 and 78 Hz, wherever on the keyboard you play. Surprise me uses it too. Your music software now lists your eight macros first, then the main knobs, then the players. Automation in saved songs stays as it is.
+
 ## 1.9.5 (2027-01-01)
 
 - Launch Control XL 3, direct connection: the top encoders now turn your eight macros instead of the main knobs, so they do what the chosen setup has made for them. The main knobs are still reachable through your music software, or with a macro on them.
