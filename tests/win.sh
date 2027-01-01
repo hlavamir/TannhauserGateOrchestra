@@ -13,7 +13,7 @@ case "$1" in      # one check, called from below
   render?) exec build/win/plainhost render "$(cygpath -m "$PWD/$B")" "${1#render}" ;;      # with "/", or Steinberg's loader finds no name in the path
   preset*) exec build/win/plainhost presets "$(cygpath -m "$PWD/$B")" build/setups.txt "${1#preset}" ;;
   automation|wander|source|mod|bend) exec build/win/plainhost "$1" "$(cygpath -m "$PWD/$B")" ;;
-  basics|sizes|closing|many|load|picture|aware|unaware|drag|corner|again) exec build/win/windowtest "$(W "$B")" "$(W build/window)" "$1" ;;
+  basics|sizes|closing|many|load|picture|aware|unaware|drag|corner|again|setups) exec build/win/windowtest "$(W "$B")" "$(W build/window)" "$1" ;;
   fluid[0-9]*) build/fluid/fluid "build/fluid/setup${1#fluid}" > "$O/f${1#fluid}"; grep "ok    fluid" "$O/f${1#fluid}" || { cat "$O/f${1#fluid}"; exit 1; }; exit 0 ;;
   samef?) same "${1#same}" "fuzz:${1#samef}"; exit ;; same*) same "${1#same}" "setup:${1#same}"; exit ;;
 esac
@@ -38,6 +38,6 @@ fi
 # The windows one after another, so that none covers the other. The first two don't mind
 sh tests/win.sh many > $O/many.log 2>&1 & p=$!; sh tests/win.sh sizes > $O/sizes.log 2>&1 & q=$!; wait $p || touch $O/many.bad; wait $q || touch $O/sizes.bad
 sh tests/win.sh aware > $O/aware.log 2>&1 & p=$!; sh tests/win.sh unaware > $O/unaware.log 2>&1 & q=$!; wait $p || touch $O/aware.bad; wait $q || touch $O/unaware.bad
-for i in basics drag corner again closing load; do sh tests/win.sh $i > $O/$i.log 2>&1 || touch $O/$i.bad; done
-for i in many sizes aware unaware basics drag corner again closing load; do cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
+for i in basics setups drag corner again closing load; do sh tests/win.sh $i > $O/$i.log 2>&1 || touch $O/$i.bad; done
+for i in many sizes aware unaware basics setups drag corner again closing load; do cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
 [ $rc = 0 ] && echo "ALL GOOD" || echo "SOMETHING FAILED"; exit $rc

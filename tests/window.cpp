@@ -1,5 +1,5 @@
 // The plugin's window on Windows, in a small host of its own. It looks into the page through the browser's debugging port.
-//   windowtest <plugin.vst3> <folder> <what>      what: basics, sizes, closing, many, load, picture, aware and unaware (both at once)
+//   windowtest <plugin.vst3> <folder> <what>      what: basics, sizes, closing, many, load, drag, corner, again, setups, picture, aware and unaware (both at once)
 // Its windows lie on top, but never take the focus.
 #include "../src/params.h"
 #include "../src/json.h"
@@ -20,13 +20,16 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <tlhelp32.h>
+#include <wincodec.h>
+#include <wrl/client.h>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <functional>
 #include <set>
 #include <thread>
-using namespace Steinberg; using namespace Steinberg::Vst; using namespace fo;
+using namespace Steinberg; using namespace Steinberg::Vst; using namespace fo; using Microsoft::WRL::ComPtr;
+#pragma comment(lib, "windowscodecs")
 
 static int fails = 0;
 #define CHECK(ok, ...) do { const bool k_ = (ok); std::printf("%s  ", k_ ? "ok  " : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); std::fflush(stdout); if (!k_) fails++; } while (0)
@@ -137,7 +140,7 @@ static void basics() {
       CHECK(!got(WM_KEYDOWN, VK_DELETE) && !got(WM_KEYUP, VK_DELETE) && g.yes("window.stay===1"), "delete never does, and F5 doesn't reload"); CHECK(GetForegroundWindow() == front, "the test didn't take the focus from anyone");
       // the name of a macro: letters, space and Ctrl+A stay in the window while it is typed, and go to the host again afterwards
       { const auto title = [&] { ParameterInfo q; for (int i = 0; i < e->getParameterCount(); i++) if (e->getParameterInfo(i, q) == kResultOk && q.id == which) return narrow((const wchar_t*)q.title); return std::string("?"); };
-        ParameterInfo q; for (int i = 0; i < e->getParameterCount(); i++) if (e->getParameterInfo(i, q) == kResultOk && narrow((const wchar_t*)q.title) == "Macro 2") which = q.id;
+        const std::string second = g.str("CALLED[1]"); ParameterInfo q; for (int i = 0; i < e->getParameterCount(); i++) if (e->getParameterInfo(i, q) == kResultOk && narrow((const wchar_t*)q.title) == second) which = q.id;
         const auto type = [&](const char* t) { for (; *t; t++) { const UINT v = *t == '\r' ? VK_RETURN : *t == ' ' ? VK_SPACE : (UINT)std::toupper(*t); GetKeyboardState(old); std::memcpy(st, old, 256); if (std::isupper((unsigned char)*t)) { st[VK_SHIFT] = st[VK_LSHIFT] = 0x80; SetKeyboardState(st); } const LPARAM l = 1 | MapVirtualKeyW(v, MAPVK_VK_TO_VSC) << 16; PostMessageW(web, WM_KEYDOWN, v, l); pump(.1); PostMessageW(web, WM_KEYUP, v, l | (LPARAM)(3u << 30)); pump(.1); SetKeyboardState(old); } };
         g.eval("tab='Macros';buildAll();document.querySelectorAll('.user input')[1].focus();0"); pump(.3); keys.clear(); type("wrong"); press('A', true); type("My pad"); const std::string in = g.str("document.activeElement.value"); type("\r"); pump(.3); const int inside = (int)keys.size(); const std::string t = title(), shown = g.str("document.querySelectorAll('.user input')[1].value+', '+document.activeElement.tagName"); keys.clear(); type("a "); pump(.2);
         CHECK(in == "My pad" && shown == "My pad, BODY" && t == "My pad" && inside == 0, "a macro's name can be typed: \"%s\" in the page, \"%s\" in the plugin, %d keys for the host", shown.c_str(), t.c_str(), inside); CHECK(got(WM_KEYDOWN, 'A') && got(WM_KEYUP, 'A') && got(WM_KEYDOWN, VK_SPACE) && got(WM_KEYUP, VK_SPACE) && keys.size() == 4, "after Return, letters and space reach the host again (%d)", (int)keys.size()); }
@@ -239,9 +242,26 @@ static void drag() {
     DWORD seen = 0; const DWORD no = carry(dir + "\\text.txt", &seen); pump(.3); CHECK(no == 0 && g.yes("lit===0"), "a text file is refused"); const DWORD e = carry(dir + "\\Gr\xc3\xb6\xc3\x9f" "e.wav", &seen); CHECK(until([&] { return g.num("recording.peaks.length") > 0; }, 4) && e && g.yes("lit>0&&!document.body.classList.contains('drop')"), "really dragged from another window: \"%s\"", g.str("recording.name").c_str());
 }
 
+// Chooses a setup as the menu does
+static std::string choose(const std::string& n) { return "{$('#preset').value='" + n + "';$('#preset').onchange({target:$('#preset')})}"; }
+
+static void setups() {      // is there room for every name and line under the macros, in every setup? With 5% to spare, as on the Mac
+    auto m = module(); for (const float s : {1.f, 1.25f, 1.5f, 2.f}) { Host h(*m); h.open(s, 0, 0); Page g; if (!g.open()) { CHECK(false, "no page"); continue; } pump(1);
+        const std::string o = g.str("(()=>{const bad=[];let n=0,lines=0,most=0;tab='Macros';for(const k in PRESETS){n++;$('#preset').value=k;$('#preset').onchange({target:$('#preset')});buildAll();for(const r of document.querySelectorAll('.goes div:not(.none)')){lines++;const s=r.children[0],room=r.clientWidth-r.children[1].getBoundingClientRect().width/SCALE-4;most=Math.max(most,s.scrollWidth/room);if(s.scrollWidth*1.05>room)bad.push(k+': '+s.textContent+' '+s.scrollWidth+'/'+room.toFixed(0))}for(const q of document.querySelectorAll('.user input'))if(q.scrollWidth>q.clientWidth)bad.push(k+': '+q.value)}return (bad.length?'FAIL ':'')+n+' setups, '+lines+' lines, the longest fills '+(most*100).toFixed(0)+'%. '+bad.length+' too long '+bad.slice(0,6).join('; ')})()");
+        CHECK(o.find("16 setups") == 0, "%3.0f%%: %s", s * 100, o.c_str()); }
+}
+
+// What is on the screen where the window lies: the menu is a window of its own, which the page knows nothing about
+static bool screen(const RECT& r, const std::string& file) {
+    const int w = r.right - r.left, h = r.bottom - r.top; const HDC d = GetDC(nullptr), c = CreateCompatibleDC(d); const HBITMAP b = CreateCompatibleBitmap(d, w, h); const HGDIOBJ o = SelectObject(c, b); BitBlt(c, 0, 0, w, h, d, r.left, r.top, SRCCOPY | CAPTUREBLT); SelectObject(c, o); bool ok = false;
+    { ComPtr<IWICImagingFactory> f; ComPtr<IWICBitmap> i; ComPtr<IWICStream> t; ComPtr<IWICBitmapEncoder> e; ComPtr<IWICBitmapFrameEncode> q; ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) && SUCCEEDED(f->CreateBitmapFromHBITMAP(b, nullptr, WICBitmapIgnoreAlpha, &i)) && SUCCEEDED(f->CreateStream(&t)) && SUCCEEDED(t->InitializeFromFilename(wide(file).c_str(), GENERIC_WRITE)) && SUCCEEDED(f->CreateEncoder(GUID_ContainerFormatPng, nullptr, &e)) && SUCCEEDED(e->Initialize(t.Get(), WICBitmapEncoderNoCache)) && SUCCEEDED(e->CreateNewFrame(&q, nullptr)) && SUCCEEDED(q->Initialize(nullptr)) && SUCCEEDED(q->WriteSource(i.Get(), nullptr)) && SUCCEEDED(q->Commit()) && SUCCEEDED(e->Commit()); }
+    DeleteObject(b); DeleteDC(c); ReleaseDC(nullptr, d); return ok;
+}
+
 static void picture() {
-    { auto m = module(); Host h(*m); h.open(1.5f, 0, 0); Page g; if (g.open()) { h.play(true); pump(1.5); g.eval("{const n=['Brightness','','Movement','Far away','','','','Ghost choir'];n.forEach((t,i)=>{if(t)post({call:i,text:t})})}0"); pump(.5); g.eval("{for(const [k,s,a] of [['alien',7,.5],['motion',7,.6],['distance',8,.7],['room',8,.3],['mix',8,-.2]])drop({ix:MODIX.get('-1.'+k),place:-1},s,a);for(let i=0;i<8;i++)drop({ix:MODIX.get(i+'.ampRate'),place:-1},7,.2);choose(null);S.macros.u3=.35;S.macros.u4=.7;S.macros.u4Both=1;S.macros.u8=1;tab='Macros';buildAll()}0"); pump(5); const std::string f = dir + "\\07-macros-150.png"; CHECK(g.picture(f) && g.num("MOD.size") == 13, "%s, %.0f knobs are moved", f.c_str(), g.num("MOD.size"));
-        std::printf("      %s\n", g.str("(()=>{const R=e=>e.getBoundingClientRect(),w=[...document.querySelectorAll('.goes')].map(u=>Math.round(R(u).width)),cut=[...document.querySelectorAll('#app *')].filter(e=>!e.children.length&&e.textContent.trim()&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'&&R(e).width>0).map(e=>e.textContent.trim().slice(0,30)+' '+e.scrollWidth+'>'+e.clientWidth);return 'columns '+w.join(' ')+', '+Math.round((R(document.querySelector('.kb')).top-Math.max(...[...document.querySelectorAll('.goes')].map(e=>R(e).bottom))))+' px above the keys, cut off: '+(cut.join('; ')||'nothing')})()").c_str()); } }
+    { auto m = module(); Host h(*m); h.open(1.5f, 0, 0); Page g; if (g.open()) { h.play(true); pump(1.5); g.eval(choose("Tears in rain") + "tab='Macros';buildAll();0"); pump(5); const std::string f = dir + "\\macros-150.png"; CHECK(g.picture(f), "%s, %s", f.c_str(), g.str("presetName").c_str()); } }
+    { auto m = module(); Host h(*m); h.open(1, 0, 0); Page g; if (g.open()) { pump(1.5); const auto at = [&](const char* k) { return g.num(std::string("(()=>{const r=$('#preset').getBoundingClientRect();return r.") + k + "})()"); }; const double cx = at("left") + at("width") / 2, cy = at("top") + at("height") / 2; g.mouse("mousePressed", cx, cy, "left", 1); g.mouse("mouseReleased", cx, cy, "left", 0); pump(1.5);
+        RECT r; GetWindowRect(h.top, &r); const std::string f = dir + "\\menu.png"; CHECK(screen(r, f), "%s", f.c_str()); } }
     auto m = module(); for (const float s : {1.f, 1.5f}) { Host h(*m); h.open(s, 0, 0); Page g; if (!g.open()) { CHECK(false, "no page"); continue; } h.play(true); g.eval("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Notes').click()"); pump(5); const std::string f = dir + (s > 1 ? "\\03-window-150.png" : "\\03-window.png"); CHECK(g.picture(f), "%s, %d x %d", f.c_str(), h.rect().getWidth(), h.rect().getHeight()); }
 }
 
@@ -250,6 +270,6 @@ int main() {
     path = a[0]; dir = a[1]; const std::string what = a[2]; SetConsoleOutputCP(CP_UTF8); if (what != "unaware") SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); OleInitialize(nullptr); CreateDirectoryW(wide(dir).c_str(), nullptr);
     port = 20000 + (int)(GetCurrentProcessId() % 20000); SetEnvironmentVariableW(L"FO_TEST", L"1"); if (what == "aware" || what == "unaware") { shared(what == "unaware"); std::printf("%d failed\n", fails); return fails; }
     SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", (L"--remote-debugging-port=" + std::to_wstring(port)).c_str()); SetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", wide(dir + "\\data " + what).c_str());
-    if (what == "basics") basics(); else if (what == "sizes") sizes(); else if (what == "closing") closing(); else if (what == "many") many(); else if (what == "load") load(); else if (what == "picture") picture(); else if (what == "drag") drag(); else if (what == "corner") corner(); else if (what == "again") again(); else return 2;
+    if (what == "basics") basics(); else if (what == "sizes") sizes(); else if (what == "closing") closing(); else if (what == "many") many(); else if (what == "load") load(); else if (what == "picture") picture(); else if (what == "drag") drag(); else if (what == "corner") corner(); else if (what == "again") again(); else if (what == "setups") setups(); else return 2;
     std::printf("%d failed\n", fails); return fails;
 }
