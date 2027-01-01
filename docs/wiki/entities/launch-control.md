@@ -2,11 +2,12 @@
 title: "Launch Control XL 3"
 type: entity
 created: 2026-12-28
-modified: 2026-12-31
+modified: 2027-01-01
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 13:28 hlavamir"
+  - "2027-01-01 21:05 hlavamir"
 ---
 
 # Launch Control XL 3
@@ -15,6 +16,7 @@ history:
 
 What each control does is in the [README](../../../README.md#launch-control-xl-3). This page is about how it works. The usual way for a controller is through the [host parameters](host-parameters.md); this one adds faders, buttons and the third row of encoders without any mapping.
 
+- **Top encoders are the macros.** So they do what the chosen [setup](setups.md) has made for them, and the rings show where each [macro](modulation.md) stands. A bipolar macro finds its exact middle, which lies between two of the 128 steps. The main knobs are not on the unit in this mode; its DAW mode still has them, through the [host parameters](host-parameters.md).
 - **Off by default.** The choice is in the row under the keys, and only shows when a unit is connected or a channel is set. While it is off, the plugin opens no MIDI input. The channel is saved with the song.
 - **By channel.** The plugin listens to one channel and leaves the others alone. In the factory layout custom mode 4 sends on channel 4.
 - **One orchestra per channel.** Several can be played with a custom mode each. A channel chosen in the window is taken from whoever has it. A copy of a track, or a song that opens later, doesn't take it: the first one keeps it, the other goes back to off.
@@ -36,3 +38,4 @@ What each control does is in the [README](../../../README.md#launch-control-xl-3
 
 - 2026-12-27 → 2026-12-31: on by itself whenever a unit was connected, and fixed to custom mode 4.
 - 2026-12-31: removed on the development branch in favour of the host's own mapping, and brought back the same day as a choice.
+- 2027-01-01: the top encoders turn the macros. Before, they turned the eight main knobs.
