@@ -2,7 +2,7 @@
 title: "Host parameters and controllers"
 type: entity
 created: 2026-12-31
-modified: 2027-01-01
+modified: 2027-01-02
 schema_version: "1.4.0"
 history:
   - "2026-12-31 11:37 hlavamir"
@@ -16,6 +16,7 @@ history:
   - "2027-01-01 19:43 hlavamir"
   - "2027-01-01 22:16 hlavamir"
   - "2027-01-01 22:39 hlavamir"
+  - "2027-01-02 18:02 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -46,13 +47,23 @@ Three more entries carry the sustain pedal, the pitch wheel and the modulation w
 
 Everything else is changed in the window only. It is saved with the song, but can't be automated, and the host doesn't record its changes for undo.
 
+## Automation and setups
+
+A [setup](setups.md) gives almost every parameter a new value, and the user may have automated some of them. Three things keep that automation alive.
+
+**What Live is told.** When a plugin reports new values (`kParamValuesChanged`), Live 12.2.6 switches off its automation, even for a parameter that has kept its value. When it reports new titles (`kParamTitlesChanged`), Live reads all values as well, passes the new ones on, and leaves the automation on. Single edits for each parameter keep it on, too, but then the track shows the lane of the last one. All this was tried in Live on 2027-01-02, one way after another. So the plugin reports only titles in Live, and values everywhere else, as the standard has it (`Plugin::readAgain`).
+
+**What is left alone.** An automated parameter keeps its value when a setup arrives, or the sound would jump until the automation moves it again. A plugin can't ask its host what is automated, so this one remembers what the song has moved: changes while the song plays, or when it is put somewhere else while it stands still. What comes back from the plugin's own window doesn't count, and a hand in the window ends it. The list is part of the [saved state](parameters-and-saved-state.md).
+
+**Live tells more.** Its automation arrives at any sample of a buffer, but a knob moved by hand at the first one. And when a song opens, the first buffer carries the automated parameters and no others. So in Live the plugin knows them before the song has played, and a knob that is turned while it plays isn't taken for automation. In other hosts it is, and then a setup leaves that parameter where it is. That a controller mapped in Live behaves like a knob there is assumed, not tried.
+
 ## Up/Down
 
 It moves a [player's](player.md) high-pass and low-pass together, so the player lets through a lower or a higher part of the sound: darker or brighter, but with the same notes. The player keeps its shape and moves through the picture. The value says where it stands between the lowest and the highest place it can reach. So it follows from the two filters: when one of them is changed in the window, the plugin works Up/Down out again and tells the host. It isn't saved for the same reason. A player that already fills the whole range can't move.
 
 ## In the window
 
-When the host moves one player, the window selects that player. It stays with it while the movement goes on, so two that move at the same time don't make it jump, and it never does so while the mouse is in use. The plugin can't tell a hand on a controller from automation.
+When the host moves one player, the window selects that player. It stays with it while the movement goes on, so two that move at the same time don't make it jump, and it never does so while the mouse is in use. The window doesn't tell a hand on a controller from automation.
 
 ## In the code
 

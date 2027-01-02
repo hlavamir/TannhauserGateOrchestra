@@ -130,6 +130,8 @@ Your music software sees 56 controls, in this order:
 
 Automate them, or map any controller to them in your music software. In Ableton Live they appear in the device by themselves, and controllers that follow the selected device reach them without any mapping. All other settings are changed in the plugin window and saved with your song.
 
+What your song automates stays with your song: a setup, Surprise me and Restore change everything else, and the automation goes on.
+
 ## Launch Control XL 3
 
 A Novation Launch Control XL 3 can also control everything at once, with no mapping. This is off by default. Choose a channel next to **LCXL3** at the bottom of the plugin window: the one your custom mode sends on. With the factory layout, custom mode 4 uses channel 4.

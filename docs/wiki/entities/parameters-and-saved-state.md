@@ -12,6 +12,7 @@ history:
   - "2026-12-31 16:56 hlavamir"
   - "2027-01-01 19:43 hlavamir"
   - "2027-01-02 11:56 hlavamir"
+  - "2027-01-02 18:03 hlavamir"
 ---
 
 # Parameters and saved state
@@ -33,6 +34,7 @@ The starting values come from the setup "Full orchestra" in [ui/presets.js](../.
 3. The state kept with **Store**, if there is one.
 4. The [modulation](modulation.md) on the knobs, in use and stored. Older versions stop reading before it, so they still open such a song, without modulation.
 5. The names of the eight macros, in use and stored.
+6. Which parameters the song automates, as far as the plugin knows, since 1.9.8 and only if there are any. See [host parameters](host-parameters.md).
 
 Plain values instead of 0 to 1 mean that a range can be widened later without shifting old songs. When an older song opens, parameters it doesn't know get the starting value, and missing parts at the end are skipped. New parameters are therefore chosen so that their starting value sounds like the version before, for example glide off and the wander pattern Random.
 
