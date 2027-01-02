@@ -1,6 +1,5 @@
 // The "Sound source" tab: sound from outside, the small synth or the small sampler. Plugin only.
 const WAVE = { saw: 'Saw', square: 'Square', tri: 'Triangle', sine: 'Sine' }, SOURCES = { external: 'External', synth: 'Synth', sampler: 'Sampler' };
-const noteName = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 2);      // like Live: middle C is C3
 const semi = v => v ? (v > 0 ? '+' : '−') + Math.abs(v) + ' st' : 'Original', cent = v => (Math.abs(v) < .5 ? '0' : (v < 0 ? '−' : '') + Math.round(Math.abs(v))) + ' ct', fine = x => x < .0995 ? (x * 1000).toFixed(x < .00995 ? 1 : 0) + ' ms' : sec(x);
 const D = (k, label, a, b, f, log, whole) => [k, label, a, b, SOUND[k], f, log, whole];
 const shape = p => [D(p + 'Cut', 'Cutoff', 40, 18000, hz, 1), D(p + 'Res', 'Resonance', 0, 1, pct), D(p + 'Env', 'Envelope', 0, 6, x => x.toFixed(1) + ' oct'), D(p + 'A', 'Attack', .001, 10, fine, 1), D(p + 'D', 'Decay', .01, 15, fine, 1), D(p + 'S', 'Sustain', 0, 1, pct), D(p + 'R', 'Release', .01, 15, fine, 1), D(p + 'Vel', 'Velocity', 0, 1, pct), D(p + 'Level', 'Level', 0, 1, pct)];

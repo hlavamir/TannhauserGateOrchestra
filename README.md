@@ -48,7 +48,9 @@ The picture shows where every player sits, from left to right and from low to hi
 
 ![The Notes tab](docs/assets/notes.jpg)
 
-The tabs on the left set each player's notes, timing, character, grains, filter and space. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself. **Bass** is the lowest note too, moved by octaves until it is really deep (41 to 78 Hz), no matter where on the keyboard you play.
+The tabs on the left set each player's notes, timing, character, grains, filter and space. A player can follow the whole chord, only its highest, lowest or middle note, or wander through the chord by itself.
+
+**Octave** works in two ways. Normally it shifts what you play, up to two octaves up or down. Click the text between **−** and **+** and it turns gold: now the player always stays in the octave it shows, for example E0–D♯1, no matter where on the keyboard you play. The buttons move it by octaves, dragging the text by semitones. That is how every setup gets its deep drone. A player with all notes moves the chord as one, with its lowest note in that octave. Note names are like in Ableton Live, where middle C is C3.
 
 A wandering player works like an arpeggiator. **Pattern** sets the order: Random, Up, Down, Up Down, Down Up, Converge (from the outer notes inwards), Diverge (from the middle outwards) or Played (as you pressed the keys). Switch **Sync** on to move exactly on the beat, and set **Chance** to 100% to take every step.
 

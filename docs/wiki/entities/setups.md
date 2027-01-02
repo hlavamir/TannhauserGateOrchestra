@@ -2,7 +2,7 @@
 title: "Setups"
 type: entity
 created: 2026-12-28
-modified: 2027-01-01
+modified: 2027-01-02
 schema_version: "1.4.0"
 term: "Setup"
 definition: "A complete arrangement of all eight players, the main knobs and the eight macros"
@@ -12,6 +12,7 @@ history:
   - "2026-12-28 20:46 hlavamir"
   - "2027-01-01 20:40 hlavamir"
   - "2027-01-01 22:39 hlavamir"
+  - "2027-01-02 11:56 hlavamir"
 ---
 
 # Setups
@@ -44,7 +45,7 @@ A setup changes the [players](player.md), the main knobs and the [macros](modula
 
 ## Habits
 
-**Every setup stands on a drone.** At least one player, usually the first, follows the [Bass](player.md), so there is sound between 41 and 78 Hz wherever one plays. It is slow, near, and its filter breathes. `DEEP` in the code is the common ground, and each setup gives it a body of its own: string, metal, choir, breath or none. It plays at almost full level and all the others about 2 dB below what is written in their rows, because the ear needs much more energy at the bottom to hear a balance. Until 1.9.5 the lowest player was only an octave below the hands and as loud as the middle, which sounded thin.
+**Every setup stands on a drone.** At least one player, usually the first, takes the lowest note into an [absolute octave](player.md) from E0, so there is sound between 41 and 78 Hz wherever one plays. It is slow, near, and its filter breathes. `DEEP` in the code is the common ground, and each setup gives it a body of its own: string, metal, choir, breath or none. It plays at almost full level and all the others about 2 dB below what is written in their rows, because the ear needs much more energy at the bottom to hear a balance. Until 1.9.5 the lowest player was only an octave below the hands and as loud as the middle, which sounded thin.
 
 The lowest voice stays narrow and in the middle. High players are wide and far away. Every player has slightly different LFO speeds, so nobody moves in step. Players that follow the lowest note have a shorter release, because overlapping bass notes get muddy quickly.
 

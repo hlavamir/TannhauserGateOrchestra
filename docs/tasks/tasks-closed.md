@@ -2,6 +2,11 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 13. [Feature] Absolute octave
+
+**Closed:** 2027-01-02. Released with 1.9.7.
+The octave of a player is a shift or a place where it always stays. Replaces the choice Bass of 1.9.6; songs are converted. See [player](../wiki/entities/player.md).
+
 ### 12. [Feature] Deep bass in every setup, macros first
 
 **Closed:** 2027-01-01. Released with 1.9.6.

@@ -7,7 +7,8 @@ const col = i => TONE[i];
 const hz = f => f >= 1000 ? (f / 1000).toFixed(f < 9950 ? 1 : 0) + ' kHz' : Math.round(f) + ' Hz';
 const pct = x => Math.round(x * 100) + '%', sec = x => x < 1 ? Math.round(x * 1000) + ' ms' : x.toFixed(1) + ' s', rate = x => x < 1 ? (1 / x).toFixed(x > .1 ? 1 : 0) + ' s' : x.toFixed(1) + ' Hz';
 const panTxt = x => Math.abs(x) < .02 ? 'Centre' : (x < 0 ? 'L ' : 'R ') + Math.round(Math.abs(x) * 100), bi = x => Math.abs(x) < .01 ? 'As set' : (x > 0 ? '+' : '−') + Math.round(Math.abs(x) * 100) + '%';
-const NOTES = { all: 'All notes', high: 'Highest', low: 'Lowest', bass: 'Bass', mid: 'Middle', wander: 'Wandering' };
+const noteName = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 2);      // like Live: middle C is C3
+const NOTES = { all: 'All notes', high: 'Highest', low: 'Lowest', mid: 'Middle', wander: 'Wandering' };
 const BODY = { none: 'None', string: 'Giant string', metal: 'Bowed metal', glass: 'Glass', choir: 'Choir', breath: 'Breath' };
 const BEAT = ['1/16', '1/8T', '1/8', '1/4T', '1/8D', '1/4', '1/4D', '1/2', '1 bar', '2 bars', '4 bars', '8 bars'];      // T: triplet, D: dotted
 const ORDER = { random: 'Random', up: 'Up', down: 'Down', updown: 'Up Down', downup: 'Down Up', converge: 'Converge', diverge: 'Diverge', played: 'Played' };
@@ -65,7 +66,11 @@ function knob(def, get, set, color, size, reset) {
 }
 
 // ---------- rows ----------
-const nameOf = p => ({ all: 'All', high: 'High', low: 'Low', mid: 'Middle', wander: 'Wandering', bass: 'Bass' })[p.notes] + ' ' + (p.body === 'none' ? 'plain' : ({ string: 'string', metal: 'metal', glass: 'glass', choir: 'choir', breath: 'breath' })[p.body]) + (p.octave ? ` ${p.octave > 0 ? '+' : '−'}${Math.abs(p.octave)} oct` : '');
+// The octave of a player is a shift (relative) or a place where it always stays (absolute). Changing over keeps the octave it is in right now.
+const FLOOR = [16, 96], above = (n, f) => f + ((n - f) % 12 + 12) % 12, whereIs = p => { const n = chordNow.length ? chordNow : [60]; return n[p.notes === 'high' ? n.length - 1 : p.notes === 'mid' ? (n.length - 1) >> 1 : 0]; };
+const octaveTo = (p, f) => { while (f < FLOOR[0]) f += 12; while (f > FLOOR[1]) f -= 12; p.floor = f; };
+const absolute = (p, on) => { const n = whereIs(p); if (on) { const at = n + 12 * p.octave; octaveTo(p, at - ((at - p.floor) % 12 + 12) % 12); } else p.octave = lim(Math.round((above(n, p.floor) - n) / 12), -2, 2); p.fixed = on ? 1 : 0; };
+const nameOf = p => ({ all: 'All', high: 'High', low: 'Low', mid: 'Middle', wander: 'Wandering' })[p.notes] + ' ' + (p.body === 'none' ? 'plain' : ({ string: 'string', metal: 'metal', glass: 'glass', choir: 'choir', breath: 'breath' })[p.body]) + (p.fixed ? ` from ${noteName(p.floor)}` : p.octave ? ` ${p.octave > 0 ? '+' : '−'}${Math.abs(p.octave)} oct` : '');
 let meters = [], painters = [], macroPainters = [];
 function buildRows() {
   const R = $('#rows'); R.innerHTML = ''; meters = []; painters = []; if (EXTRA[tab]) return EXTRA[tab](R);
@@ -80,11 +85,20 @@ function buildRows() {
     const lv = el('div', 'lv'), mt = el('div', 'mt'), bar = el('i'); bar.style.background = col(i); mt.append(bar); meters.push(bar); lv.append(mkKnob(['level', 'Level', 0, 1, .7, pct]), mt);
     const c = el('div', 'ctl ' + tab.toLowerCase()), roams = []; let time, order, arp; const roam = () => { const w = p.notes === 'wander'; roams.forEach(x => { x.style.visibility = w || p.arp ? '' : 'hidden'; }); if (order) order.style.visibility = w ? '' : 'hidden'; if (arp) arp(w); };      // only a player that takes steps shows when, only a wandering one in which order
     for (const d of TABS[tab]) {
-      if (typeof d[2] === 'object') { const s = el('select'); s.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); for (const k in d[2]) s.append(new Option(d[2][k], k)); s.value = p[d[0]]; s.onchange = () => { p[d[0]] = s.value; nm.textContent = nameOf(p); roam(); changed(); }; if (d[0] === 'wanderOrder') { order = s; s.title = 'The order in which this player goes through the chord. Converge: from the outer notes inwards. Diverge: from the middle outwards. Played: as you pressed the keys'; } if (d[0] === 'notes') s.title = 'The notes of your chord this player takes. Bass: the lowest one, moved by octaves so that it is always deep'; c.append(s); }
+      if (typeof d[2] === 'object') { const s = el('select'); s.setAttribute('aria-label', `Player ${i + 1} ${d[1]}`); for (const k in d[2]) s.append(new Option(d[2][k], k)); s.value = p[d[0]]; s.onchange = () => { p[d[0]] = s.value; nm.textContent = nameOf(p); roam(); changed(); }; if (d[0] === 'wanderOrder') { order = s; s.title = 'The order in which this player goes through the chord. Converge: from the outer notes inwards. Diverge: from the middle outwards. Played: as you pressed the keys'; } if (d[0] === 'notes') s.title = 'The notes of your chord this player takes.'; c.append(s); }
       else if (d[2] === 'time') { const w = el('div'), k = WTIME.map(mkKnob); w.title = 'The time from one step to the next'; w.append(...k); w.show = () => k.forEach((x, j) => { x.hidden = j !== +p.wanderSync; }); w.show(); time = w; roams.push(w); c.append(w); }
       else if (d[2] === 'arp') { const b = el('button', 'sync'); b.setAttribute('aria-label', `Player ${i + 1} arp`); arp = w => { b.disabled = w; b.textContent = w || p.arp ? 'On' : 'Off'; b.setAttribute('aria-pressed', !!(w || p.arp)); b.title = w ? 'A wandering player always moves from note to note' : 'Plays the same note or chord again and again. The envelope in the Timing tab shapes each one'; }; b.onclick = () => { p.arp = p.arp ? 0 : 1; roam(); changed(); }; c.append(b); }
       else if (d[2] === 'sync') { const b = el('button', 'sync'), f = () => { b.textContent = p.wanderSync ? 'Synced' : 'Free'; b.setAttribute('aria-pressed', !!p.wanderSync); }; b.setAttribute('aria-label', `Player ${i + 1} steps follow the tempo`); b.title = 'Free: seconds, a little different each time. Synced: note lengths, exactly on the beat'; b.onclick = () => { p.wanderSync = p.wanderSync ? 0 : 1; f(); time.show(); changed(); }; f(); roams.push(b); c.append(b); }
-      else if (d[2] === 'step') { const w = el('div', 'step'), a = el('button', '', '−'), b = el('button', '', '+'), t = el('span'); const f = () => { t.textContent = p.octave ? (p.octave > 0 ? '+' : '−') + Math.abs(p.octave) + ' oct' : 'Original'; nm.textContent = nameOf(p); }; a.setAttribute('aria-label', `Player ${i + 1} octave down`); b.setAttribute('aria-label', `Player ${i + 1} octave up`); a.onclick = () => { p.octave = Math.max(-2, p.octave - 1); f(); changed(); }; b.onclick = () => { p.octave = Math.min(2, p.octave + 1); f(); changed(); }; f(); w.append(a, t, b); c.append(w); }
+      else if (d[2] === 'step') {
+        const w = el('div', 'step'), a = el('button', '', '−'), b = el('button', '', '+'), t = el('button', 'oct'), who = `Player ${i + 1}`;
+        const f = () => { t.textContent = p.fixed ? `${noteName(p.floor)}–${noteName(p.floor + 11)}` : p.octave ? (p.octave > 0 ? '+' : '−') + Math.abs(p.octave) + ' oct' : 'Original'; t.setAttribute('aria-pressed', !!p.fixed); t.setAttribute('aria-label', `${who} stays in one octave: ${t.textContent}`); nm.textContent = nameOf(p);
+          t.title = p.fixed ? 'Absolute: whatever you play, this player stays in this octave. Drag to move it by semitones, click for a shift instead' : 'Relative: moves what you play by octaves. Click to make this player stay in one octave'; };
+        const go = by => { if (p.fixed) { const n = p.floor + 12 * by; if (n >= FLOOR[0] && n <= FLOOR[1]) p.floor = n; } else p.octave = lim(p.octave + by, -2, 2); f(); changed(); }, semi = by => { p.floor = lim(p.floor + by, ...FLOOR); f(); changed(); };
+        a.setAttribute('aria-label', `${who} octave down`); b.setAttribute('aria-label', `${who} octave up`); a.onclick = () => go(-1); b.onclick = () => go(1);
+        let pulled = false; t.onpointerdown = e => { pulled = false; if (!p.fixed) return; t.setPointerCapture(e.pointerId); let y = e.clientY; t.onpointermove = m => { const by = Math.trunc((y - m.clientY) / 8); if (by) { pulled = true; y -= by * 8; semi(by); } }; t.onpointerup = t.onpointercancel = () => { t.onpointermove = null; }; };
+        t.onclick = () => { if (pulled) { pulled = false; return; } absolute(p, !p.fixed); f(); changed(); };
+        t.onkeydown = e => { const by = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (by && p.fixed) { e.preventDefault(); semi(by); } };
+        f(); w.append(a, t, b); c.append(w); }
       else { const w = mkKnob(d); if (d[0] === 'wanderChance') { w.title = 'How likely it is that something happens at a step: a wandering player moves on, the others play again'; roams.push(w); } c.append(w); }
     }
     roam();
@@ -114,8 +128,7 @@ function showChord(n) { chordNow = n; for (const k in keyEl) keyEl[k].classList.
   clearTimeout(chordT); chordT = setTimeout(() => { const c = readChord(chordNow); $('#chord').textContent = c.name; $('#camelot').textContent = c.code; netChord(chordNow, c); }, 70); }      // fingers never land at the same instant: name the chord once it rests
 function buildKeys() {
   const K = $('#keys'), whites = []; for (let n = LO; n <= HI; n++) if (![1, 3, 6, 8, 10].includes(n % 12)) whites.push(n);
-  const nn = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 1);
-  for (let n = LO; n <= HI; n++) { const bl = [1, 3, 6, 8, 10].includes(n % 12), b = el('button', bl ? 'b' : 'w'); b.setAttribute('aria-label', nn(n)); b.tabIndex = -1;
+  for (let n = LO; n <= HI; n++) { const bl = [1, 3, 6, 8, 10].includes(n % 12), b = el('button', bl ? 'b' : 'w'); b.setAttribute('aria-label', noteName(n)); b.tabIndex = -1;
     if (bl) { const i = whites.indexOf(n - 1); b.style.left = (i + 1 - .3) * 100 / whites.length + '%'; b.style.width = 60 / whites.length + '%'; }
     b.onclick = () => keyClick(n);
     keyEl[n] = b; K.append(b); }
@@ -130,7 +143,7 @@ $('#preset').onchange = e => { if (!PRESETS[e.target.value]) return; presetName 
 const roll = () => { const n = 1 + Math.floor(Math.random() * 6), at = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; $('#pips').innerHTML = at.map(k => `<circle class="dot" cx="${5 + k % 3 * 3.5}" cy="${5 + Math.floor(k / 3) * 3.5}" r="1.15"/>`).join(''); }; roll();
 $('#rand').onclick = () => { roll();
   const r = (a, b) => a + Math.random() * (b - a), of = a => a[Math.floor(Math.random() * a.length)], seat = [[0, 24, 260], [-1, 60, 700], [0, 90, 1600], [0, 180, 3000], [0, 300, 5000], [1, 450, 7000], [1, 800, 9000], [2, 2200, 13000]], side = Math.random() < .5 ? 1 : -1;
-  S.players.forEach((p, i) => { const s = seat[i], wide = i === 3 || i === 7; Object.assign(p, copy(BASE), { solo: false, notes: !i ? 'bass' : i < 2 ? 'low' : of(['all', 'high', 'mid', 'wander', 'wander']), octave: s[0], body: of(['none', 'string', 'metal', 'glass', 'choir', 'breath', 'metal', 'glass']), amount: r(.4, 1), ring: r(.5, 6), tone: r(.2, .9),
+  S.players.forEach((p, i) => { const s = seat[i], wide = i === 3 || i === 7; Object.assign(p, copy(BASE), { solo: false, fixed: i ? 0 : 1, floor: i ? 48 : 28, notes: i < 2 ? 'low' : of(['all', 'high', 'mid', 'wander', 'wander']), octave: s[0], body: of(['none', 'string', 'metal', 'glass', 'choir', 'breath', 'metal', 'glass']), amount: r(.4, 1), ring: r(.5, 6), tone: r(.2, .9),
     size: i ? Math.exp(r(Math.log(40), Math.log(700))) : r(400, 900), density: r(1.5, 6), delay: r(0, .6), spray: r(.05, 1), reverse: Math.random() < .3 ? r(.2, 1) : 0, feedback: Math.random() < .4 ? r(.2, .6) : 0, hp: s[1] * r(.8, 1.3), lp: s[2] * r(.7, 1.4), res: r(0, .4), lfoRate: Math.exp(r(-3.2, -1)), lfoDepth: r(0, 1.3),
     pan: i === 0 || wide ? 0 : side * (i % 2 ? 1 : -1) * r(.25, .9), width: wide ? 1 : r(.1, .35), panDepth: i > 3 ? r(0, .3) : 0, panRate: Math.exp(r(-3.6, -1.6)), distance: wide ? r(.6, .9) : r(.1, .6), swell: Math.exp(r(-1.5, 1.4)) + (i ? r(0, 2.2) : 0), release: i < 2 ? r(1.5, 3) : r(2.5, 7), drift: r(.1, .7), ampRate: Math.exp(r(-3.4, -2.3)), level: i > 5 ? .48 : i ? .58 : .95 });
     if (p.notes === 'wander') Object.assign(p, { wanderTime: Math.exp(r(-.5, 2.2)), wanderSync: Math.random() < .4 ? 1 : 0, wanderBeat: of([2, 5, 7, 8, 9]), wanderChance: r(.5, 1), wanderOrder: of(['random', 'random', 'random', 'up', 'down', 'updown', 'converge', 'played']) }); }); presetName = SURPRISE; Object.assign(S.macros, atRest(ANY)); bring(given(ANY), false); buildAll(); };

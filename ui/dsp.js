@@ -79,8 +79,10 @@ class PadSynth {                      // stand-in for the Peak: 3 detuned saws +
 
 // How often a synced wanderer may move, in quarter notes. The last four are bars.
 const BEATS = [.25, 1 / 3, .5, 2 / 3, .75, 1, 1.5, 2, 4, 8, 16, 32], BARS = 8;
-// Bass: the octaves (in semitones) that bring a note to between E1 and D#2, 41 to 78 Hz. So it is deep wherever one plays.
-const home = note => 28 + ((note - 28) % 12 + 12) % 12 - note;
+// The octaves (in semitones) that bring a note into the octave that begins at floor.
+const home = (note, floor) => floor + ((note - floor) % 12 + 12) % 12 - note;
+// How far a player moves its notes. A chord moves as one, its lowest note decides.
+const shiftOf = (q, n) => !q.fixed ? 12 * q.octave : n.length ? home(n[0], q.floor) : 0;
 const repeats = q => !!q.arp && q.notes !== 'wander';      // plays its note or chord again at every step. A wanderer moves by itself
 class Player {
   constructor(sr, i, len) {
@@ -246,7 +248,7 @@ class Orchestra {
     const n = this.notes; if (!n.length) return p.notes;
     switch (mode) {
       case 'high': return [n[n.length - 1]];
-      case 'low': case 'bass': return [n[0]];
+      case 'low': return [n[0]];
       case 'mid': return [n[Math.floor((n.length - 1) / 2)]];
       case 'wander': return [n[p.wander % n.length]];
       default: return n.slice(-MOST);
@@ -316,9 +318,9 @@ class Orchestra {
     }
     if (!audible && p.on < 1e-4) { p.level = p.hold = 0; p.E.fill(0); p.grains.length = 0; p.fbl.fill(0); p.fbr.fill(0); p.lp = clamp(q.lp, 40, 18000); p.hp = clamp(q.hp, 20, 12000); p.pan = q.pan; p.notes = this.pick(p, q.notes); return; }
     // --- grains ---
-    const next = this.pick(p, q.notes), bass = q.notes === 'bass' && next.length > 0, up12 = 12 * q.octave + (bass ? home(next[0]) : 0);
-    const was = bass && p.before !== FREE ? Math.pow(2, (home(p.before) - home(next[0])) / 12) : 1;      // what was played before the change may need other octaves
-    const oct = Math.pow(2, up12 / 12), sizeS = clamp(q.size / 1000 * Math.pow(2, -m.alien * k * .8), .02, 1);
+    const next = this.pick(p, q.notes), up12 = shiftOf(q, next);
+    const was = q.fixed && next.length && p.before !== FREE ? Math.pow(2, (home(p.before, q.floor) - up12) / 12) : 1;      // what was played before the change may need other octaves
+    const oct = Math.pow(2, up12 / 12), sizeF = clamp(q.size / 1000 * Math.pow(2, -m.alien * k * .8), .02, 1), sizeS = q.fixed && oct > 1 ? Math.min(sizeF, 1.1 / (oct - 1)) : sizeF;      // far up, grains get short (see dur). More of them then, or there would be holes
     const over = q.density, spray = clamp(q.spray + m.alien * .35 * k, 0, 2), cents = 5 + Math.max(0, m.alien) * 28 * k;
     // Until the old chord is released: new sound fades in (p.rise), old sound fades out (p.hold), and the louder of envelope and old sound is the player's volume
     const attack = () => { const a = Math.max(.015, q.swell * Math.pow(4, m.swell * k)); return repeats(q) && p.span > 0 ? Math.min(a, .4 * p.span) : a; };      // shorter where a step leaves no room for it
@@ -335,12 +337,14 @@ class Orchestra {
         let back = (q.delay + Math.random() * spray) * sr + 4 + N;
         if (!rev) back += Math.max(0, rate - 1) * dur;
         back = Math.min(back, this.len - N - 8 - (rev ? (rate * Math.max(1, was) + 1) * dur : Math.max(0, 1 - rate * Math.min(1, was)) * dur));
-        const pan = (Math.random() * 2 - 1) * .8, pos = w0 + N - back, len = rate * dur, isNew = pos + (rev ? -.5 : .5) * len > from, v = isNew ? newG * Math.min(1, p.rise + climb * dur * .5) * 1.41 : 1.41;      // as loud as it should be in the middle of the grain
-        const rate2 = rate * was <= 1 ? rate * was : rate, rateN = isNew ? rate : rate2;
-        p.grains.push({ pos, rate: rev ? -rateN : rateN, t: 0, dur, l: Math.sqrt(.5 * (1 - pan)) * v, r: Math.sqrt(.5 * (1 + pan)) * v });
+        let pos = w0 + N - back;
+        const pan = (Math.random() * 2 - 1) * .8, len = rate * dur, isNew = pos + (rev ? -.5 : .5) * len > from, v = isNew ? newG * Math.min(1, p.rise + climb * dur * .5) * 1.41 : 1.41;      // as loud as it should be in the middle of the grain
+        const rate2 = rate * was, dur2 = rate2 > 1 ? Math.floor(Math.min(dur, 1.1 * sr / (rate2 - 1))) : dur, rateN = isNew ? rate : rate2, durN = isNew ? dur : dur2;
+        if (!isNew && !rev && was > 1) pos = w0 + N - Math.max(back, Math.min(Math.max(0, rate2 - 1) * dur2 + 4 + N, this.len - N - 8));      // faster than planned: start earlier, or it would overtake the recording
+        p.grains.push({ pos, rate: rev ? -rateN : rateN, t: 0, dur: durN, l: Math.sqrt(.5 * (1 - pan)) * v, r: Math.sqrt(.5 * (1 + pan)) * v });
         if (isNew && oldG > 1e-3 && p.grains.length < MAXGRAINS) {      // its twin from just before the change
-          const pan2 = (Math.random() * 2 - 1) * .8, len2 = rate2 * dur, start = from - 2 - Math.random() * Math.min(.4 * sr, Math.max(0, from - p.begin - len2)) - (rev ? 0 : len2);
-          if (start - (rev ? len2 : 0) > w0 + N - this.len + dur + 8) p.grains.push({ pos: start, rate: rev ? -rate2 : rate2, t: 0, dur, l: Math.sqrt(.5 * (1 - pan2)) * 1.41 * oldG, r: Math.sqrt(.5 * (1 + pan2)) * 1.41 * oldG });
+          const pan2 = (Math.random() * 2 - 1) * .8, len2 = rate2 * dur2, start = from - 2 - Math.random() * Math.min(.4 * sr, Math.max(0, from - p.begin - len2)) - (rev ? 0 : len2);
+          if (start - (rev ? len2 : 0) > w0 + N - this.len + dur + 8) p.grains.push({ pos: start, rate: rev ? -rate2 : rate2, t: 0, dur: dur2, l: Math.sqrt(.5 * (1 - pan2)) * 1.41 * oldG, r: Math.sqrt(.5 * (1 + pan2)) * 1.41 * oldG });
         }
       }
     }
@@ -363,15 +367,15 @@ class Orchestra {
     if (p.gn > 0 && p.gn !== gn) for (let i = 0; i < N; i++) { const k = p.gn / gn, v = k + (1 - k) * (i + 1) / N; gl[i] *= v; gr[i] *= v; }      // another overlap: change over within the block
     p.gn = gn; p.fbl.set(gl); p.fbr.set(gr);
     // --- which notes does this player follow ---
-    this.roam(p, q); const notes = this.pick(p, q.notes); p.notes = notes;
+    this.roam(p, q); const notes = this.pick(p, q.notes), upNow = shiftOf(q, notes); p.notes = notes;      // a wanderer may just have moved
     const fall = Math.exp(-6.9 * dt / q.release), slowly = Math.exp((p.hold > 0 ? -.7 / q.release : -6.9 / .4) * dt); const heard = w0 + N * .5 - (q.delay + spray * .5 + Math.abs(oct - 1) * sizeS * .5) * sr;      // where on the tape this player is, on average
-    this.focus(p, slowly, notes.length ? { note: notes[0] + up12, slide: this.slides[notes[0]] } : { note: FREE, slide: STAY }, q.notes !== 'all' && notes.length > 0, heard, gl, gr);
+    this.focus(p, slowly, notes.length ? { note: notes[0] + upNow, slide: this.slides[notes[0]] } : { note: FREE, slide: STAY }, q.notes !== 'all' && notes.length > 0, heard, gl, gr);
     // --- body ---
     const amtT = q.body === 'none' ? 0 : up(q.amount, m.alien); p.amt += (amtT - p.amt) * ease(.04);
     const swap = q.body !== 'none' && p.body !== q.body;      // a new body: fade the old one out, change, fade in
     if (swap && (p.body === 'none' || p.bg === 0)) { p.body = q.body; p.agc = 1; p.bg = 0; for (const s of p.slots) s.note = FREE; }
     else p.bg = clamp(p.bg + (swap ? -FADE : FADE), 0, 1);
-    if (p.amt > 1e-5 && p.body !== 'none') this.bodyFx(p, q, notes, up12, slowly, heard, gl, gr);
+    if (p.amt > 1e-5 && p.body !== 'none') this.bodyFx(p, q, notes, upNow, slowly, heard, gl, gr);
     else { p.bodyDry = 1; p.bodyWet = 0; for (const s of p.slots) s.note = FREE; }
     // --- filters ---
     const mo = m.motion >= 0 ? 1 + m.motion * 1.5 * k : 1 + m.motion, extra = Math.max(0, m.motion) * .3 * k;

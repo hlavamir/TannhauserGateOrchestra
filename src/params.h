@@ -40,7 +40,7 @@ inline constexpr Def MACRO[] = {
 static_assert(sizeof MACRO / sizeof(Def) < 100);      // player ids start at 100
 inline constexpr Def PLAYER[] = {
     {"on", "On", 0, 1, kSwitch, uNone}, {"solo", "Solo", 0, 1, kSwitch, uNone}, {"level", "Level", 0, 1, kLin, uPct},
-    {"notes", "Follows", 0, 5, kChoice, uNone}, {"octave", "Octave", -2, 2, kStep, uOct}, {"body", "Resonant body", 0, 5, kChoice, uNone},
+    {"notes", "Follows", 0, 4, kChoice, uNone}, {"octave", "Octave", -2, 2, kStep, uOct}, {"body", "Resonant body", 0, 5, kChoice, uNone},
     {"amount", "Body amount", 0, 1, kLin, uPct}, {"ring", "Ring", .1, 10, kLog, uSec}, {"tone", "Brightness", 0, 1, kLin, uPct},
     {"size", "Grain size", 20, 1000, kLog, uMs}, {"density", "Grain overlap", 1, 8, kLin, uTimes}, {"delay", "Delay", 0, 3, kLin, uSec}, {"spray", "Scatter", 0, 2, kLin, uSec},
     {"reverse", "Reverse", 0, 1, kLin, uPct}, {"feedback", "Feedback", 0, .85, kLin, uPct},
@@ -52,10 +52,11 @@ inline constexpr Def PLAYER[] = {
     {"wanderOrder", "Wander pattern", 0, NORDER - 1, kChoice, uNone},
     {"place", "Up/Down", 0, 1, kLin, uPct},      // follows from High-pass and Low-pass, and moves both
     {"arp", "Arp", 0, 1, kSwitch, uNone},
-    {"decay", "Decay", .01, 15, kLog, uSec}, {"sus", "Sustain", 0, 1, kLin, uPct}, {"ampRate", "Amp LFO speed", .01, 8, kLog, uRate}};
+    {"decay", "Decay", .01, 15, kLog, uSec}, {"sus", "Sustain", 0, 1, kLin, uPct}, {"ampRate", "Amp LFO speed", .01, 8, kLog, uRate},
+    {"fixed", "Octave absolute", 0, 1, kSwitch, uNone}, {"floor", "Octave from", 16, 96, kStep, uNote}};      // absolute: always in the octave that begins at this note
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
 enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange, mLfo, mWheel = mLfo + 20, mUser, mUserBoth = mUser + 8 };      // first of each group
-enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21, qSwell = 25, qEntry, qDrift, qTime, qSync, qBeat, qChance, qPlace = 34 };
+enum PlayerIx { qOn, qSolo, qLevel, qNotes, qOctave, qHp = 15, qLp = 16, qWidth = 21, qSwell = 25, qEntry, qDrift, qTime, qSync, qBeat, qChance, qPlace = 34, qFixed = 39, qFloor };
 constexpr int NLFO = 4, NUSER = 8;
 static_assert(mUserBoth + NUSER == NM);
 enum LfoShape { kSine4, kTri4, kSquare4, kDown4, kUp4, kNoise4, kRandom4 };
@@ -67,7 +68,7 @@ inline const char* const CH_SOURCE[] = {"Auto", "MIDI", "Listening"};
 inline const char* const CH_SOUND[] = {"External", "Synth", "Sampler"};
 inline const char* const CH_WAVE[] = {"Saw", "Square", "Triangle", "Sine"};
 inline const char* const CH_LFO[] = {"Sine", "Triangle", "Square", "Saw down", "Saw up", "Noise", "Random"};
-inline const char* const CH_NOTES[] = {"All notes", "Highest", "Lowest", "Middle", "Wandering", "Bass"};
+inline const char* const CH_NOTES[] = {"All notes", "Highest", "Lowest", "Middle", "Wandering"};
 inline const char* const CH_BODY[] = {"None", "Giant string", "Bowed metal", "Glass", "Choir", "Breath"};
 
 inline const char* const CH_BEAT[] = {"1/16", "1/8T", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1 bar", "2 bars", "4 bars", "8 bars"};      // T: triplet, D: dotted
@@ -122,6 +123,10 @@ template <class V> void modernize(V&& v) {
     }
 }
 
+// 1.9.6 had a choice Bass under Follows: the lowest note, always between 41 and 78 Hz. Now it is Lowest with an absolute octave.
+constexpr int OLD_BASS = 5, BASS_FLOOR = 28;
+template <class V> void unbass(V&& v, int p) { const int k = NM + p * NQ; v[k + qNotes] = kLow; v[k + qFixed] = 1; v[k + qFloor] = clampd(BASS_FLOOR + 12 * v[k + qOctave], 16, 96); v[k + qOctave] = 0; }
+
 inline double factory(int ix) { if (ix < NM) return FACTORY_MACROS[ix]; const double* f = FACTORY_PLAYERS[playerOf(ix)]; return isPlace(ix) ? placeOf(f[qHp], f[qLp]) : f[(ix - NM) % NQ]; }
 
 inline std::string text(const Def& d, double v) {
@@ -156,7 +161,7 @@ template <class F> void toSettings(F&& v, Settings& s) {
         p.on = n() > .5; p.solo = n() > .5; p.level = n(); p.notes = (int)n(); p.octave = (int)n(); p.body = (int)n(); p.amount = n(); p.ring = n(); p.tone = n();
         p.size = n(); p.density = n(); p.delay = n(); p.spray = n(); p.reverse = n(); p.feedback = n(); p.hp = n(); p.lp = n(); p.res = n(); p.lfoRate = n(); p.lfoDepth = n();
         p.pan = n(); p.width = n(); p.distance = n(); p.panRate = n(); p.panDepth = n(); p.swell = n(); n(); p.drift = n();
-        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1); n(); p.arp = n() > .5; p.decay = n(); p.sustain = n(); p.ampRate = n();
+        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1); n(); p.arp = n() > .5; p.decay = n(); p.sustain = n(); p.ampRate = n(); p.fixed = n() > .5; p.floor = (int)n();
     }
 }
 
