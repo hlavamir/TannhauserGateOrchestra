@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.7 (2027-01-02)
+
+- The octave of a player can now be absolute: click the text between the two buttons in the Octave column, and the player always stays in that octave, no matter where on the keyboard you play. The buttons move it by octaves, dragging the text by semitones, another click goes back to a shift. This works with every choice under Follows and replaces Bass from 1.9.6; songs that use Bass are converted when they open. After a change of chord, a fading low note now keeps its octave.
+
 ## 1.9.6 (2027-01-01)
 
 - Every setup now stands on a slow, deep drone, and the classical ones are darker and wider. For this there is a new choice under Follows: Bass takes the lowest note of your chord and moves it by octaves until it lies between 41 and 78 Hz, wherever on the keyboard you play. Surprise me uses it too. Your music software now lists your eight macros first, then the main knobs, then the players. Automation in saved songs stays as it is.
