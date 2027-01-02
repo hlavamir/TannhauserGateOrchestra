@@ -20,7 +20,7 @@ if (gen) {
   // A setup that could not be loaded as it is written stops the build
   for (const [n, s] of [...Object.entries(PRESETS), ['Surprise me', given(ANY)]]) {
     const no = why => { throw Error(`Setup "${n}": ${why}`); }, at = {}; if (s.names.length !== 8 || s.names.some(t => !t || t.length > 24)) no('needs eight names of up to 24 characters'); if (s.players && s.players.length !== 8) no('needs eight players');
-    for (const p of s.players || []) for (const k in p) if (!PK.includes(k)) no('unknown knob ' + k);
+    for (const p of s.players || []) for (const k in p) if (!PK.includes(k)) no('unknown knob ' + k); else if (en[k] ? !en[k].includes(p[k]) : !Number.isFinite(+p[k])) no(`${k} has no value`);
     for (const [g, k, , amt] of s.moves) { if (g < 0 ? !MAIN.includes(k) : !PK.includes(k) || !smooth.has(k)) no(`nothing can move ${k} here`); if (!(Math.abs(amt) <= 1)) no('moves ' + k + ' too far'); if ((at[g + k] = (at[g + k] || 0) + 1) > 2) no(`more than two move ${k} of player ${g + 1}`); } }
   const spot = {}, MOVES = P.moves.map(([g, k, s, amt]) => { const ix = g < 0 ? MK.indexOf(k) : MK.length + g * PK.length + PK.indexOf(k), place = spot[ix] = (spot[ix] ?? -1) + 1; return `{${ix},${place},${s},${amt}f}`; });
   put(gen, `// Made by tools/build_ui.js from ui/presets.js. Do not edit.

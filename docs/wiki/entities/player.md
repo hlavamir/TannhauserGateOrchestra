@@ -2,7 +2,7 @@
 title: "Player"
 type: entity
 created: 2026-12-28
-modified: 2026-12-31
+modified: 2027-01-02
 schema_version: "1.4.0"
 term: "Player"
 definition: "One of the eight virtual musicians; each makes its own part out of the same sound"
@@ -12,17 +12,19 @@ history:
   - "2026-12-31 14:11 hlavamir"
   - "2026-12-31 14:51 hlavamir"
   - "2026-12-31 16:56 hlavamir"
+  - "2027-01-01 22:39 hlavamir"
+  - "2027-01-02 11:56 hlavamir"
 ---
 
 # Player
 
 > One of the eight virtual musicians. All hear the same sound; their settings decide what each makes of it.
 
-There are always eight, one row each in the window. A player has 37 settings, spread over the tabs:
+There are always eight, one row each in the window. A player has 39 settings, spread over the tabs:
 
 | Tab | Settings |
 |---|---|
-| Notes | Which notes it follows, octave (-2 to +2), arp, and how it [wanders](../concepts/wandering-and-patterns.md) |
+| Notes | Which notes it follows, octave (relative or absolute), arp, and how it [wanders](../concepts/wandering-and-patterns.md) |
 | Timing | Attack, decay, sustain, release, amp LFO |
 | Character | [Body](resonant-bodies.md), its amount, ring and brightness |
 | Grains | Size, overlap, delay, scatter, reverse, feedback |
@@ -36,6 +38,19 @@ On/off, solo and level are in every tab.
 - **All notes:** the chord, at most its five highest notes.
 - **Highest, Lowest, Middle:** a single voice, like a section of an orchestra.
 - **Wandering:** one note at a time, moving through the chord, see [wandering and patterns](../concepts/wandering-and-patterns.md).
+
+## Octave: relative or absolute
+
+**Relative** shifts what the player hears by -2 to +2 octaves. So it moves with the hands.
+
+**Absolute** is a place. The player brings its note into the octave that begins at a chosen note, from E-1 to C6 (20 Hz to 2.1 kHz, middle C is C3), whatever is played. *Lowest* from E0 is a bass that always lies between 41 and 78 Hz. With a shift alone that isn't possible: with the lowest key at middle C and one octave down, nothing is left below 90 Hz.
+
+- A chord (*All notes*) moves as one, and its lowest note decides. Every note in an octave of its own would need a pitch shifter per note.
+- A melody leaps where the octave ends. That is why the octave can begin at any note, not only at C.
+- Far up, a grain reads its piece of tape many times faster. Grains get shorter there, and more of them play, so that no holes appear.
+- In the window, a click on the text between the buttons changes over. The player keeps the octave it is in at that moment, as far as the other way can express it.
+
+In the code: `home` and `shiftOf` in [src/engine.h](../../../src/engine.h). Version 1.9.6 had a choice "Bass" under Follows instead, see [saved state](parameters-and-saved-state.md).
 
 ## Knobs for all players together
 

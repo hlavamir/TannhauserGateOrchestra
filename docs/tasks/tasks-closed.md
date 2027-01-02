@@ -2,6 +2,16 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 13. [Feature] Absolute octave
+
+**Closed:** 2027-01-02. Released with 1.9.7.
+The octave of a player is a shift or a place where it always stays. Replaces the choice Bass of 1.9.6; songs are converted. See [player](../wiki/entities/player.md).
+
+### 12. [Feature] Deep bass in every setup, macros first
+
+**Closed:** 2027-01-01. Released with 1.9.6.
+A new choice under Follows, Bass, which always lands between 41 and 78 Hz. Every setup has a drone on it. The host lists the eight macros before everything else. See [setups](../wiki/entities/setups.md) and [host parameters](../wiki/entities/host-parameters.md).
+
 ### 11. [Feature] Sixteen setups
 
 **Closed:** 2027-01-01. Released with 1.9.4.

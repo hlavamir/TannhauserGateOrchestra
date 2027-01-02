@@ -321,8 +321,10 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     std::vector<std::pair<int, double>> in; for (int32 i = 0; i < n; i++) { int32 id; double v; if (!r.readInt32(id) || !r.readDouble(v)) return kResultFalse; const int ix = ixOf((uint32)id); if (ver < 2 && ix == mMix && v >= 0) v = std::atan2(1., v) * 2 / PI;      // version 1 had "Original", which added dry sound to a full wet one
         if (ix >= 0) in.push_back({ix, v}); }
     std::vector<double> val(NPAR); const auto base = [&](auto&& x) { for (int i = 0; i < NPAR; i++) { x[i] = i >= mUser && i < mUserBoth + NUSER ? 0 : factory(i);      // macros that a song doesn't know move nothing
-        const int s = i < NM ? -1 : (i - NM) % NQ - qTime; if (ver < 3 && s >= 0 && s < 4) x[i] = OLD_STEPS[s]; } };
-    base(val); for (auto& [ix, v] : in) if (std::isfinite(v)) val[ix] = within(def(ix), v);
+        const int s = i < NM ? -1 : (i - NM) % NQ - qTime; if (ver < 3 && s >= 0 && s < 4) x[i] = OLD_STEPS[s]; if (i >= NM && (i - NM) % NQ == qFixed) x[i] = 0; if (i >= NM && (i - NM) % NQ == qFloor) x[i] = 48; } };      // nor is anything in an absolute octave there
+    const auto isBass = [](int ix, double v) { return ix >= NM && (ix - NM) % NQ == qNotes && std::round(v) == OLD_BASS; }; std::array<bool, NP> bass = {}, bassQ = {};
+    base(val); for (auto& [ix, v] : in) if (std::isfinite(v)) { val[ix] = within(def(ix), v); if (isBass(ix, v)) bass[playerOf(ix)] = true; }
+    for (int p = 0; p < NP; p++) if (bass[p]) unbass(val, p);
     if (ver < 3) modernize(val);
     for (int i = 0; i < NPAR; i++) put(i, val[i]);
     for (int p = 0; p < NP; p++) { const int k = NM + p * NQ; put(k + qPlace, placeOf(pv[k + qHp].load(), pv[k + qLp].load())); }
@@ -339,7 +341,8 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
     if (f != recording().path) loadSample(f, false);
     Stored q; int32 many = 0; if (r.readInt32(many) && many > 0 && many <= 4096) {      // sets from before 1.1 end here
         base(q.v);
-        q.any = true; for (int32 i = 0; i < many && q.any; i++) { int32 id; double v; if (!r.readInt32(id) || !r.readDouble(v)) q.any = false; else if (const int ix = ixOf((uint32)id); ix >= 0 && std::isfinite(v)) q.v[ix] = within(def(ix), v); }
+        q.any = true; for (int32 i = 0; i < many && q.any; i++) { int32 id; double v; if (!r.readInt32(id) || !r.readDouble(v)) q.any = false; else if (const int ix = ixOf((uint32)id); ix >= 0 && std::isfinite(v)) { q.v[ix] = within(def(ix), v); if (isBass(ix, v)) bassQ[playerOf(ix)] = true; } }
+        for (int p = 0; p < NP; p++) if (bassQ[p]) unbass(q.v, p);
         if (ver < 3) modernize(q.v);
         q.any = q.any && readText(r, q.name, 200) && readText(r, q.path, 4096);
     }

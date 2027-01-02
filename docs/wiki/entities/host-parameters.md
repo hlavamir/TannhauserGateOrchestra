@@ -15,6 +15,7 @@ history:
   - "2026-12-31 16:56 hlavamir"
   - "2027-01-01 19:43 hlavamir"
   - "2027-01-01 22:16 hlavamir"
+  - "2027-01-01 22:39 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -25,19 +26,21 @@ history:
 
 | Places | What |
 |---|---|
-| 1 to 8 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
-| 9 to 16 | Level of players 1 to 8 |
-| 17 to 24 | Up/Down of players 1 to 8 |
-| 25 to 32 | Width of players 1 to 8 |
-| 33 to 40 | Solo of players 1 to 8 |
-| 41 to 48 | Players 1 to 8 on or off |
-| 49 to 56 | The eight macros of the user, see [modulation](modulation.md) |
+| 1 to 8 | The eight macros of the user, see [modulation](modulation.md) |
+| 9 to 16 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
+| 17 to 24 | Level of players 1 to 8 |
+| 25 to 32 | Up/Down of players 1 to 8 |
+| 33 to 40 | Width of players 1 to 8 |
+| 41 to 48 | Solo of players 1 to 8 |
+| 49 to 56 | Players 1 to 8 on or off |
 
 Three more entries carry the sustain pedal, the pitch wheel and the modulation wheel, see [MIDI input](midi-input.md). They can't be automated.
 
 **Why so few.** Ableton Live fills a plugin's panel by itself only up to 64 parameters. With more, the panel starts empty and every control has to be added by hand. The plugin has over 300, so it shows the ones that are played, and stays below that even if Live counts the three for pedal and wheels.
 
-**Why this order.** Controllers go through the list in banks of eight. So every bank is one row that belongs together. The first two are the most important ones, because some controllers reach no more than 16: the main knobs, then the level of each player.
+**Why this order.** Controllers go through the list in banks of eight. So every bank is one row that belongs together. The first two are the most important ones, because some controllers reach no more than 16: the macros, which do what the chosen [setup](setups.md) has made for them, then the main knobs.
+
+**The order is only a list.** Every parameter has an id of its own that never changes, and hosts save automation under it. So the list can be sorted anew without harm to saved songs.
 
 **Names.** The macros carry the names the user gives them. When one changes, the plugin asks the host to read all names again (`kParamTitlesChanged`). Their values read from 0 to 100%, or from -100 to 100% while they are bipolar.
 
@@ -61,17 +64,18 @@ Tried in Live 12 on 2026-12-31: the panel fills by itself with all 48, a Launch 
 
 The eight macros were tried there on 2027-01-01 and work.
 
-A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the same first 16 on its macros, so a controller finds them no matter whether the rack or the plugin in it is selected. Live keeps a list of the parameters in the rack, in its own order. [tools/rack.py](../../../tools/rack.py) puts that list and the macros right, and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some. Live opens a rack only if it is at least as new as the Live that saved it. This one was saved in 12.2.6, and 12.0 refuses it.
+A MIDI mapping can't be delivered with a plugin, but an Instrument Rack can. The one in `racks/` has the main knobs and the level of each player on its 16 macros. It was saved before the plugin had macros of its own, so those are only reached by selecting the plugin in it. Live keeps a list of the parameters in the rack, in its own order. [tools/rack.py](../../../tools/rack.py) puts that list and the macros right, and refuses a rack that holds a folder path, because Live and the plugin's own state can carry some. Live opens a rack only if it is at least as new as the Live that saved it. This one was saved in 12.2.6, and 12.0 refuses it.
 
 Live saves MIDI mappings with the song only, not with a rack or a device. A template set or a controller that follows the selected device gets around that. For the Launch Control XL 3 there is also a [direct connection](launch-control.md).
 
 ## Open questions
 
-- Does Live show a new macro name at once, also on a controller and after a song is opened?
+- Live 12.2.6 on macOS shows new macro names after choosing a setup, Live 12.0 on Windows went on showing the old ones. Is it the version or the system?
+- Does a song saved before 1.9.6 keep the old order of the panel in Live?
 - Does Live count the three entries for pedal and wheels towards its 64? It matters if more than five are added.
 
 ## History
 
-- 2027-01-01: the eight macros were added at the end.
+- 2027-01-01: the eight macros were added at the end, and moved to the beginning a few hours later. Before that the main knobs were 1 to 8 and the levels 9 to 16.
 - 2026-12-31: the list took over the layout of the direct connection to a [Launch Control XL 3](launch-control.md), which is now off by default.
 - 2026-12-27 → 2026-12-31: the host saw all parameters.

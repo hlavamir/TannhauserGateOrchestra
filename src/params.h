@@ -52,10 +52,11 @@ inline constexpr Def PLAYER[] = {
     {"wanderOrder", "Wander pattern", 0, NORDER - 1, kChoice, uNone},
     {"place", "Up/Down", 0, 1, kLin, uPct},      // follows from High-pass and Low-pass, and moves both
     {"arp", "Arp", 0, 1, kSwitch, uNone},
-    {"decay", "Decay", .01, 15, kLog, uSec}, {"sus", "Sustain", 0, 1, kLin, uPct}, {"ampRate", "Amp LFO speed", .01, 8, kLog, uRate}};
+    {"decay", "Decay", .01, 15, kLog, uSec}, {"sus", "Sustain", 0, 1, kLin, uPct}, {"ampRate", "Amp LFO speed", .01, 8, kLog, uRate},
+    {"fixed", "Octave absolute", 0, 1, kSwitch, uNone}, {"floor", "Octave from", 16, 96, kStep, uNote}};      // absolute: always in the octave that begins at this note
 constexpr int NM = sizeof(MACRO) / sizeof(Def), NQ = sizeof(PLAYER) / sizeof(Def), NPAR = NM + NP * NQ;
 enum MacroIx { mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume, mFilm, mBypass, mSource, mSustain, mLatch, mSound, mSynth, mSampler = mSound + 17, mGlide = mSampler + 15, mBend, mBendRange, mLfo, mWheel = mLfo + 20, mUser, mUserBoth = mUser + 8 };      // first of each group
-enum PlayerIx { qOn, qSolo, qLevel, qHp = 15, qLp = 16, qWidth = 21, qSwell = 25, qEntry, qDrift, qTime, qSync, qBeat, qChance, qPlace = 34 };
+enum PlayerIx { qOn, qSolo, qLevel, qNotes, qOctave, qHp = 15, qLp = 16, qWidth = 21, qSwell = 25, qEntry, qDrift, qTime, qSync, qBeat, qChance, qPlace = 34, qFixed = 39, qFloor };
 constexpr int NLFO = 4, NUSER = 8;
 static_assert(mUserBoth + NUSER == NM);
 enum LfoShape { kSine4, kTri4, kSquare4, kDown4, kUp4, kNoise4, kRandom4 };
@@ -99,9 +100,9 @@ inline double toNorm(const Def& d, double v) {
 // What the host sees, in the order of its list. Live fills a plugin's panel by itself only up to 64 parameters, and controllers
 // go through the list in banks of 8, so it is short and sorted by what belongs together. Everything else stays inside the plugin.
 constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qLevel, qPlace, qWidth, qSolo, qOn};
-constexpr int NHM = sizeof HOST_MACROS / sizeof(int), NPH = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int)), NHOST = NPH + NUSER;      // then three more that only carry the pedal and the two wheels
+constexpr int NHM = NUSER + (int)(sizeof HOST_MACROS / sizeof(int)), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // the user's macros come first. After these there are three more that only carry the pedal and the two wheels
 constexpr int NLIST = NHOST + 3;
-inline int hosted(int k) { return k < NHM ? HOST_MACROS[k] : k >= NPH && k < NHOST ? mUser + k - NPH : k < NPH ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
+inline int hosted(int k) { return k < NUSER ? mUser + k : k < NHM ? HOST_MACROS[k - NUSER] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
 inline bool isHosted(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return true; return false; }
 inline bool isUser(int ix) { return ix >= mUser && ix < mUser + NUSER; }
 inline double userOut(double v, bool both) { return both ? 2 * v - 1 : v; }      // what a macro gives, from its value
@@ -121,6 +122,10 @@ template <class V> void modernize(V&& v) {
         bool same = v[k + 3] != kWander; for (int i = 0; i < 4; i++) same &= std::fabs(v[k + qTime + i] - OLD_STEPS[i]) < 1e-6; if (same) { v[k + qSync] = 1; v[k + qBeat] = 5; v[k + qChance] = 1; }
     }
 }
+
+// 1.9.6 had a choice Bass under Follows: the lowest note, always between 41 and 78 Hz. Now it is Lowest with an absolute octave.
+constexpr int OLD_BASS = 5, BASS_FLOOR = 28;
+template <class V> void unbass(V&& v, int p) { const int k = NM + p * NQ; v[k + qNotes] = kLow; v[k + qFixed] = 1; v[k + qFloor] = clampd(BASS_FLOOR + 12 * v[k + qOctave], 16, 96); v[k + qOctave] = 0; }
 
 inline double factory(int ix) { if (ix < NM) return FACTORY_MACROS[ix]; const double* f = FACTORY_PLAYERS[playerOf(ix)]; return isPlace(ix) ? placeOf(f[qHp], f[qLp]) : f[(ix - NM) % NQ]; }
 
@@ -156,7 +161,7 @@ template <class F> void toSettings(F&& v, Settings& s) {
         p.on = n() > .5; p.solo = n() > .5; p.level = n(); p.notes = (int)n(); p.octave = (int)n(); p.body = (int)n(); p.amount = n(); p.ring = n(); p.tone = n();
         p.size = n(); p.density = n(); p.delay = n(); p.spray = n(); p.reverse = n(); p.feedback = n(); p.hp = n(); p.lp = n(); p.res = n(); p.lfoRate = n(); p.lfoDepth = n();
         p.pan = n(); p.width = n(); p.distance = n(); p.panRate = n(); p.panDepth = n(); p.swell = n(); n(); p.drift = n();
-        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1); n(); p.arp = n() > .5; p.decay = n(); p.sustain = n(); p.ampRate = n();
+        p.wanderTime = n(); p.wanderSync = n() > .5; p.wanderBeat = (int)clampd(n(), 0, NBEAT - 1); p.wanderChance = n(); p.release = n(); p.wanderOrder = (int)clampd(n(), 0, NORDER - 1); n(); p.arp = n() > .5; p.decay = n(); p.sustain = n(); p.ampRate = n(); p.fixed = n() > .5; p.floor = (int)n();
     }
 }
 

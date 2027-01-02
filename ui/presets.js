@@ -1,9 +1,11 @@
 // Seats: who plays what. Shared by the interface and the offline test.
 const NAMES = ['Floor', 'Low brass', 'Cellos', 'Voices', 'Metal', 'Glass', 'High strings', 'Air'];
-const BASE = { on: true, solo: false, level: .7, notes: 'all', octave: 0, body: 'none', amount: .6, ring: 1.5, tone: .5,
+const BASE = { on: true, solo: false, level: .7, notes: 'all', octave: 0, fixed: 0, floor: 48, body: 'none', amount: .6, ring: 1.5, tone: .5,
   size: 220, density: 4, delay: .1, spray: .15, reverse: 0, feedback: 0, hp: 40, lp: 6000, res: .1, lfoRate: .1, lfoDepth: .3,
   pan: 0, width: .4, panRate: .06, panDepth: 0, distance: .35, swell: 1, decay: 1, sus: 1, release: 4, entry: 0, drift: .2, ampRate: .06, wanderTime: 4, wanderSync: 1, wanderBeat: 5, wanderChance: 1, wanderOrder: 'random', arp: 0 };
 const ROAM = { wanderSync: 0, wanderBeat: 8, wanderChance: .75 };      // a wandering player in a setup takes its time
+// The low drone under every setup: always between 41 and 78 Hz, wherever one plays. Slow, close, in the middle
+const DEEP = { notes: 'low', fixed: 1, floor: 28, hp: 24, lp: 240, res: .3, lfoDepth: .8, lfoRate: .045, width: .1, distance: .15, swell: 2, size: 700, density: 5, spray: .3, release: 4, level: .96 };
 const MACROS = { alien: 0, motion: 0, swell: 0, distance: 0, room: 5, guard: .7, mix: 1, volume: .8, film: .8 };
 // The instrument inside. Belongs to the plugin only; choosing a setup leaves it alone.
 const SOUND = { sound: 'synth', wave: 'saw', wave2: 'square', pitch2: -12, detune: 12, blend: .35, sub: .25, noise: 0, synCut: 1800, synRes: .15, synEnv: 1.5, synA: .03, synD: 1.5, synS: .75, synR: .6, synVel: .5, synLevel: .8,
@@ -21,11 +23,11 @@ const given = hands => { const names = Array(8).fill(''), moves = []; let n = 0;
     for (const at in to) { const [who, key] = at.includes('.') ? at.split('.') : ['', at]; for (const g of !who ? [-1] : who === 'all' ? [0, 1, 2, 3, 4, 5, 6, 7] : who.split(' ').map(x => x - 1)) moves.push([g, key, src, to[at]]); } }
   return { names, moves }; };
 const atRest = hands => Object.fromEntries(hands.filter(h => !/^L[1-4]$/.test(h[0])).flatMap(([, , both], i) => [[`u${i + 1}`, both ? .5 : 0], [`u${i + 1}Both`, both ? 1 : 0]]));
-const mk = (macros, rows, hands) => ({ ...given(hands), macros: { ...MACROS, ...macros, ...atRest(hands) }, own: Object.keys(macros).concat(Object.keys(atRest(hands))), bypass: false, players: rows.map((r, i) => ({ ...BASE, lfoRate: [.05, .07, .09, .06, .12, .15, .11, .08][i], panRate: [.03, .05, .04, .035, .07, .09, .06, .045][i], ampRate: [.035, .043, .051, .059, .067, .075, .083, .091][i], ...(r.notes === 'wander' ? ROAM : {}), release: r.notes === 'low' ? 2.5 : BASE.release, ...r })) }); // different LFO speeds, so nobody moves in lockstep
+const mk = (macros, rows, hands) => ({ ...given(hands), macros: { ...MACROS, ...macros, ...atRest(hands) }, own: Object.keys(macros).concat(Object.keys(atRest(hands))), bypass: false, players: rows.map((r, i) => ({ ...BASE, lfoRate: [.05, .07, .09, .06, .12, .15, .11, .08][i], panRate: [.03, .05, .04, .035, .07, .09, .06, .045][i], ampRate: [.035, .043, .051, .059, .067, .075, .083, .091][i], ...(r.notes === 'wander' ? ROAM : {}), release: r.notes === 'low' ? 2.5 : BASE.release, ...r, level: r.fixed ? r.level ?? BASE.level : Math.round((r.level ?? BASE.level) * 82) / 100 })) }); // different LFO speeds, so nobody moves in lockstep. All the others are a little quieter than written, to leave room for the bass
 const GROUPS = { Classical: {
-  'Full orchestra': mk({}, [
-    { notes: 'low', octave: -1, body: 'string', amount: .5, ring: 3, tone: .25, hp: 30, lp: 260, width: .1, distance: .1, swell: 1.6, size: 400, level: .74 },
-    { notes: 'low', body: 'choir', amount: .5, tone: .6, hp: 80, lp: 900, res: .25, lfoDepth: .7, lfoRate: .07, pan: .4, width: .2, distance: .3, swell: 3 },
+  'Full orchestra': mk({ room: 7 }, [
+    { ...DEEP, body: 'string', amount: .55, ring: 5, tone: .3, lp: 280, swell: 1.6 },
+    { notes: 'low', fixed: 1, floor: 40, hp: 60, lp: 480, res: .45, lfoDepth: 1.3, lfoRate: .06, pan: .3, width: .25, distance: .3, swell: 3, size: 500, spray: .4, release: 4, drift: .35, level: .74 },
     { notes: 'mid', body: 'string', amount: .75, ring: 2.5, tone: .5, hp: 120, lp: 2200, pan: .62, width: .2, distance: .3, swell: 1.5, drift: .35 },
     { notes: 'all', body: 'choir', amount: .85, ring: .8, tone: .7, hp: 250, lp: 3800, pan: 0, width: .9, distance: .75, swell: 4.2, size: 350, spray: .4 },
     { notes: 'wander', body: 'metal', amount: .85, ring: 4, tone: .6, hp: 300, lp: 5200, pan: -.6, width: .25, distance: .4, swell: 1.8, panDepth: .15, drift: .5 },
@@ -42,9 +44,9 @@ const GROUPS = { Classical: {
     ['Distance', { distance: .5, room: .3 }, 1],
     ['Otherworld', { alien: .5, '2 3 4 7.reverse': .7, '3 4 7.feedback': .6, '3 4 7.size': -.3 }],
   ]),
-  'String section': mk({ room: 2.8 }, [
-    { notes: 'low', octave: -1, body: 'string', amount: .55, ring: 2, tone: .3, hp: 30, lp: 420, width: .15, pan: .25, distance: .25, swell: .7, size: 380, level: .74 },
-    { notes: 'low', body: 'string', amount: .65, ring: 2, tone: .4, hp: 70, lp: 1300, pan: .55, width: .25, distance: .25, swell: .55, drift: .25 },
+  'String section': mk({ room: 4.5 }, [
+    { ...DEEP, body: 'string', amount: .7, ring: 5, tone: .35, lp: 340, res: .2, lfoDepth: .6, swell: 1.1, size: 700 },
+    { notes: 'low', octave: -1, body: 'string', amount: .7, ring: 3, tone: .4, hp: 50, lp: 1000, res: .25, lfoDepth: .8, lfoRate: .06, pan: .45, width: .25, distance: .25, swell: .9, size: 420, drift: .3, level: .74 },
     { notes: 'mid', body: 'string', amount: .7, ring: 1.8, tone: .45, hp: 130, lp: 2400, pan: .3, width: .3, distance: .3, swell: .6, drift: .3 },
     { notes: 'mid', body: 'string', amount: .6, ring: 1.6, tone: .5, hp: 180, lp: 3000, pan: -.1, width: .35, distance: .35, swell: .75, drift: .35, size: 300, spray: .25 },
     { notes: 'all', body: 'string', amount: .6, ring: 1.4, tone: .5, hp: 200, lp: 3600, pan: -.35, width: .45, distance: .4, swell: .8, drift: .35, size: 320, spray: .3, level: .66 },
@@ -54,35 +56,35 @@ const GROUPS = { Classical: {
   ], [
     ['Brightness', { 'all.lp': .24, 'all.tone': .4, '2 3 4 5 6 7 8.hp': .1 }, 1],
     ['Tremolo', { 'all.drift': .6, 'all.ampRate': .5 }],
-    ['Basses', { '1 2.level': .28, '6 7 8.level': -.25 }],
+    ['Basses', { '2.level': .4, '1.res': .35, '6 7 8.level': -.25 }],
     ['Violins', { '6 7 8.level': .35, '1 2 3.level': -.2 }],
     ['Con sordino', { 'all.lp': -.15, 'all.amount': -.3, 'all.res': .2 }],
     ['Attack', { swell: .5, 'all.release': .2 }, 1],
     ['Hall', { room: .45, distance: .3 }],
     ['Sul ponticello', { 'all.hp': .12, 'all.ring': .25, 'all.feedback': .45 }],
   ]),
-  'String quartet': mk({ room: 2.1 }, [
+  'String quartet': mk({ room: 4 }, [
     { notes: 'low', octave: -1, body: 'string', amount: .7, ring: 1.6, tone: .4, hp: 55, lp: 1600, pan: .45, width: .1, distance: .12, swell: .18, release: 3.0, size: 260, drift: .15, level: .76 },
     { notes: 'mid', body: 'string', amount: .75, ring: 1.4, tone: .5, hp: 120, lp: 2800, pan: .18, width: .1, distance: .12, swell: .22, release: 3.1, size: 240, drift: .2 },
     { notes: 'wander', body: 'string', amount: .75, ring: 1.3, tone: .55, hp: 180, lp: 4000, pan: -.2, width: .1, distance: .12, swell: .2, release: 3.1, size: 220, drift: .25, wanderTime: 2.6, wanderChance: .7, wanderOrder: 'updown' },
     { notes: 'high', body: 'string', amount: .8, ring: 1.3, tone: .6, hp: 220, lp: 6000, pan: -.5, width: .1, distance: .1, swell: .16, release: 3.2, size: 220, drift: .25, level: .74 },
     { notes: 'all', body: 'string', amount: .6, ring: 1.5, tone: .45, hp: 120, lp: 2600, width: .8, distance: .5, swell: .9, size: 320, spray: .3, level: 0 },
     { notes: 'high', octave: 1, body: 'string', amount: .7, ring: 1.2, tone: .7, hp: 500, lp: 8500, pan: -.3, width: .25, distance: .35, swell: .6, drift: .3, level: 0 },
-    { notes: 'low', octave: -1, body: 'string', amount: .5, ring: 2.5, tone: .2, hp: 30, lp: 240, width: .05, distance: .15, swell: .6, level: 0 },
+    { ...DEEP, body: 'string', amount: .65, ring: 5, tone: .3, lp: 220, res: .2, lfoDepth: .6, swell: 1.4, size: 700, level: .86 },
     { notes: 'all', octave: 1, body: 'choir', amount: .7, tone: .6, hp: 350, lp: 4200, width: .9, distance: .8, swell: 2.5, level: 0 },
   ], [
     ['Brightness', { '1 2 3 4.lp': .24, '1 2 3 4.tone': .4, '2 3 4.hp': .1 }, 1],
     ['Vibrato', { '1 2 3 4.drift': .45, '1 2 3 4.ampRate': .55 }],
     ['More players', { '5.level': .6, '1 2 3 4.width': .3 }],
     ['High violin', { '6.level': .95, '1 2.level': -.2 }],
-    ['Double bass', { '7.level': 1, '7.lp': .08 }],
+    ['Double bass', { '7.level': .24, '7.lp': .22, '7.tone': .4, '7.res': .2 }],
     ['Attack', { swell: .5, '1 2 3 4.swell': .2, '1 2 3 4.release': .25 }, 1],
     ['Room', { room: .5, '1 2 3 4.distance': .45 }],
     ['Ghost choir', { '8.level': .95, '1 2 3 4.feedback': .8, '3 4.reverse': .6 }],
   ]),
-  'Slow brass': mk({ room: 4 }, [
-    { notes: 'low', octave: -1, hp: 28, lp: 240, res: .2, width: .05, distance: .1, swell: 2, level: .8, body: 'string', amount: .3 },
-    { notes: 'low', hp: 60, lp: 500, res: .35, lfoRate: .05, lfoDepth: 1.3, pan: .35, width: .2, swell: 3.3, level: .75 },
+  'Slow brass': mk({ room: 7 }, [
+    { ...DEEP, lp: 260, res: .4, lfoDepth: 1.1, swell: 2, size: 700 },
+    { notes: 'low', fixed: 1, floor: 40, hp: 55, lp: 480, res: .5, lfoRate: .05, lfoDepth: 1.5, pan: .35, width: .25, swell: 3, size: 400, release: 4, drift: .35, level: .8 },
     { notes: 'mid', hp: 90, lp: 800, res: .35, lfoRate: .06, lfoDepth: 1.4, pan: .7, width: .2, swell: 4.3 },
     { notes: 'high', hp: 140, lp: 1200, res: .35, lfoRate: .045, lfoDepth: 1.3, pan: -.4, width: .2, swell: 4.7 },
     { notes: 'all', octave: -1, hp: 60, lp: 700, res: .3, lfoRate: .08, lfoDepth: 1.2, pan: -.7, width: .3, distance: .5, swell: 5.8, level: .65 },
@@ -99,14 +101,14 @@ const GROUPS = { Classical: {
     ['Distance', { distance: .5, room: .4 }, 1],
     ['Choir behind', { '6 7.level': .4, '6.amount': .4, '6 7.lp': .1 }],
   ]),
-  'Woodwinds': mk({ room: 2.6 }, [
-    { notes: 'low', octave: -1, body: 'choir', amount: .55, tone: .35, hp: 60, lp: 750, res: .25, pan: .35, width: .1, distance: .25, swell: .35, release: 2.3, drift: .2, level: .76 },
+  'Woodwinds': mk({ room: 5 }, [
+    { ...DEEP, body: 'choir', amount: .45, ring: 2, tone: .4, lp: 300, res: .35, lfoDepth: .9, swell: 1.2, size: 600 },
     { notes: 'low', body: 'string', amount: .35, ring: .5, tone: .35, hp: 110, lp: 1100, res: .3, pan: .15, width: .12, distance: .25, swell: .3, release: 2.4, drift: .25 },
     { notes: 'mid', body: 'choir', amount: .6, tone: .5, hp: 200, lp: 1900, res: .3, pan: -.15, width: .12, distance: .25, swell: .35, release: 2.5, drift: .3 },
     { notes: 'high', body: 'choir', amount: .65, tone: .7, hp: 380, lp: 3200, res: .35, pan: -.35, width: .1, distance: .2, swell: .25, release: 2.5, drift: .3, level: .66 },
     { notes: 'wander', octave: 1, body: 'breath', amount: .6, tone: .6, hp: 500, lp: 4800, res: .2, pan: .5, width: .12, distance: .25, swell: .2, release: 2.3, drift: .35, wanderTime: 1.6, wanderChance: .65, wanderOrder: 'updown', level: .74 },
     { notes: 'high', octave: 1, body: 'breath', amount: .65, tone: .7, hp: 600, lp: 5600, res: .15, pan: -.55, width: .15, distance: .35, swell: .6, release: 2.9, drift: .4, level: .66 },
-    { notes: 'all', body: 'breath', amount: .5, tone: .4, hp: 250, lp: 2200, width: .8, distance: .6, swell: 1.4, spray: .3, size: 300, level: .5 },
+    { notes: 'all', body: 'breath', amount: .5, tone: .4, hp: 250, lp: 2200, width: .9, distance: .6, swell: 1.4, spray: .5, size: 400, reverse: .3, level: .5 },
     { notes: 'wander', octave: 2, body: 'breath', amount: .75, tone: .8, hp: 1500, lp: 9000, pan: .2, width: .15, distance: .5, swell: .12, release: .9, drift: .4, wanderTime: .7, wanderChance: .5, wanderOrder: 'random', level: 0 },
   ], [
     ['Brightness', { '1 2 3 4 5 6 7.lp': .24, '1 2 3 4 5 6 7.tone': .4, '2 3 4 5 6.hp': .1 }, 1],
@@ -119,7 +121,7 @@ const GROUPS = { Classical: {
     ['Birds', { '8.level': .75, '5.wanderTime': -.25, '5.wanderChance': .35 }],
   ]),
   'Cathedral choir': mk({ room: 9 }, [
-    { notes: 'low', octave: -1, body: 'choir', amount: .5, tone: .3, hp: 35, lp: 420, width: .15, distance: .3, swell: 1.6, size: 380, level: .76 },
+    { ...DEEP, body: 'choir', amount: .6, ring: 3, tone: .6, lp: 330, res: .45, lfoDepth: 1, swell: 1.8 },
     { notes: 'low', body: 'choir', amount: .9, tone: .5, hp: 80, lp: 1300, pan: .55, width: .25, distance: .4, swell: 1.4, size: 320 },
     { notes: 'mid', body: 'choir', amount: .95, tone: .6, hp: 140, lp: 2200, pan: .25, width: .3, distance: .45, swell: 1.7, size: 320, drift: .3 },
     { notes: 'mid', octave: 1, body: 'choir', amount: .95, tone: .7, hp: 260, lp: 3400, pan: -.25, width: .3, distance: .5, swell: 2, size: 300, drift: .3, level: .62 },
@@ -137,7 +139,7 @@ const GROUPS = { Classical: {
     ['Nave', { room: .26, distance: .45 }, 1],
     ['Whispers', { '3 5 7.spray': .8, '3 5 7.hp': .3, '3 5 7.size': -.6, '3 5 7.density': -.35 }],
   ]),
-  'Pizzicato': mk({ room: 2, guard: .6 }, [
+  'Pizzicato': mk({ room: 4, guard: .6 }, [
     { notes: 'low', octave: -1, body: 'string', amount: .7, ring: 1, tone: .35, hp: 40, lp: 700, pan: .3, width: .1, distance: .15, swell: .01, decay: .5, sus: 0, release: .4, arp: 1, wanderBeat: 7, delay: 0, spray: .02, size: 120, drift: 0, level: .95 },
     { notes: 'low', body: 'string', amount: .75, ring: .8, tone: .5, hp: 90, lp: 1700, pan: .55, width: .1, distance: .2, swell: .01, decay: .35, sus: 0, release: .3, arp: 1, wanderBeat: 5, delay: 0, spray: .02, size: 100, drift: 0, level: .85 },
     { notes: 'wander', body: 'string', amount: .8, ring: .7, tone: .6, hp: 160, lp: 3200, pan: .2, width: .1, distance: .2, swell: .01, decay: .3, sus: 0, release: .25, wanderSync: 1, wanderBeat: 2, wanderChance: 1, wanderOrder: 'updown', delay: 0, spray: .02, size: 90, drift: 0, level: .9 },
@@ -145,19 +147,19 @@ const GROUPS = { Classical: {
     { notes: 'high', octave: 1, body: 'string', amount: .8, ring: .6, tone: .75, hp: 400, lp: 7000, pan: -.6, width: .1, distance: .25, swell: .01, decay: .25, sus: 0, release: .25, arp: 1, wanderBeat: 4, wanderChance: .85, delay: 0, spray: .02, size: 80, drift: 0, level: .8 },
     { notes: 'all', body: 'string', amount: .6, ring: 1.4, tone: .45, hp: 150, lp: 2800, width: .8, distance: .55, swell: .9, size: 320, spray: .3, drift: .3, level: 0 },
     { notes: 'wander', octave: 2, body: 'glass', amount: .85, ring: .9, tone: .6, hp: 1200, lp: 11000, pan: .6, width: .15, distance: .4, swell: .01, decay: .3, sus: 0, release: .4, wanderSync: 1, wanderBeat: 2, wanderChance: .45, wanderOrder: 'random', delay: .25, spray: .02, size: 70, drift: 0, level: 0 },
-    { notes: 'low', octave: -1, body: 'string', amount: .4, ring: 2, tone: .2, hp: 28, lp: 260, width: .05, distance: .15, swell: .5, drift: .1, level: 0 },
+    { ...DEEP, body: 'string', amount: .5, ring: 6, tone: .25, lp: 210, swell: 1.6, level: .88 },
   ], [
     ['Brightness', { '1 2 3 4 5.lp': .24, '1 2 3 4 5.tone': .4, '2 3 4 5.hp': .1 }, 1],
     ['Busy', { '3 4 5 7.wanderChance': .6, '4 5.level': .12 }],
     ['Let it ring', { '1 2 3 4 5.decay': .3, '1 2 3 4 5.ring': .35, '1 2 3 4 5.release': .35 }],
     ['Echoes', { '3 4 5 7.feedback': .7, '3 4 5 7.delay': .11 }],
     ['Bowed strings', { '6.level': .65 }],
-    ['Bass drone', { '8.level': .8 }],
+    ['Bass drone', { '8.level': .22, '8.lp': .4, '8.res': .25, '8.tone': .5, '8.amount': .4 }],
     ['Hall', { room: .5, '1 2 3 4 5 7.distance': .45 }],
     ['Music box', { '7.level': .85, '1 2 3.level': -.3, '3 4 5.hp': .12 }],
   ]),
-  'Harp and celesta': mk({ room: 4.5 }, [
-    { notes: 'low', octave: -1, body: 'string', amount: .6, ring: 3, tone: .25, hp: 35, lp: 420, width: .1, distance: .25, swell: 1.2, drift: .2, level: .66 },
+  'Harp and celesta': mk({ room: 7 }, [
+    { ...DEEP, body: 'string', amount: .5, ring: 5, tone: .25, lp: 250 },
     { notes: 'wander', body: 'string', amount: .9, ring: 2.5, tone: .5, hp: 120, lp: 3600, pan: -.35, width: .2, distance: .2, swell: .01, decay: .9, sus: .06, release: 1.5, wanderSync: 1, wanderBeat: 2, wanderChance: 1, wanderOrder: 'updown', delay: 0, spray: .03, size: 110, drift: 0, level: .8 },
     { notes: 'wander', octave: 1, body: 'string', amount: .9, ring: 2.5, tone: .6, hp: 250, lp: 6000, pan: -.15, width: .25, distance: .25, swell: .01, decay: .7, sus: .05, release: 1.5, wanderSync: 1, wanderBeat: 1, wanderChance: .8, wanderOrder: 'up', delay: 0, spray: .03, size: 100, drift: 0, level: .68 },
     { notes: 'wander', octave: 1, body: 'glass', amount: .95, ring: 2.5, tone: .5, hp: 500, lp: 8000, pan: .45, width: .15, distance: .3, swell: .01, decay: .8, sus: .04, release: 1.5, wanderSync: 1, wanderBeat: 4, wanderChance: .75, wanderOrder: 'down', delay: .02, spray: .03, size: 90, drift: 0, level: .76 },
@@ -177,7 +179,7 @@ const GROUPS = { Classical: {
   ]),
 }, Experimental: {
   'Glass choir': mk({ room: 8 }, [
-    { notes: 'low', octave: -1, body: 'choir', amount: .4, hp: 30, lp: 350, width: .1, distance: .2, swell: 2.5, level: .72 },
+    { ...DEEP, body: 'choir', amount: .5, ring: 4, tone: .5, lp: 300, res: .4, lfoDepth: 1, swell: 2.5 },
     { notes: 'low', body: 'choir', amount: .9, tone: .7, hp: 90, lp: 1600, pan: -.45, width: .25, distance: .5, swell: 3 },
     { notes: 'mid', body: 'choir', amount: .95, tone: .8, hp: 200, lp: 3500, pan: .45, width: .25, distance: .5, swell: 3.3 },
     { notes: 'high', body: 'choir', amount: .95, tone: .9, hp: 300, lp: 5000, pan: -.15, width: .3, distance: .5, swell: 4.4, drift: .4 },
@@ -196,8 +198,8 @@ const GROUPS = { Classical: {
     ['Warp', { alien: .5, '2 3 4 7.reverse': .9, '2 3 4 7.feedback': .7, '2 3 4 7.size': -.3 }],
   ]),
   'Bowed metal': mk({ room: 7 }, [
-    { notes: 'low', octave: -1, body: 'metal', amount: .5, ring: 6, tone: .2, hp: 30, lp: 320, width: .1, distance: .2, swell: 2.5 },
-    { notes: 'low', body: 'metal', amount: .9, ring: 5, tone: .4, hp: 90, lp: 1400, pan: -.5, width: .2, swell: 3.5 },
+    { ...DEEP, body: 'metal', amount: .6, ring: 8, tone: .5, lp: 330, res: .35, lfoDepth: 1, swell: 2.2 },
+    { notes: 'low', fixed: 1, floor: 40, body: 'metal', amount: .85, ring: 7, tone: .5, hp: 60, lp: 900, res: .35, lfoDepth: 1.1, lfoRate: .05, pan: -.4, width: .25, distance: .3, swell: 3, size: 600, spray: .5, reverse: .4, release: 5 },
     { notes: 'mid', body: 'metal', amount: .95, ring: 6, tone: .7, hp: 200, lp: 5000, pan: .5, width: .2, swell: 2.5, drift: .5 },
     { notes: 'all', body: 'string', amount: .8, ring: 4, tone: .35, hp: 150, lp: 1800, width: .8, distance: .7, swell: 3 },
     { notes: 'wander', body: 'metal', amount: 1, ring: 7, tone: .8, hp: 400, lp: 8000, pan: -.8, width: .15, swell: 2.1, drift: .6, panDepth: .2 },
@@ -207,15 +209,15 @@ const GROUPS = { Classical: {
   ], [
     ['Brightness', { 'all.lp': .24, 'all.tone': .4, '2 3 4 5 6 7 8.hp': .1 }, 1],
     ['Movement', { 'all.drift': .4, '3 5 6 7.panDepth': .5, 'all.lfoDepth': .25 }],
-    ['Sub', { '1.level': .3, '1 2.lp': .06, '5 6 7 8.level': -.25 }],
+    ['Sub', { '1.res': .3, '1 2.lp': .12, '3 4 5 6 7 8.level': -.3 }],
     ['Scrape', { '3 5 6.size': -.6, '3 5 6.density': -.45, '3 5 6.res': .7, '3 5 6.lfoRate': .5 }],
     ['Gong', { 'all.ring': .2, '2 4.level': .3, '2 4.feedback': .5 }],
     ['Attack', { swell: .5 }, 1],
     ['Distance', { distance: .5, room: .25 }, 1],
     ['Rust', { alien: .5, '4 8.spray': .5, '4.reverse': .9 }],
   ]),
-  'Broken tape': mk({ room: 5 }, [
-    { notes: 'low', octave: -1, hp: 30, lp: 300, width: .1, distance: .1, size: 600, spray: .5, level: .74 },
+  'Broken tape': mk({ room: 6 }, [
+    { ...DEEP, lp: 260, res: .4, lfoDepth: 1.1, lfoRate: .09, size: 600, density: 3.5, spray: .6, reverse: .5, drift: .35, ampRate: .17, swell: 1 },
     { notes: 'all', octave: -1, hp: 80, lp: 1100, res: .3, pan: -.4, width: .4, size: 500, density: 2, spray: 1.2, reverse: .5, swell: .3, lfoDepth: 1 },
     { notes: 'wander', body: 'string', amount: .6, ring: 1, hp: 200, lp: 3000, pan: .6, width: .2, size: 90, density: 2, delay: .25, feedback: .6, swell: .1, drift: .7 },
     { notes: 'all', hp: 250, lp: 2500, width: .8, distance: .6, size: 700, density: 2, reverse: 1, spray: 1.5, swell: .5, level: .65 },
@@ -234,8 +236,8 @@ const GROUPS = { Classical: {
     ['Chewed', { alien: .5, '3 5 6.wanderTime': -.3, '2 4 7.spray': .4, '2 4 7.density': -.4 }],
   ]),
   'Event horizon': mk({ room: 14, guard: .6, l1Shape: 'noise', l1Rate: .07, l1Sync: 0, l1Both: 1 }, [
-    { notes: 'low', octave: -2, hp: 24, lp: 170, res: .2, width: .05, distance: .1, swell: 2.5, size: 900, density: 5, release: 4, drift: .25, level: .72 },
-    { notes: 'low', octave: -1, body: 'metal', amount: .7, ring: 7, tone: .2, hp: 45, lp: 480, res: .3, lfoRate: .04, lfoDepth: 1.2, pan: -.3, width: .3, distance: .35, swell: 4, size: 800, spray: .8, reverse: .6, release: 6 },
+    { ...DEEP, lp: 190, res: .4, lfoDepth: 1, lfoRate: .035, swell: 2.5, drift: .25, release: 5 },
+    { notes: 'low', fixed: 1, floor: 28, body: 'metal', amount: .7, ring: 9, tone: .4, hp: 40, lp: 420, res: .45, lfoRate: .04, lfoDepth: 1.4, pan: -.3, width: .35, distance: .35, swell: 4, size: 900, spray: .8, reverse: .6, feedback: .3, delay: .6, release: 6 },
     { notes: 'all', octave: -1, body: 'choir', amount: .8, tone: .3, hp: 70, lp: 800, res: .25, lfoRate: .03, lfoDepth: 1.3, pan: .35, width: .5, distance: .6, swell: 5, size: 900, spray: 1.2, reverse: 1, release: 7 },
     { notes: 'mid', octave: -1, body: 'string', amount: .8, ring: 8, tone: .25, hp: 90, lp: 1100, pan: .6, width: .25, distance: .5, swell: 3.5, size: 700, spray: 1, feedback: .55, delay: .9, release: 7, panDepth: .3, panRate: .03 },
     { notes: 'all', body: 'metal', amount: .85, ring: 8, tone: .35, hp: 180, lp: 1900, res: .3, pan: -.65, width: .3, distance: .75, swell: 6, size: 900, spray: 1.6, reverse: 1, release: 8, drift: .5, level: .6 },
@@ -254,7 +256,7 @@ const GROUPS = { Classical: {
     ['L1', { '5 6.lp': .08, '2 4.pan': .15 }],
   ]),
   'Solar wind': mk({ room: 8, l1Shape: 'noise', l1Rate: .16, l1Sync: 0, l1Both: 1, l2Shape: 'sine', l2Rate: .045, l2Sync: 0, l2Both: 1 }, [
-    { notes: 'low', octave: -1, body: 'breath', amount: .5, tone: .2, hp: 32, lp: 320, width: .2, distance: .2, swell: 2.5, size: 500, spray: .5, drift: .4, level: .8 },
+    { ...DEEP, body: 'breath', amount: .35, tone: .3, lp: 250, res: .4, lfoDepth: 1.2, lfoRate: .06, drift: .35, swell: 2.2, width: .2 },
     { notes: 'low', body: 'breath', amount: .8, tone: .35, hp: 90, lp: 1000, res: .5, lfoRate: .09, lfoDepth: 1.6, pan: -.5, width: .35, distance: .4, swell: 2, size: 260, spray: .8, drift: .5, panDepth: .4, panRate: .07 },
     { notes: 'mid', body: 'breath', amount: .85, tone: .5, hp: 220, lp: 2200, res: .55, lfoRate: .13, lfoDepth: 1.8, pan: .5, width: .35, distance: .45, swell: 2.4, size: 200, spray: 1, drift: .6, panDepth: .5, panRate: .05 },
     { notes: 'all', body: 'choir', amount: .7, tone: .5, hp: 200, lp: 2600, width: .9, distance: .75, swell: 4, size: 400, spray: .8, reverse: .4, drift: .4, level: .6 },
@@ -264,17 +266,17 @@ const GROUPS = { Classical: {
     { notes: 'high', octave: 2, body: 'metal', amount: 1, ring: 5, tone: .7, hp: 1800, lp: 13000, pan: -.4, width: .5, distance: .7, swell: 2, size: 60, density: 3, spray: 1.8, feedback: .4, delay: .4, drift: .8, panDepth: .6, panRate: .14, level: 0 },
   ], [
     ['Temperature', { 'all.lp': .24, 'all.tone': .4, '2 3 4 5 6 8.hp': .1 }, 1],
-    ['Gusts', { '2 3 5 7.drift': .5, '2 3 4 5 7.ampRate': .45, '2 3 5.lfoDepth': .45, '2 3 5.lfoRate': .2, '4.drift': .5 }],
+    ['Gusts', { '1 2 3 4 5 7.drift': .55, '1 2 3 4 5 7.ampRate': .5, '1 2 3 5.lfoDepth': .45, '1 2 3 5.lfoRate': .25 }],
     ['Flare', { '5 7.level': .38, '7.hp': -.08, '2 3.level': .15 }],
-    ['Resonance', { '2 3 5 7.res': .35, '2 3 5 7.amount': -.5 }],
+    ['Resonance', { '1 2 3 5 7.res': .45, '2 3 5 7.amount': -.5, '2 3 5.level': .12 }],
     ['Aurora', { '4 6.level': .35, '6.feedback': .4, '4.amount': .3 }],
     ['Magnetosphere', { '2 3 5 6 7.panDepth': -.8, '2 3 5 6.width': -.5, '4 7.width': -.9, distance: -.25 }],
     ['Distance', { distance: .5, room: .3 }, 1],
     ['Particles', { '8.level': .6, '2 3 5 7.size': -.3, '2 3 5 7.density': -.45 }],
     ['L1', { '2 3.hp': .1, '5.lp': .1 }], ['L2', { '4.lp': .1, '6.pan': .2 }],
   ]),
-  'Lost satellite': mk({ room: 6, guard: .6, l4Shape: 'random', l4Rate: 2, l4Sync: 1, l4Beat: 2, l4Both: 1 }, [
-    { notes: 'low', octave: -1, hp: 32, lp: 260, res: .2, width: .08, distance: .15, swell: 1.2, size: 500, drift: .3, level: .74 },
+  'Lost satellite': mk({ room: 7, guard: .6, l4Shape: 'random', l4Rate: 2, l4Sync: 1, l4Beat: 2, l4Both: 1 }, [
+    { ...DEEP, lp: 200, res: .45, lfoDepth: 1, lfoRate: .07, swell: 1.2, drift: .3 },
     { notes: 'wander', octave: 1, hp: 700, lp: 2300, res: .75, lfoDepth: 0, pan: .5, width: .05, distance: .25, swell: .01, decay: .12, sus: 0, release: .15, size: 40, density: 4, delay: .02, spray: .02, feedback: .3, wanderSync: 1, wanderBeat: 0, wanderChance: .4, wanderOrder: 'random', drift: 0, level: .95 },
     { notes: 'wander', octave: 2, body: 'glass', amount: .9, ring: .8, tone: .7, hp: 1500, lp: 9000, res: .4, pan: -.6, width: .05, distance: .4, swell: .01, decay: .2, sus: 0, release: .3, size: 45, delay: .375, spray: .02, feedback: .65, wanderSync: 1, wanderBeat: 2, wanderChance: .35, wanderOrder: 'random', drift: 0, level: .85 },
     { notes: 'high', octave: 1, hp: 1100, lp: 1900, res: .8, lfoDepth: 0, pan: -.15, width: .05, distance: .3, swell: .01, decay: .08, sus: 0, release: .12, size: 30, delay: .25, spray: .02, feedback: .55, arp: 1, wanderBeat: 4, wanderChance: .55, drift: 0, level: .95 },
@@ -284,38 +286,38 @@ const GROUPS = { Classical: {
     { notes: 'wander', body: 'metal', amount: 1, ring: 5, tone: .7, hp: 300, lp: 6000, pan: .7, width: .1, distance: .7, swell: .02, decay: 1.5, sus: .1, release: 4, size: 90, delay: .75, feedback: .7, wanderTime: 6, wanderChance: .7, drift: .2, level: 0 },
   ], [
     ['Signal', { '2 3 4.distance': -.25, '2 3 4.level': .05, '5 6 7.level': -.35 }],
-    ['Data rate', { '2 3 4.wanderChance': .55, '2 3 4.decay': -.06 }],
+    ['Data rate', { '2 3 4.wanderChance': .65, '2 3 4.sus': .4, '6.density': .4 }],
     ['Tuning', { '2 4 6.hp': .18, '2 4 6.lp': .18 }, 1],
     ['Static', { '7.level': .45, '7.density': .3, '6 7.ampRate': .25 }],
-    ['Delay', { '2 3 4.feedback': .5, '2 3 4.delay': .12, '2 3 4.width': .3 }],
+    ['Delay', { '2 3 4 5 6.feedback': .6, '2 3 4 5 6.delay': .14, '2 3 4 6.width': .4, '2 3 4.level': .08 }],
     ['Hull', { '8.level': .75, '5.level': .25, '5.ring': .2 }],
     ['Orbit', { distance: .5, room: .35 }, 1],
     ['Decoding', { alien: .5, '5 6.size': -.3, '2 3 4.spray': .25 }],
     ['L4', { '2.lp': .14, '4.pan': .35 }],
   ]),
   'Pulsar': mk({ room: 5, guard: .6, l1Shape: 'sine', l1Rate: .2, l1Sync: 1, l1Beat: 10, l1Both: 1 }, [
-    { notes: 'low', octave: -1, hp: 30, lp: 320, res: .35, lfoDepth: .1, width: .05, distance: .08, swell: .035, decay: .3, sus: .25, release: .5, arp: 1, wanderBeat: 2, wanderChance: 1, size: 120, delay: 0, spray: .02, drift: 0, level: .9 },
+    { notes: 'low', fixed: 1, floor: 28, hp: 24, lp: 300, res: .4, lfoDepth: .1, width: .05, distance: .06, swell: .03, decay: .3, sus: .3, release: .5, arp: 1, wanderBeat: 2, wanderChance: 1, size: 160, delay: 0, spray: .02, drift: 0, level: .95 },
     { notes: 'low', body: 'metal', amount: .6, ring: .8, tone: .4, hp: 80, lp: 1100, res: .5, pan: -.4, width: .15, distance: .2, swell: .01, decay: .2, sus: .1, release: .3, arp: 1, wanderBeat: 4, wanderChance: 1, size: 90, delay: 0, spray: .02, drift: 0, level: .85 },
     { notes: 'all', body: 'metal', amount: .7, ring: 1.5, tone: .5, hp: 200, lp: 2400, res: .35, pan: .35, width: .4, distance: .35, swell: .02, decay: .25, sus: .1, release: .6, arp: 1, wanderBeat: 6, wanderChance: 1, size: 110, delay: 0, spray: .03, drift: 0, level: .8 },
     { notes: 'wander', octave: 1, body: 'glass', amount: .8, ring: 1.2, tone: .6, hp: 450, lp: 6000, res: .3, pan: -.7, width: .1, distance: .3, swell: .01, decay: .15, sus: 0, release: .3, wanderSync: 1, wanderBeat: 0, wanderChance: .7, wanderOrder: 'up', size: 60, delay: .01, spray: .02, drift: 0, level: .8 },
     { notes: 'all', body: 'choir', amount: .8, tone: .5, hp: 250, lp: 2600, width: .9, distance: .7, swell: 2.5, size: 300, spray: .5, reverse: .4, drift: .3, level: .55 },
     { notes: 'high', octave: 2, body: 'glass', amount: .95, ring: 2, tone: .7, hp: 1600, lp: 13000, pan: .7, width: .1, distance: .5, swell: .01, decay: .3, sus: 0, release: .6, arp: 1, wanderBeat: 7, wanderChance: .8, size: 60, delay: .375, feedback: .55, spray: .02, drift: 0, level: .7 },
     { notes: 'high', octave: 1, body: 'breath', amount: .8, tone: .8, hp: 1500, lp: 10000, width: .8, distance: .4, swell: .01, decay: .1, sus: 0, release: .15, arp: 1, wanderBeat: 2, wanderChance: 1, size: 40, delay: 0, spray: .02, drift: 0, level: 0 },
-    { notes: 'low', octave: -2, hp: 24, lp: 150, width: .05, distance: .1, swell: 1.5, size: 700, drift: .1, level: 0 },
+    { ...DEEP, lp: 170, res: .4, lfoDepth: 1, swell: 1.6, width: .05, level: .84 },
   ], [
     ['Energy', { '1 2 3 4.lp': .25, '2 3 4.hp': .12, '1 2 3 4.res': .2, '2 3 4.tone': .4 }, 1],
     ['Pulse length', { '1 2 3 4 6.decay': .2, '1 2 3.sus': .5 }],
     ['Beam', { '4 6.level': .25, '4 6.wanderChance': .3, '5.level': -.3 }],
     ['Hiss', { '7.level': .7 }],
     ['Nebula', { '5.level': .4, '5.lp': .1, '1 2 3.level': -.4 }],
-    ['Dark matter', { '8.level': .85 }],
+    ['Dark matter', { '8.level': .3, '8.lp': .24, '8.res': .25, '8.feedback': .5 }],
     ['Distance', { distance: .5, room: .4 }, 1],
     ['Glitch', { alien: .5, '3 4 6.feedback': .8, '2 3.wanderChance': -.45, '4 6.reverse': .7 }],
     ['L1', { '2 3.lp': .09, '4.pan': .3 }],
   ]),
   'Tears in rain': mk({ room: 10, l2Shape: 'tri', l2Rate: .04, l2Sync: 0, l2Both: 1 }, [
-    { notes: 'low', octave: -1, body: 'string', amount: .4, ring: 3, tone: .2, hp: 30, lp: 260, width: .1, distance: .15, swell: 1.8, size: 500, drift: .2, level: .76 },
-    { notes: 'all', hp: 110, lp: 950, res: .3, lfoRate: .05, lfoDepth: 1.1, width: .8, distance: .5, swell: 2.6, size: 420, spray: .4, drift: .3, level: .66 },
+    { ...DEEP, lp: 230, res: .4, lfoDepth: 1.1, lfoRate: .04, swell: 1.8 },
+    { notes: 'all', hp: 90, lp: 850, res: .4, lfoRate: .05, lfoDepth: 1.3, width: .8, distance: .5, swell: 2.6, size: 420, spray: .4, drift: .3, level: .7 },
     { notes: 'high', body: 'string', amount: .6, ring: 1.5, tone: .5, hp: 250, lp: 2600, res: .2, pan: -.25, width: .25, distance: .5, swell: 1.4, size: 300, spray: .2, feedback: .35, delay: .6, drift: .4, level: .6 },
     { notes: 'wander', octave: 1, body: 'glass', amount: .95, ring: 2, tone: .5, hp: 600, lp: 8000, pan: -.6, width: .08, distance: .45, swell: .01, decay: .35, sus: 0, release: .6, size: 60, delay: .03, spray: .1, feedback: .3, wanderSync: 0, wanderTime: .42, wanderChance: .6, drift: 0, panDepth: .5, panRate: .19, level: .85 },
     { notes: 'wander', octave: 2, body: 'glass', amount: .95, ring: 1.6, tone: .7, hp: 1400, lp: 12000, pan: .6, width: .08, distance: .55, swell: .01, decay: .25, sus: 0, release: .5, size: 45, delay: .05, spray: .12, feedback: .3, wanderSync: 0, wanderTime: .27, wanderChance: .5, drift: 0, panDepth: .6, panRate: .27, level: .7 },

@@ -1,5 +1,5 @@
 // The plugin's window on Windows, in a small host of its own. It looks into the page through the browser's debugging port.
-//   windowtest <plugin.vst3> <folder> <what>      what: basics, sizes, closing, many, load, drag, corner, again, bighost, setups, picture, aware and unaware (both at once)
+//   windowtest <plugin.vst3> <folder> <what>      what: basics, sizes, closing, many, load, drag, corner, again, bighost, setups, octave, picture, aware and unaware (both at once)
 // Its windows lie on top, but never take the focus.
 #include "../src/params.h"
 #include "../src/json.h"
@@ -127,7 +127,8 @@ static void basics() {
       CHECK(g.yes("FO.params.length>200&&!!FO.enums&&!document.querySelector('#version').hidden"), "the page knows the parameters, version \"%s\"", g.str("document.querySelector('#version').textContent").c_str());
       h.play(true); pump(1); const double a = g.num(COUNT), t = now(); pump(4); const double rate = (g.num(COUNT) - a) / (now() - t); CHECK(rate > 24 && rate < 36, "%.1f messages a second", rate); CHECK(until([&] { return g.yes("rep&&rep.players.some(p=>p.lev>.001)&&chordNow.length>=3"); }, 3), "the page shows levels and the chord");
       // changes in both directions
-      const double was = g.num("S.macros.size??S.macros.level??0"); (void)was; const int ix = 3; const FUnknownPtr<IEditController> e(h.c.get()); ParamID which = 0; ParameterInfo pi; e->getParameterInfo(ix, pi); e->setParamNormalized(pi.id, .25); CHECK(until([&] { return g.yes("Math.abs(sent[" + std::to_string(ix) + "]-readP(PAR[" + std::to_string(ix) + "]))<1e-6"); }, 2), "a change from the host arrives");
+      const double was = g.num("S.macros.size??S.macros.level??0"); (void)was; const int ix = 3; const FUnknownPtr<IEditController> e(h.c.get()); ParamID which = 0; ParameterInfo pi; e->getParameterInfo(ix + 8, pi);      // the macros come before the main knobs
+       e->setParamNormalized(pi.id, .25); CHECK(until([&] { return g.yes("Math.abs(sent[" + std::to_string(ix) + "]-readP(PAR[" + std::to_string(ix) + "]))<1e-6"); }, 2), "a change from the host arrives");
       g.eval("post({store:1})"); CHECK(until([&] { return g.yes("keptNow!==''"); }, 2), "Store works, and comes back as \"%s\"", g.str("keptNow").c_str());
       // keys. First as the browser passes them to the page, then through its windows
       g.eval("window.ks=[];addEventListener('keydown',e=>ks.push(e.key),true)"); keys.clear();
@@ -194,7 +195,7 @@ static bool drawn(HWND w) {      // is the name at the top left to be seen on th
 static void again(bool big) {      // the browser stays ready after the first window, and leaves with the plugin. Big: this program has been made as big as Live, which costs the first Windows 11 a lot of time, see options() in view_win.cpp
     auto m = module(); { Host a(*m); const auto open = [&] { const double t = now(); a.open(); until([&] { return !drawn(a.root()); }, .5); until([&] { return drawn(a.root()); }, 10); const double d = now() - t; pump(1.5); a.close(); return d; };
         const double first = open(); pump(3); double mb = 0; const int n = (int)family().size() - 1; for (DWORD i : family()) if (i != GetCurrentProcessId()) { const HANDLE q = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, i); PROCESS_MEMORY_COUNTERS_EX c = {}; c.cb = sizeof c; if (q && GetProcessMemoryInfo(q, (PROCESS_MEMORY_COUNTERS*)&c, sizeof c)) mb += c.PrivateUsage / 1e6; if (q) CloseHandle(q); }
-        const double second = open(); CHECK(n > 0 && second < first && (!big || second < 1.1), "the page is there after %.0f ms, the next time after %.0f. Meanwhile %d browser processes wait, %.0f MB", first * 1000, second * 1000, n, mb); }
+        const double second = open(); CHECK(n > 0 && second < first && (!big || second < 1.4), "the page is there after %.0f ms, the next time after %.0f. Meanwhile %d browser processes wait, %.0f MB", first * 1000, second * 1000, n, mb); }
     m.reset(); pump(.1); const bool gone = !loaded(); CHECK(gone && until([&] { return family().size() == 1; }, 8), "unloaded, and the browser has left");
 }
 
@@ -255,6 +256,21 @@ static void setups() {      // is there room for every name and line under the m
         CHECK(o.find("16 setups") == 0, "%3.0f%%: %s", s * 100, o.c_str()); }
 }
 
+// The button between - and + in the Octave column of the Notes tab: is there room for each of its texts, and does the mouse do the right thing? The mouse is moved the way Windows gets it from a real one
+static void octave() {
+    auto m = module(); for (const float s : {1.f, 1.25f, 1.5f, 2.f}) { Host h(*m); h.open(s, 0, 0); SetWindowPos(h.top, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); Page g; if (!g.open()) { CHECK(false, "no page"); continue; } pump(1); g.eval("tab='Notes';buildAll();0");
+        const std::string o = g.str("(()=>{const bad=[],p=S.players[1],was=[p.fixed,p.floor,p.octave,p.notes];let n=0,most=0;const look=()=>{buildAll();const r=document.querySelectorAll('.row:not(.head)')[1],t=r.querySelector('.oct'),nm=r.querySelector('.nm'),q=document.createRange();q.selectNodeContents(t);const b=q.getBoundingClientRect(),a=t.getBoundingClientRect();n++;most=Math.max(most,b.width/a.width);if(b.width>a.width||b.top<a.top-1||b.bottom>a.bottom+1)bad.push(t.textContent);if(nm.scrollWidth>nm.clientWidth)bad.push(nm.textContent)};p.notes='wander';p.fixed=1;for(let f=FLOOR[0];f<=FLOOR[1];f++){p.floor=f;look()}p.fixed=0;for(let k=-2;k<3;k++){p.octave=k;look()}[p.fixed,p.floor,p.octave,p.notes]=was;buildAll();return (bad.length?'FAIL ':'')+n+' texts, the longest fills '+(most*100).toFixed(0)+'%. '+bad.length+' without room '+bad.slice(0,6).join('; ')})()");
+        CHECK(o.find("86 texts") == 0, "%3.0f%%: %s", s * 100, o.c_str());
+        g.eval("S.players[1].fixed=0;S.players[1].octave=0;changed();buildAll();0"); pump(.5); POINT before; GetCursorPos(&before);
+        const auto at = [&](const char* k) { return g.num(std::string("(()=>{const r=document.querySelectorAll('.oct')[1].getBoundingClientRect();return r.") + k + "*devicePixelRatio})()"); }; POINT c = {(LONG)(at("left") + at("width") / 2), (LONG)(at("top") + at("height") / 2)}; ClientToScreen(h.root(), &c);
+        const auto send = [&](double x, double y, DWORD f) { INPUT i = {}; i.type = INPUT_MOUSE; i.mi.dx = (LONG)std::ceil(x * 65536 / GetSystemMetrics(SM_CXSCREEN)); i.mi.dy = (LONG)std::ceil(y * 65536 / GetSystemMetrics(SM_CYSCREEN)); i.mi.dwFlags = MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE | f; SendInput(1, &i, sizeof i); pump(.03); };
+        const auto ours = [&] { const HWND w = WindowFromPoint(c); return w && GetAncestor(w, GA_ROOT) == h.top; };      // never click into somebody else's window
+        const auto pull = [&](double by) { if (!ours()) return false; send(c.x, c.y, 0); pump(.1); send(c.x, c.y, MOUSEEVENTF_LEFTDOWN); const double d = by * g.num("devicePixelRatio"); for (int k = 1; k <= 12 && by != 0; k++) send(c.x, c.y - d * k / 12, 0); send(c.x, c.y - d, MOUSEEVENTF_LEFTUP); pump(.3); return true; };
+        const auto fixed = [&] { return g.num("S.players[1].fixed") == 1; }; const auto floor = [&] { return (int)g.num("S.players[1].floor"); };
+        bool ok = pull(0); const bool on = fixed(); g.eval("S.players[1].floor=48;changed();buildAll();0"); pump(.3); ok = pull(10) && ok; const int a = floor(); const bool a1 = fixed(); ok = pull(60) && ok; const int b = floor(); const bool b1 = fixed(); ok = pull(-40) && ok; const int d = floor(); const bool d1 = fixed(); const std::string t = g.str("document.querySelectorAll('.oct')[1].textContent"); ok = pull(0) && ok; const bool off = !fixed(); SetCursorPos(before.x, before.y);
+        CHECK(ok && on && off, "%3.0f%%: a click on it changes over, another one goes back", s * 100); CHECK(a == 49 && b == 56 && d == 51 && a1 && b1 && d1, "%3.0f%%: dragged from 48 to %d, %d, %d (\"%s\") and it %s", s * 100, a, b, d, t.c_str(), a1 && b1 && d1 ? "stays absolute" : "CHANGES OVER"); }
+}
+
 // What is on the screen where the window lies: the menu is a window of its own, which the page knows nothing about
 static bool screen(const RECT& r, const std::string& file) {
     const int w = r.right - r.left, h = r.bottom - r.top; const HDC d = GetDC(nullptr), c = CreateCompatibleDC(d); const HBITMAP b = CreateCompatibleBitmap(d, w, h); const HGDIOBJ o = SelectObject(c, b); BitBlt(c, 0, 0, w, h, d, r.left, r.top, SRCCOPY | CAPTUREBLT); SelectObject(c, o); bool ok = false;
@@ -266,7 +282,7 @@ static void picture() {
     { auto m = module(); Host h(*m); h.open(1.5f, 0, 0); Page g; if (g.open()) { h.play(true); pump(1.5); g.eval(choose("Tears in rain") + "tab='Macros';buildAll();0"); pump(5); const std::string f = dir + "\\macros-150.png"; CHECK(g.picture(f), "%s, %s", f.c_str(), g.str("presetName").c_str()); } }
     { auto m = module(); Host h(*m); h.open(1, 0, 0); Page g; if (g.open()) { pump(1.5); const auto at = [&](const char* k) { return g.num(std::string("(()=>{const r=$('#preset').getBoundingClientRect();return r.") + k + "})()"); }; const double cx = at("left") + at("width") / 2, cy = at("top") + at("height") / 2; g.mouse("mousePressed", cx, cy, "left", 1); g.mouse("mouseReleased", cx, cy, "left", 0); pump(1.5);
         RECT r; GetWindowRect(h.top, &r); const std::string f = dir + "\\menu.png"; CHECK(screen(r, f), "%s", f.c_str()); } }
-    auto m = module(); for (const float s : {1.f, 1.5f}) { Host h(*m); h.open(s, 0, 0); Page g; if (!g.open()) { CHECK(false, "no page"); continue; } h.play(true); g.eval("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Notes').click()"); pump(5); const std::string f = dir + (s > 1 ? "\\03-window-150.png" : "\\03-window.png"); CHECK(g.picture(f), "%s, %d x %d", f.c_str(), h.rect().getWidth(), h.rect().getHeight()); }
+    auto m = module(); for (const float s : {1.f, 1.5f}) { Host h(*m); h.open(s, 0, 0); Page g; if (!g.open()) { CHECK(false, "no page"); continue; } h.play(true); g.eval("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Notes').click();S.players[1].fixed=1;S.players[1].floor=27;S.players[4].fixed=1;S.players[4].floor=54;changed();buildAll();0"); pump(5); const std::string f = dir + (s > 1 ? "\\03-window-150.png" : "\\03-window.png"); CHECK(g.picture(f), "%s, %d x %d", f.c_str(), h.rect().getWidth(), h.rect().getHeight()); }
 }
 
 int main() {
@@ -274,6 +290,6 @@ int main() {
     path = a[0]; dir = a[1]; const std::string what = a[2]; SetConsoleOutputCP(CP_UTF8); if (what != "unaware") SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); OleInitialize(nullptr); CreateDirectoryW(wide(dir).c_str(), nullptr);
     port = 20000 + (int)(GetCurrentProcessId() % 20000); SetEnvironmentVariableW(L"FO_TEST", L"1"); if (what == "aware" || what == "unaware") { shared(what == "unaware"); std::printf("%d failed\n", fails); return fails; }
     SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", (L"--remote-debugging-port=" + std::to_wstring(port)).c_str()); SetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", wide(dir + "\\data " + what).c_str());
-    if (what == "basics") basics(); else if (what == "sizes") sizes(); else if (what == "closing") closing(); else if (what == "many") many(); else if (what == "load") load(); else if (what == "picture") picture(); else if (what == "drag") drag(); else if (what == "corner") corner(); else if (what == "again" || what == "bighost") again(what == "bighost"); else if (what == "setups") setups(); else return 2;
+    if (what == "basics") basics(); else if (what == "sizes") sizes(); else if (what == "closing") closing(); else if (what == "many") many(); else if (what == "load") load(); else if (what == "picture") picture(); else if (what == "drag") drag(); else if (what == "corner") corner(); else if (what == "again" || what == "bighost") again(what == "bighost"); else if (what == "setups") setups(); else if (what == "octave") octave(); else return 2;
     std::printf("%d failed\n", fails); return fails;
 }

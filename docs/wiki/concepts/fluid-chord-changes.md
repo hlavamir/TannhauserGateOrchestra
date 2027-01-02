@@ -2,12 +2,14 @@
 title: "Fluid chord changes"
 type: concept
 created: 2026-12-28
-modified: 2026-12-31
+modified: 2027-01-02
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 14:11 hlavamir"
   - "2026-12-31 14:51 hlavamir"
+  - "2027-01-01 22:39 hlavamir"
+  - "2027-01-02 11:56 hlavamir"
 ---
 
 # Fluid chord changes
@@ -27,6 +29,8 @@ New notes that come in while others sound fade in with the **Attack**. They star
 Once the keys change, the input contains only the new chord. But the old one is still on every player's tape. For as long as the release lasts, each new grain gets a **twin** that reads the tape from just before the change. The twins get quieter, the new grains louder. Bodies let the old notes ring on, and the note focus keeps resonators for up to three notes it has left.
 
 The player's loudness is always the louder of the two, the fading old sound or the rising new one. So there is no hole in between, even with a slow attack.
+
+A player in an [absolute octave](../entities/player.md) may have to move the new note further than the old one. Grains and twins that read the tape from before the change therefore keep the octaves of that time.
 
 ## Short gaps
 
