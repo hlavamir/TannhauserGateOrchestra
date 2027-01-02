@@ -12,6 +12,7 @@
 #include <shlobj.h>
 #include <wrl.h>
 #include <WebView2.h>
+#include <WebView2EnvironmentOptions.h>
 #include <atomic>
 #include <memory>
 #include <thread>
@@ -56,6 +57,13 @@ std::atomic<int> links{0};
 struct Tie { View* view; bool ole; explicit Tie(View* v) : view(v), ole(SUCCEEDED(OleInitialize(nullptr))) { links++; } ~Tie() { if (ole) OleUninitialize(); links--; } };
 
 struct Dpi { DPI_AWARENESS_CONTEXT old; explicit Dpi(HWND w) : old(SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(w))) {} ~Dpi() { if (old) SetThreadDpiAwarenessContext(old); } };      // so that all coordinates are counted like those of this window
+
+// The browser asks Windows to favour its processes while the host is in front. The first Windows 11 refuses that to everybody but itself, and reads the host's whole program file each time to find out:
+// a third of a second and more for a big host like Live, several times in a row, while nothing else gets through to the page. It can be told by the function that is there, but not yet public. So the browser is asked to do without
+ComPtr<ICoreWebView2EnvironmentOptions> options() {
+    constexpr const char* F = "SetAdditionalForegroundBoostProcesses"; const HMODULE u = GetModuleHandleW(L"user32"), k = GetModuleHandleW(L"win32u"); if (!u || !k || GetProcAddress(u, F) || !GetProcAddress(k, ("NtUser" + std::string(F)).c_str())) return nullptr;
+    const auto o = Make<CoreWebView2EnvironmentOptions>(); if (o) o->put_AdditionalBrowserArguments(L"--disable-features=msForegroundBoost"); return o;
+}
 
 // Most of the time a window takes to open goes into starting the browser. An empty page that nobody sees keeps it running once a window was open, and for ten minutes after the last one was closed.
 struct Warm { std::shared_ptr<Tie> tie = std::make_shared<Tie>(nullptr); std::wstring dir; HWND in = nullptr; ComPtr<ICoreWebView2Controller> ctl; DWORD thread = GetCurrentThreadId(); };
@@ -132,7 +140,7 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
         dir += L"\\Tannhauser Gate Orchestra"; CreateDirectoryW(dir.c_str(), nullptr); dir += L"\\Window"; CreateDirectoryW(dir.c_str(), nullptr);
         // Hosts can only share a browser if they treat high resolutions alike, so each kind of host has a folder of its own: 0, 1 or 2. The second number is for when something is wrong with a folder
         dir += L"\\" + std::to_wstring((int)GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(root))); if (tries) dir += L"-" + std::to_wstring(tries + 1);
-        folder = dir; const HRESULT r = link->ole ? CreateCoreWebView2EnvironmentWithOptions(nullptr, dir.c_str(), nullptr, done<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([](View* v, HRESULT q, ICoreWebView2Environment* e) { if (FAILED(q) || !e) v->failed(q); else v->control(e); }).Get()) : E_FAIL;
+        folder = dir; const HRESULT r = link->ole ? CreateCoreWebView2EnvironmentWithOptions(nullptr, dir.c_str(), options().Get(), done<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([](View* v, HRESULT q, ICoreWebView2Environment* e) { if (FAILED(q) || !e) v->failed(q); else v->control(e); }).Get()) : E_FAIL;
         if (FAILED(r)) failed(r);
     }
     void control(ICoreWebView2Environment* e) {
@@ -149,7 +157,7 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
     }
     void begin(ICoreWebView2Controller* c) {
         ctl = c; if (FAILED(ctl->get_CoreWebView2(&web)) || !web) { failed(E_FAIL); return; }
-        ctl->put_IsVisible(FALSE); awake = false; ComPtr<ICoreWebView2Controller2> c2; if (SUCCEEDED(ctl.As(&c2))) c2->put_DefaultBackgroundColor({255, 12, 12, 13});      // no white flash while it loads
+        awake = true; ComPtr<ICoreWebView2Controller2> c2; if (SUCCEEDED(ctl.As(&c2))) c2->put_DefaultBackgroundColor({255, 12, 12, 13});      // no white flash while it loads. Until then it lies beside the window, see place(): hiding and showing it would ask Windows again, see options()
         ComPtr<ICoreWebView2Controller3> c3; if (SUCCEEDED(ctl.As(&c3))) { c3->put_BoundsMode(COREWEBVIEW2_BOUNDS_MODE_USE_RAW_PIXELS); c3->put_ShouldDetectMonitorScaleChanges(FALSE); }
         place(); tame(); EventRegistrationToken t;
         ctl->add_AcceleratorKeyPressed(then<ICoreWebView2AcceleratorKeyPressedEventHandler>([](View* v, ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs* a) {
@@ -187,7 +195,7 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
         if (h.empty()) h = "<body style='background:#0c0c0d;color:#ddd;font:14px sans-serif;padding:40px'>The interface file is missing. Install Tannh&auml;user Gate Orchestra again.</body>";
         mine = true; if (FAILED(web->NavigateToString(wide(h).c_str()))) mine = false;
     }
-    void loaded() { fresh(); alive = seen = true; busy = 0; looks = 0; show(); keepWarm(env.Get(), folder, root); }
+    void loaded() { fresh(); alive = seen = true; busy = 0; looks = 0; place(); show(); keepWarm(env.Get(), folder, root); }
     void again() { if (!root) return; if (dead || !web) { if (dead) cool(); drop(); dead = false; start(); } else load(); }
     void drop() { alive = false; if (ctl) ctl->Close(); web.Reset(); ctl.Reset(); env.Reset(); }
     void run(const std::string& script) { busy++; if (FAILED(web->ExecuteScript(wide(script).c_str(), done<ICoreWebView2ExecuteScriptCompletedHandler>([](View* v, HRESULT, LPCWSTR) { if (v->busy) v->busy--; }).Get()))) busy = 0; }
@@ -260,7 +268,7 @@ class View : public Vst::EditorView, public IPlugViewContentScaleSupport, public
     void place() {
         if (!root) return;
         const Dpi same(root); const RECT r = {0, 0, rect.getWidth(), rect.getHeight()}; SetWindowPos(root, nullptr, 0, 0, r.right, r.bottom, SWP_NOZORDER | SWP_NOACTIVATE); if (!ctl) return;
-        ComPtr<ICoreWebView2Controller3> c3; if (SUCCEEDED(ctl.As(&c3))) c3->put_RasterizationScale(scale); ctl->put_Bounds(r);
+        ComPtr<ICoreWebView2Controller3> c3; if (SUCCEEDED(ctl.As(&c3))) c3->put_RasterizationScale(scale); ctl->put_Bounds(alive ? r : RECT{r.right, 0, 2 * r.right, r.bottom});
     }
 
     // ---- our own window: a dark area with the browser in it ----
