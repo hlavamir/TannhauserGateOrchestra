@@ -60,7 +60,7 @@ A [Tonnetz](../wiki/entities/tonnetz.md) whose camera follows the chord and that
 ### 2. [Feature] Instrument Rack for Live
 
 **Closed:** 2026-12-31, tried in Ableton Live by hlavamir. Released with 1.8.1.
-A rack with the main knobs and the level of each player on its 16 macros, in `racks/`. `tools/release.sh` puts it into the download after `tools/rack.py` has checked it for folder paths.
+A rack with the main knobs and the level of each player on its 16 macros, in `racks/`. `tools/release.sh` puts it into the download after `tools/rack.py` has checked it for folder paths. Taken out of the download again on 2027-01-02.
 
 ### 1. [Feature] Map controllers in the host
 

@@ -14,6 +14,4 @@ Tannhäuser Gate Orchestra
 
 3. Restart your music software. The plugin is an instrument, so put it on a MIDI track.
 
-4. Only for Ableton Live 12.2.6 or newer: "Tannhauser Gate Orchestra.adg" is an Instrument Rack with the main knobs and the level of each player on its 16 macros. Drag it onto a MIDI track instead of the plugin, or into your User Library to keep it.
-
 Needs macOS 11 or later, on Apple silicon or Intel.
