@@ -236,7 +236,7 @@ void Plugin::block() {
 
 tresult PLUGIN_API Plugin::process(ProcessData& d) {
     const bool roll = d.processContext && d.processContext->state & ProcessContext::kPlaying;
-    const double where = d.processContext ? d.processContext->projectTimeMusic : 0; const bool jump = !roll && !(std::fabs(where - stood) < 1e-9); stood = where;      // somebody put the song somewhere else, or has just opened it
+    const double where = d.processContext ? d.processContext->projectTimeMusic : stood; const bool jump = !roll && (std::isnan(stood) ? live && !std::isnan(where) : std::fabs(where - stood) > 1e-9); stood = where;      // somebody put the song somewhere else, or Live has just opened it
     IParamValueQueue* wq = nullptr; int32 wn = 0, wk = 0;      // the pitch wheel's movements, on their exact samples
     if (auto* pc = d.inputParameterChanges) for (int32 i = 0, n = pc->getParameterCount(); i < n; i++) {
         auto* q = pc->getParameterData(i); if (!q) continue;
