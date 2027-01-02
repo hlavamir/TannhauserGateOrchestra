@@ -236,13 +236,14 @@ void Plugin::block() {
 
 tresult PLUGIN_API Plugin::process(ProcessData& d) {
     const bool roll = d.processContext && d.processContext->state & ProcessContext::kPlaying;
+    const double where = d.processContext ? d.processContext->projectTimeMusic : 0; const bool jump = !roll && !(std::fabs(where - stood) < 1e-9); stood = where;      // somebody put the song somewhere else, or has just opened it
     IParamValueQueue* wq = nullptr; int32 wn = 0, wk = 0;      // the pitch wheel's movements, on their exact samples
     if (auto* pc = d.inputParameterChanges) for (int32 i = 0, n = pc->getParameterCount(); i < n; i++) {
         auto* q = pc->getParameterData(i); if (!q) continue;
         const int ix = ixOf(q->getParameterId()); int32 at; ParamValue v; const int32 c = q->getPointCount();
         if (ix == mBend) { wq = q; wn = c; }
         if (ix < 0 || c <= 0 || q->getPoint(c - 1, at, v) != kResultTrue) continue;
-        if (roll) if (const int k = placeInList(ix); k >= 0 && std::fabs(v - ours[k]) > 1e-4 && uptime() - oursAt[k] > 1) led |= 1ull << k;
+        if (roll || jump) if (const int k = placeInList(ix); k >= 0 && uptime() - oursAt[k] > 1 && (jump ? live || std::fabs(v - ours[k]) > 1e-4 : std::fabs(v - ours[k]) > 1e-4 && (!live || at > 0))) led |= 1ull << k;
         if (!isPlace(ix)) { put(ix, toPlain(def(ix), v)); if (isFilter(ix)) { const int k = NM + playerOf(ix) * NQ; put(k + qPlace, placeOf(pv[k + qHp].load(), pv[k + qLp].load())); } continue; }
         const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; double a = pv[hp].load(), b = pv[lp].load();      // what the window just sent comes back here too: nothing to do
         if (!(shaping.load() >> playerOf(ix) & 1) && std::fabs(v - pv[ix].load()) > 1e-6 && moveTo(a, b, v)) { put(hp, a); put(lp, b); put(ix, v); }
@@ -391,9 +392,9 @@ void Plugin::edit(const std::vector<std::pair<int, double>>& changes, bool bulk,
         if (stand[p] >= 0) { const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; double a = shown(hp), b = shown(lp); if (moveTo(a, b, stand[p])) { for (auto [k, x] : {std::pair{hp, a}, {lp, b}}) set(k, toNorm(def(k), x)), put(k, x); set(ix, stand[p]); put(ix, stand[p]); } }      // the new shape, where the song has the player
         else byHand(ix, pv[ix]);
         if (!bulk) tell(ix, pv[ix].load()); }
-    if (!bulk && componentHandler && std::any_of(changes.begin(), changes.end(), [](auto& c) { return c.first >= mUserBoth && c.first < mUserBoth + NUSER; })) componentHandler->restartComponent(kParamValuesChanged);      // the same value reads differently now
+    if (!bulk && std::any_of(changes.begin(), changes.end(), [](auto& c) { return c.first >= mUserBoth && c.first < mUserBoth + NUSER; })) readAgain();      // the same value reads differently now
     if (!bulk && inside) setDirty(true);      // the host cannot know: this parameter is not in its list
-    if (bulk) { if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); setDirty(true); }      // a whole setup: tell the host once
+    if (bulk) { readAgain(); setDirty(true); }      // a whole setup: tell the host once
 }
 
 void Plugin::assign(const std::vector<Assigned>& changes, bool all) { fillSlots(changes, all); setDirty(true); }
