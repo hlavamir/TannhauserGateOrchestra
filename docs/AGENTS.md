@@ -21,7 +21,7 @@ check_skip:                         # links from pages to the code beside the wi
 
 This folder is an **LLM-maintained knowledge wiki** following Andrej Karpathy's *LLM Wiki* pattern (https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). Any agent working here reads this file first and acts as a disciplined wiki maintainer, not a generic chatbot. Knowledge is **compiled once and kept current**, not re-derived on every query: the human curates sources and asks questions; the agent owns the wiki.
 
-**About this wiki:** how the Tannhäuser Gate Orchestra plugin works: a VST3 instrument for macOS that turns one sound into eight virtual players. For anyone who wants to understand the code, and for agents that change it. The code itself is in the folder above this one; how to use the plugin is in the [README](../README.md).
+**About this wiki:** how the Tannhäuser Gate Orchestra plugin works: a VST3 instrument for macOS and Windows that turns one sound into eight virtual players. For anyone who wants to understand the code, and for agents that change it. The code itself is in the folder above this one; how to use the plugin is in the [README](../README.md).
 
 ## Layout
 

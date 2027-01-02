@@ -1,24 +1,35 @@
 # Tannhäuser Gate Orchestra
 
-A free VST3 instrument for macOS that turns one sound into an orchestra from the future. You play a chord, and eight virtual players each take a part of it, shift it, scatter it into grains, make it ring like glass or metal, and place it somewhere in a wide, slowly moving space.
+A free VST3 instrument for macOS and Windows that turns one sound into an orchestra from the future. You play a chord, and eight virtual players each take a part of it, shift it, scatter it into grains, make it ring like glass or metal, and place it somewhere in a wide, slowly moving space.
 
 ![The plugin window with the built-in synth](docs/assets/source.jpg)
 
-**[Download the latest version](https://github.com/hlavamir/TannhauserGateOrchestra/releases/latest)** (macOS 11 or later, Apple silicon and Intel)
+**[Download the latest version](https://github.com/hlavamir/TannhauserGateOrchestra/releases/latest)** for macOS 11 or later (Apple silicon and Intel), or 64-bit Windows 10 or 11 (Intel and AMD)
 
 ## Install
 
-1. Download the zip from the link above and open it.
-2. Move `Tannhauser Gate Orchestra.vst3` into `~/Library/Audio/Plug-Ins/VST3`. In Finder, choose Go > Go to Folder and paste that path. Create the VST3 folder if it is missing.
-3. The plugin is not signed with a paid Apple developer account, so macOS blocks it after a download. To allow it, paste this line into Terminal:
+Download the zip for your system from the link above.
+
+**On a Mac**
+
+1. Open the zip and move `Tannhauser Gate Orchestra.vst3` into `~/Library/Audio/Plug-Ins/VST3`. In Finder, choose Go > Go to Folder and paste that path. Create the VST3 folder if it is missing.
+2. The plugin is not signed with a paid Apple developer account, so macOS blocks it after a download. To allow it, paste this line into Terminal:
 
    ```sh
    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Tannhauser Gate Orchestra.vst3"
    ```
 
-4. Restart your music software and put the plugin on a MIDI track.
+3. Restart your music software and put the plugin on a MIDI track.
 
-In Ableton Live 12.2.6 or newer you can also use the Instrument Rack from the zip, `Tannhauser Gate Orchestra.adg`. Older versions of Live can't open it. It has the main knobs and the level of each player on its 16 macros.
+**On Windows**
+
+1. Before you unpack the zip, click it with the right mouse button and choose Properties. If there is a box "Unblock" at the bottom, tick it and click OK. Then unpack the zip with Extract All.
+2. Close your music software and move the folder `Tannhauser Gate Orchestra.vst3` as it is into `C:\Program Files\Common Files\VST3`. Windows asks for administrator permission.
+3. Start your music software, let it scan for VST3 plugins, and put the plugin on a MIDI track.
+
+The plugin is not signed with a paid certificate here either. If Smart App Control is on, Windows blocks it. `Install.txt` in the zip has more help.
+
+In Ableton Live 12.2.6 or newer you can also use the Instrument Rack from the zip for macOS, `Tannhauser Gate Orchestra.adg`. Older versions of Live can't open it. It has the main knobs and the level of each player on its 16 macros.
 
 It was made for and tried in Ableton Live 12. Other VST3 hosts should work, but nobody has tested them yet.
 
@@ -134,7 +145,7 @@ What your song automates stays with your song: a setup, Surprise me and Restore 
 
 ## Launch Control XL 3
 
-A Novation Launch Control XL 3 can also control everything at once, with no mapping. This is off by default. Choose a channel next to **LCXL3** at the bottom of the plugin window: the one your custom mode sends on. With the factory layout, custom mode 4 uses channel 4.
+On a Mac, a Novation Launch Control XL 3 can also control everything at once, with no mapping. This is off by default. Choose a channel next to **LCXL3** at the bottom of the plugin window: the one your custom mode sends on. With the factory layout, custom mode 4 uses channel 4.
 
 | Control | CC | Does |
 |---|---|---|
@@ -153,7 +164,7 @@ Hold a button longer than 0.6 seconds and it only works while you hold it. The c
 - Close the plugin window when you don't need it to save some CPU. The sound goes on.
 - If you leave the window open and don't touch it for half a minute, the picture slows down to save power. It is back at full speed as soon as you use the plugin.
 - The plugin delays the sound by 2 ms. In playback your music software makes up for that. When you play live, it adds to the delay of your audio buffer.
-- There is no Windows or Audio Unit version.
+- There is no Audio Unit version.
 
 What changed from version to version is in the [change log](CHANGELOG.md). How it works inside is explained in the [wiki](docs/index.md). To build it yourself, see the [developer notes](docs/DEVELOPMENT.md).
 

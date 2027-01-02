@@ -2,7 +2,7 @@
 title: "Tannhäuser Gate Orchestra (the plugin)"
 type: entity
 created: 2026-12-28
-modified: 2027-01-01
+modified: 2027-01-02
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
@@ -11,11 +11,12 @@ history:
   - "2026-12-31 19:30 hlavamir"
   - "2026-12-31 19:55 hlavamir"
   - "2026-12-31 21:09 hlavamir"
+  - "2027-01-02 18:45 hlavamir"
 ---
 
 # Tannhäuser Gate Orchestra (the plugin)
 
-> A VST3 instrument for macOS that turns one sound into eight virtual players, each with its own part of the chord, its own body and its own place in the room.
+> A VST3 instrument for macOS and Windows that turns one sound into eight virtual players, each with its own part of the chord, its own body and its own place in the room.
 
 You play a chord. Eight [players](player.md) listen to the same sound, and each makes something else of it: one keeps only the lowest note an octave down, one rings like bowed metal, one scatters the sound into fine grains far away in the room. Together they sound like an orchestra of instruments that don't exist.
 
@@ -49,7 +50,7 @@ It comes from the "Tannhäuser Gate" in the closing speech of *Blade Runner*; Ta
 | | |
 |---|---|
 | Format | VST3 instrument |
-| Systems | macOS 11 or later, Apple silicon and Intel |
+| Systems | macOS 11 or later, Apple silicon and Intel. Windows 10 or 11, 64 bit, Intel and AMD |
 | Input | MIDI, and an optional stereo side input for sound from another track |
 | Output | Stereo |
 | Delay | 96 samples at 48 kHz (2 ms), reported to the host. 4 ms up to version 1.8.1 |
@@ -61,4 +62,5 @@ Why it is built this way is in [design decisions](../concepts/design-decisions.m
 ## Open questions
 
 - It was made for and tried in Ableton Live 12. How it behaves in other hosts is not known.
-- There is no Audio Unit version, and the one for Windows is being written. Only four things differ between the systems, each in a file of its own: the window, the reading of audio files, the direct connection to a Launch Control, and a few calls to the system in `src/platform.h`. On Windows it passes the validator and has its window, but hasn't been tried in Live yet. The main thread there is the one on which the host makes the first plugin; a hidden window on it receives what other threads hand over. What the page and the plugin tell each other is shared.
+- There is no Audio Unit version.
+- On Windows it has only been tried on one computer, with Windows 11 and Ableton Live 12. Only four things differ between the systems, each in a file of its own: the window, the reading of audio files, the direct connection to a Launch Control, and a few calls to the system in `src/platform.h`. The direct connection is missing on Windows. The main thread there is the one on which the host makes the first plugin; a hidden window on it receives what other threads hand over. What the page and the plugin tell each other is shared.

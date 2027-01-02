@@ -51,7 +51,12 @@ tools/release.sh fix "What is fixed"
 tools/release.sh feature "What is new"
 ```
 
-This raises the version, notes the change in `CHANGELOG.md`, runs the checks, builds the zip, and publishes it on GitHub with a tag. If a check fails, nothing is published.
+This raises the version, notes the change in `CHANGELOG.md`, runs the checks, builds the zip for macOS, and pushes the commit. Nothing is published yet, because every version comes out for macOS and Windows at once:
+
+1. On Windows, check out the commit it names and run `tools/pack_win.sh`. It makes a zip and a small text file with the commit and the checksum.
+2. Bring both files into `build/release` on the Mac and run `tools/release.sh publish`. It makes sure that both zips were built from the same commit and are complete, sets the tag, and makes the release on GitHub.
+
+If something has to be corrected in between, commit it and run `tools/release.sh current`, then build on Windows again.
 
 ## How it is made
 

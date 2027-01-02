@@ -2,13 +2,14 @@
 title: "Design decisions"
 type: concept
 created: 2026-12-28
-modified: 2026-12-31
+modified: 2027-01-02
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 13:28 hlavamir"
   - "2026-12-31 17:05 hlavamir"
+  - "2027-01-02 18:45 hlavamir"
 ---
 
 # Design decisions
@@ -39,4 +40,4 @@ history:
 
 **Everything under the MIT licence.** Only code and data whose licence allows this go into the repository. Code under the GPL, for example, can't be used.
 
-**Small steps, each with a version.** Every fix and every feature is released on its own, after all checks have passed.
+**Small steps, each with a version.** Every fix and every feature is released on its own, after all checks have passed. Since 2027-01-02 a version always comes out for macOS and Windows together, built from the same commit.
