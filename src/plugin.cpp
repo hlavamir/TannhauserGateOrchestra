@@ -66,6 +66,7 @@ constexpr int32 MAGIC = 0x31524f46, VERSION = 3;      // "FOR1"
 
 Plugin::Plugin() {
     for (int i = 0; i < NPAR; i++) pv[i] = factory(i);
+    allOurs();
     for (auto& t : telemetry) t = 0;
     for (auto& k : slots) for (auto& s : k) s = Link();
     for (auto& m : FACTORY_MOVES) slots[m.ix][m.place] = Link{m.src, m.amt};
@@ -234,12 +235,14 @@ void Plugin::block() {
 }
 
 tresult PLUGIN_API Plugin::process(ProcessData& d) {
+    const bool roll = d.processContext && d.processContext->state & ProcessContext::kPlaying;
     IParamValueQueue* wq = nullptr; int32 wn = 0, wk = 0;      // the pitch wheel's movements, on their exact samples
     if (auto* pc = d.inputParameterChanges) for (int32 i = 0, n = pc->getParameterCount(); i < n; i++) {
         auto* q = pc->getParameterData(i); if (!q) continue;
         const int ix = ixOf(q->getParameterId()); int32 at; ParamValue v; const int32 c = q->getPointCount();
         if (ix == mBend) { wq = q; wn = c; }
         if (ix < 0 || c <= 0 || q->getPoint(c - 1, at, v) != kResultTrue) continue;
+        if (roll) if (const int k = placeInList(ix); k >= 0 && std::fabs(v - ours[k]) > 1e-4 && uptime() - oursAt[k] > 1) led |= 1ull << k;
         if (!isPlace(ix)) { put(ix, toPlain(def(ix), v)); if (isFilter(ix)) { const int k = NM + playerOf(ix) * NQ; put(k + qPlace, placeOf(pv[k + qHp].load(), pv[k + qLp].load())); } continue; }
         const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; double a = pv[hp].load(), b = pv[lp].load();      // what the window just sent comes back here too: nothing to do
         if (!(shaping.load() >> playerOf(ix) & 1) && std::fabs(v - pv[ix].load()) > 1e-6 && moveTo(a, b, v)) { put(hp, a); put(lp, b); put(ix, v); }
@@ -252,7 +255,7 @@ tresult PLUGIN_API Plugin::process(ProcessData& d) {
     if (!ready || !eng) { std::fill(oL, oL + d.numSamples, 0.f); if (oR) std::fill(oR, oR + d.numSamples, 0.f); return kResultOk; }
     FlushDenormals guard; refresh();
     // Song position of the first sample of this buffer. While the transport stands still the engine counts on by itself.
-    double at = 0, per = 0; bool runs = false; const bool roll = d.processContext && d.processContext->state & ProcessContext::kPlaying;
+    double at = 0, per = 0; bool runs = false;
     if (rolling && !roll && sst.sound != kExternal) { inside(); unlatch(); }      // stopping the song must also stop a latched chord
     rolling = roll;
     if (const ProcessContext* c = d.processContext) {
@@ -311,6 +314,7 @@ tresult PLUGIN_API Plugin::getState(IBStream* s) {
     Stored q; std::array<std::string, NUSER> own; { std::lock_guard<std::mutex> l(nameLock); q = kept; own = names; }
     w.writeInt32(q.any ? NPAR : 0); if (q.any) { for (int i = 0; i < NPAR; i++) w.writeInt32((int32)idOf(i)), w.writeDouble(q.v[i]); writeText(w, q.name); writeText(w, q.path); }
     writeMod(w, assigned()); writeMod(w, q.mod); writeNames(w, own); writeNames(w, q.names);
+    if (const uint64_t a = led) { int32 c = 0; for (int k = 0; k < NHOST; k++) c += a >> k & 1; w.writeInt32(c); for (int k = 0; k < NHOST; k++) if (a >> k & 1) w.writeInt32((int32)idOf(hosted(k))); }      // since 1.9.8, and only if there are any
     return kResultOk;
 }
 
@@ -347,6 +351,9 @@ tresult PLUGIN_API Plugin::setState(IBStream* s) {
         q.any = q.any && readText(r, q.name, 200) && readText(r, q.path, 4096);
     }
     fillSlots(readMod(r), true); q.mod = readMod(r); showNames(readNames(r)); q.names = readNames(r);
+    allOurs();
+    uint64_t a = 0; int32 m = 0; if (r.readInt32(m) && m > 0 && m <= NHOST) for (int32 i = 0, id; i < m && r.readInt32(id); i++) if (const int k = placeInList(ixOf((uint32)id)); k >= 0) a |= 1ull << k;
+    led = a;
     { std::lock_guard<std::mutex> l(nameLock); kept = q; }
     return kResultOk;
 }
@@ -372,14 +379,18 @@ void Plugin::edit(const std::vector<std::pair<int, double>>& changes, bool bulk,
         const ParamID id = idOf(ix); const bool isOpen = std::find(open.begin(), open.end(), ix) != open.end() || std::any_of(turning.begin(), turning.end(), [&](auto& t) { return t.first == ix; }); if (!isOpen) beginEdit(id);
         performEdit(id, v); if (!touching && !isOpen) endEdit(id); else if (!isOpen) open.push_back(ix);
     };
-    uint32_t moved = 0; bool inside = false;
+    uint32_t moved = 0; bool inside = false; double stand[NP]; for (int p = 0; p < NP; p++) stand[p] = bulk && isLed(NM + p * NQ + qPlace) ? pv[NM + p * NQ + qPlace].load() : -1;
     for (auto& [ix, plain] : changes) {
         if (ix < 0 || ix >= NPAR) continue;
         if (isPlace(ix)) continue;      // follows from the filters
-        const double v = toNorm(def(ix), plain); set(ix, v); put(ix, toPlain(def(ix), v)); if (isFilter(ix)) moved |= 1u << playerOf(ix);
+        if (bulk && isLed(ix)) continue;
+        const double v = toNorm(def(ix), plain); byHand(ix, v); set(ix, v); put(ix, toPlain(def(ix), v)); if (isFilter(ix)) moved |= 1u << playerOf(ix);
         if (!bulk && isHosted(ix)) tell(ix, v); else inside = true;
     }
-    for (int p = 0; p < NP; p++) if (moved >> p & 1) { const int ix = NM + p * NQ + qPlace; if (touching) shaping |= 1u << p; refit(p); if (!bulk) tell(ix, pv[ix].load()); }
+    for (int p = 0; p < NP; p++) if (moved >> p & 1) { const int ix = NM + p * NQ + qPlace; if (touching) shaping |= 1u << p; refit(p);
+        if (stand[p] >= 0) { const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; double a = shown(hp), b = shown(lp); if (moveTo(a, b, stand[p])) { for (auto [k, x] : {std::pair{hp, a}, {lp, b}}) set(k, toNorm(def(k), x)), put(k, x); set(ix, stand[p]); put(ix, stand[p]); } }      // the new shape, where the song has the player
+        else byHand(ix, pv[ix]);
+        if (!bulk) tell(ix, pv[ix].load()); }
     if (!bulk && componentHandler && std::any_of(changes.begin(), changes.end(), [](auto& c) { return c.first >= mUserBoth && c.first < mUserBoth + NUSER; })) componentHandler->restartComponent(kParamValuesChanged);      // the same value reads differently now
     if (!bulk && inside) setDirty(true);      // the host cannot know: this parameter is not in its list
     if (bulk) { if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); setDirty(true); }      // a whole setup: tell the host once
@@ -419,7 +430,7 @@ void Plugin::turn(int ix, double v) {
     const ParamID id = idOf(ix); const int hp = ix - qPlace + qHp, lp = ix - qPlace + qLp; if (isPlace(ix) && shaping.load() >> playerOf(ix) & 1) return;      // the mouse has it
     const double t = uptime(); const auto k = std::find_if(turning.begin(), turning.end(), [&](auto& x) { return x.first == ix; });
     if (k != turning.end()) k->second = t; else if (std::find(open.begin(), open.end(), ix) == open.end()) { beginEdit(id); turning.push_back({ix, t}); }
-    setParamNormalized(id, v); if (isPlace(ix)) { put(hp, shown(hp)); put(lp, shown(lp)); } put(ix, toPlain(def(ix), v)); performEdit(id, v);
+    setParamNormalized(id, v); if (isPlace(ix)) { put(hp, shown(hp)); put(lp, shown(lp)); } put(ix, toPlain(def(ix), v)); byHand(ix, v); performEdit(id, v);
 }
 void Plugin::settle(double now) { for (size_t i = turning.size(); i--;) if (now - turning[i].second > .5) { endEdit(idOf(turning[i].first)); turning.erase(turning.begin() + (long)i); } }
 void Plugin::setPanel(int channel) { xl3::use(this, channel); setDirty(true); }

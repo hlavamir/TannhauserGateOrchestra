@@ -198,6 +198,7 @@ static bool seen(NSWindow* w) {      // the plugin tells its page nothing while 
 #include "host_xl3.inc"
 #include "host_sourcewindow.inc"
 #include "host_modwindow.inc"
+#include "host_led.inc"
 static int withWindow(const std::string& what, VST3::Hosting::Module::Ptr m, const char* out) {      // -1: it is not one of these
     @autoreleasepool {
         if (what == "ui") return ui(m, @(out));
@@ -205,6 +206,7 @@ static int withWindow(const std::string& what, VST3::Hosting::Module::Ptr m, con
         if (what == "unit") return unitTest(m);
         if (what == "pictures") return pictures(m, @(out));
         if (what == "sourcewindow") return sourceWindow(m, @(out));
+        if (what == "ledwindow") return ledWindow(m);
         if (what == "modwindow") return modWindow(m, @(out));
         if (what == "resize") return resize(m, @(out));
         if (what == "latch") return latchTest(m);

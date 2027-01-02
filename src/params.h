@@ -103,7 +103,8 @@ constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard
 constexpr int NHM = NUSER + (int)(sizeof HOST_MACROS / sizeof(int)), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // the user's macros come first. After these there are three more that only carry the pedal and the two wheels
 constexpr int NLIST = NHOST + 3;
 inline int hosted(int k) { return k < NUSER ? mUser + k : k < NHM ? HOST_MACROS[k - NUSER] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
-inline bool isHosted(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return true; return false; }
+inline int placeInList(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return k; return -1; }
+inline bool isHosted(int ix) { return placeInList(ix) >= 0; }
 inline bool isUser(int ix) { return ix >= mUser && ix < mUser + NUSER; }
 inline double userOut(double v, bool both) { return both ? 2 * v - 1 : v; }      // what a macro gives, from its value
 inline bool isPlace(int ix) { return ix >= NM && (ix - NM) % NQ == qPlace; }
