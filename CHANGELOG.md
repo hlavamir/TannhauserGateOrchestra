@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.8 (2027-01-02)
+
+- Choosing a setup in Ableton Live no longer switches off your automation. What your song automates stays as your song has it, and everything else changes with the setup. The same goes for Surprise me, Restore, and changing a macro between unipolar and bipolar. Also, the text in the picture of the players stays readable in front of a loud, deep player, and on Windows 11 the window opens faster.
+
 ## 1.9.7 (2027-01-02)
 
 - The octave of a player can now be absolute: click the text between the two buttons in the Octave column, and the player always stays in that octave, no matter where on the keyboard you play. The buttons move it by octaves, dragging the text by semitones, another click goes back to a shift. This works with every choice under Follows and replaces Bass from 1.9.6; songs that use Bass are converted when they open. After a change of chord, a fading low note now keeps its octave.
