@@ -14,7 +14,7 @@ case "$1" in      # one check, called from below
   preset*) exec build/win/plainhost presets "$(cygpath -m "$PWD/$B")" build/setups.txt "${1#preset}" ;;
   automation|wander|source|mod|bend) exec build/win/plainhost "$1" "$(cygpath -m "$PWD/$B")" ;;
   bighost) { cat build/win/windowtest.exe; head -c 120000000 /dev/zero; } > build/win/bighost.exe; build/win/bighost "$(W "$B")" "$(W build/window)" bighost; r=$?; rm -f build/win/bighost.exe; exit $r ;;
-  basics|sizes|closing|many|load|picture|aware|unaware|drag|corner|again|setups|octave) exec build/win/windowtest "$(W "$B")" "$(W build/window)" "$1" ;;
+  basics|sizes|closing|many|load|picture|aware|unaware|drag|corner|again|setups|octave|led|ledlive) exec build/win/windowtest "$(W "$B")" "$(W build/window)" "$1" ;;
   fluid[0-9]*) build/fluid/fluid "build/fluid/setup${1#fluid}" > "$O/f${1#fluid}"; grep "ok    fluid" "$O/f${1#fluid}" || { cat "$O/f${1#fluid}"; exit 1; }; exit 0 ;;
   samef?) same "${1#same}" "fuzz:${1#samef}"; exit ;; same*) same "${1#same}" "setup:${1#same}"; exit ;;
 esac
@@ -36,9 +36,10 @@ echo $ALL | tr ' ' '\n' | xargs -P 6 -I{} sh -c 'sh tests/win.sh {} > build/out/
 sh tests/win.sh clicks > $O/clicks.log 2>&1 || touch $O/clicks.bad      # uses the whole processor by itself
 for i in render2 tonnetz $ALL clicks; do [ $i = validator ] && grep -a Result $O/$i.log || cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
 fi
-# The windows one after another, so that none covers the other. The first two don't mind
+# The windows one after another, so that none covers the other. The first three pairs don't mind
 sh tests/win.sh many > $O/many.log 2>&1 & p=$!; sh tests/win.sh sizes > $O/sizes.log 2>&1 & q=$!; wait $p || touch $O/many.bad; wait $q || touch $O/sizes.bad
 sh tests/win.sh aware > $O/aware.log 2>&1 & p=$!; sh tests/win.sh unaware > $O/unaware.log 2>&1 & q=$!; wait $p || touch $O/aware.bad; wait $q || touch $O/unaware.bad
+sh tests/win.sh led > $O/led.log 2>&1 & p=$!; sh tests/win.sh ledlive > $O/ledlive.log 2>&1 & q=$!; wait $p || touch $O/led.bad; wait $q || touch $O/ledlive.bad
 for i in basics setups octave drag corner again bighost closing load; do sh tests/win.sh $i > $O/$i.log 2>&1 || touch $O/$i.bad; done
-for i in many sizes aware unaware basics setups octave drag corner again bighost closing load; do cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
+for i in many sizes aware unaware basics setups octave led ledlive drag corner again bighost closing load; do cat $O/$i.log; [ -e $O/$i.bad ] && { rc=1; echo "FAIL  $i"; }; done
 [ $rc = 0 ] && echo "ALL GOOD" || echo "SOMETHING FAILED"; exit $rc

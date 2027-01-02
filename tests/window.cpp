@@ -1,8 +1,9 @@
 // The plugin's window on Windows, in a small host of its own. It looks into the page through the browser's debugging port.
-//   windowtest <plugin.vst3> <folder> <what>      what: basics, sizes, closing, many, load, drag, corner, again, bighost, setups, octave, picture, aware and unaware (both at once)
+//   windowtest <plugin.vst3> <folder> <what>      what: basics, sizes, closing, many, load, drag, corner, again, bighost, setups, octave, led, ledlive, picture, aware and unaware (both at once)
 // Its windows lie on top, but never take the focus.
 #include "../src/params.h"
 #include "../src/json.h"
+#include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/module.h"
@@ -271,6 +272,46 @@ static void octave() {
         CHECK(ok && on && off, "%3.0f%%: a click on it changes over, another one goes back", s * 100); CHECK(a == 49 && b == 56 && d == 51 && a1 && b1 && d1, "%3.0f%%: dragged from 48 to %d, %d, %d (\"%s\") and it %s", s * 100, a, b, d, t.c_str(), a1 && b1 && d1 ? "stays absolute" : "CHANGES OVER"); }
 }
 
+// A setup must leave the host's automation alone: tests/host_led.inc for this window, see there. live12: act like Live 12, and the plugin is told that this is Live
+struct Ear : IComponentHandler {      // what the plugin tells its host. Edits come back to it with the next buffer
+    std::vector<std::pair<ParamID, double>> queue; int restarts = 0, titles = 0; int32 flags = 0;
+    tresult PLUGIN_API beginEdit(ParamID) override { return kResultOk; } tresult PLUGIN_API endEdit(ParamID) override { return kResultOk; } tresult PLUGIN_API performEdit(ParamID i, ParamValue v) override { queue.push_back({i, v}); return kResultOk; }
+    tresult PLUGIN_API restartComponent(int32 f) override { (f == kParamTitlesChanged ? titles : restarts)++; flags |= f; return kResultOk; }
+    tresult PLUGIN_API queryInterface(const TUID i, void** o) override { if (FUnknownPrivate::iidEqual(i, IComponentHandler::iid) || FUnknownPrivate::iidEqual(i, FUnknown::iid)) { *o = static_cast<IComponentHandler*>(this); return kResultOk; } *o = nullptr; return kNoInterface; } uint32 PLUGIN_API addRef() override { return 2; } uint32 PLUGIN_API release() override { return 1; }
+};
+struct Song {      // a plugin in a song, one buffer after the other
+    Ear k; Host h; FUnknownPtr<IEditController> e; ProcessContext c = {}; int offset = 0;      // offset: the sample at which the queue reaches the plugin
+    explicit Song(VST3::Hosting::Module& m) : h(m), e(h.c.get()) { e->setComponentHandler(&k); } ~Song() { h.close(); e->setComponentHandler(nullptr); }
+    void run() { float l[512] = {}, q[512] = {}, *ch[2] = {l, q}; AudioBusBuffers out; out.numChannels = 2; out.silenceFlags = 0; out.channelBuffers32 = ch; EventList ev; ParameterChanges pc, po; for (auto& [id, v] : k.queue) { int32 i; if (auto* a = pc.addParameterData(id, i)) a->addPoint(offset, v, i); } k.queue.clear(); ProcessData d; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = 512; d.numOutputs = 1; d.outputs = &out; d.inputEvents = &ev; d.inputParameterChanges = &pc; d.outputParameterChanges = &po; d.processContext = &c; h.p->process(d); }
+    double at(int ix) { return e->getParamNormalized(idOf(ix)); } void host(int ix, double n) { e->setParamNormalized(idOf(ix), n); k.queue.push_back({idOf(ix), n}); }
+    std::vector<char> save() { MemoryStream t; h.c->getState(&t); return {t.getData(), t.getData() + t.getSize()}; } bool load(const std::vector<char>& b) { MemoryStream t; t.write((void*)b.data(), (int32)b.size(), nullptr); t.seek(0, IBStream::kIBSeekSet, nullptr); return h.c->setState(&t) == kResultOk; }
+};
+static int P(const char* k, int player) { for (int i = player < 0 ? 0 : NM + player * NQ;; i++) if (std::string(def(i).key) == k) return i; }
+static void led(bool live12) {
+    if (live12) SetEnvironmentVariableW(L"FO_LIVE", L"1"); auto m = module(); { Song p(*m); p.h.open(1, 0, 0); Page g; if (!g.open()) { CHECK(false, "no page"); return; }
+    const auto live = [&](double s, std::function<void(double)> each = {}) { for (double t = 0; t < s; t += 512. / 48000) { if (each) each(t / s); p.run(); pump(512. / 48000 * .8); } }; const auto js = [&](const std::string& t) { g.eval(t + ";0"); };
+    const auto pick = [&](const char* n) { js(std::string("$('#preset').value='") + n + "';$('#preset').onchange({target:$('#preset')})"); live(.7); }; const auto page = [&](const char* k, int who) { return g.num("readP([" + std::to_string(who) + ",'" + k + "'])"); };
+    const int A = mUser + 2, B = mUser + 5, lev = P("level", 3), pl = P("place", 4), hp = P("hp", 4), lp = P("lp", 4); live(1.5);
+    p.host(A, .6); live(.3); pick("Glass choir"); CHECK(p.at(A) != .6, "a macro turned while the song stands still goes back to rest with a new setup (%.2f)", p.at(A));
+    // the song plays, and moves a macro, a level and a player
+    p.offset = live12 ? 37 : 0; p.c.state = ProcessContext::kPlaying; live(1.5, [&](double t) { p.host(A, .2 + .5 * t); p.host(lev, .9 - .3 * t); p.host(pl, .3 + .3 * t); }); live(.3); const double a = p.at(A), l = p.at(lev), u = p.at(pl); p.k.restarts = p.k.titles = p.k.flags = 0; p.offset = 0;
+    for (const char* n : {"Event horizon", "Slow brass", "Solar wind"}) { pick(n); CHECK(p.at(A) == a && p.at(lev) == l && std::fabs(p.at(pl) - u) < 1e-9, "%s leaves what the song automates: macro 3 at %.2f, level of 4 at %.2f, place of 5 at %.2f", n, p.at(A), p.at(lev), p.at(pl)); }
+    if (live12) CHECK(p.k.restarts == 0 && p.k.titles == 6 && p.k.flags == kParamTitlesChanged, "Live hears of names only, after the names and again after the values (%d, %d)", p.k.titles, p.k.restarts); else CHECK(p.k.restarts == 3, "the host hears once of each setup (%d)", p.k.restarts);
+    { const double x = page("u3", -1), y = page("level", 3); CHECK(std::fabs(x - toPlain(def(A), a)) < 1e-6 && std::fabs(y - toPlain(def(lev), l)) < 1e-6, "the window shows the same (%.2f, %.2f)", x, y); }
+    { const double f = toPlain(def(hp), p.at(hp)), q = toPlain(def(lp), p.at(lp)); CHECK(std::fabs(placeOf(f, q) - u) < 1e-6 && std::fabs(page("lp", 4) / q - 1) < 1e-6, "player 5 has the shape of the new setup where the song wants it (%.0f to %.0f Hz)", f, q); }
+    CHECK(std::fabs(toPlain(def(mRoom), p.at(mRoom)) - 8) < 1e-3, "everything else is the setup's (room %.1f s)", toPlain(def(mRoom), p.at(mRoom)));
+    // saved, opened again, and a setup chosen before the song plays
+    const auto s = p.save(); p.c.state = 0; CHECK(p.load(s), "a song with automation opens"); live(.5); pick("Tears in rain"); CHECK(p.at(A) == a && p.at(lev) == l, "and still keeps it with a new setup, before it has played (%.2f, %.2f)", p.at(A), p.at(lev));
+    // the hand in the window wins: then the host has switched its automation off already
+    js("S.macros.u3=.9;changed()"); live(1.3); pick("Pulsar"); CHECK(std::fabs(p.at(A) - toNorm(def(A), g.num("S.macros.u3"))) < 1e-9 && std::fabs(p.at(A) - .9) > .01 && std::fabs(p.at(A) - a) > .01, "a macro turned in the window goes back to rest again (%.2f)", p.at(A)); CHECK(p.at(lev) == l, "the others stay with the song");
+    // what the window sends comes back a little later, and that is no automation
+    p.c.state = ProcessContext::kPlaying; js("S.macros.u6=.3;changed()"); live(.03); js("S.macros.u6=.8;changed()"); live(.05); p.k.queue.push_back({idOf(B), .3}); live(.03); p.k.queue.push_back({idOf(B), .8}); live(.5); pick("Lost satellite"); CHECK(std::fabs(p.at(B) - .8) > .01, "late echoes of a hand in the window don't count as automation (%.2f)", p.at(B));
+    if (live12) { const int C = mUser + 1, D = mUser + 7; p.host(C, .7); live(.3); pick("Woodwinds"); CHECK(std::fabs(p.at(C) - .7) > .01, "a macro turned in Live while the song plays goes back to rest (%.2f)", p.at(C)); p.c.state = 0; live(.2); p.host(C, .7); live(.2); p.c.projectTimeMusic = 8; p.host(D, .35); live(.3); pick("Pizzicato"); CHECK(std::fabs(p.at(C) - .7) > .01 && p.at(D) == .35, "what moves when the song is put somewhere else is automated (%.2f), a knob turned before is not (%.2f)", p.at(D), p.at(C)); }
+    p.k.flags = 0; js("S.macros.u2Both=S.macros.u2Both?0:1;changed()"); const bool early = p.k.flags != 0; live(.4); CHECK((p.k.flags & kParamValuesChanged) == (live12 ? 0 : kParamValuesChanged) && p.k.flags, "the same when a macro becomes bipolar or unipolar (%d%s)", p.k.flags, early ? ", before the page had answered" : "");
+    if (live12) { Song q(*m), z(*m); q.c.projectTimeMusic = z.c.projectTimeMusic = 20; q.k.queue.push_back({idOf(mVolume), q.at(mVolume)}); q.run(); z.run(); const int n = (int)q.save().size() - (int)z.save().size(); CHECK(n == 8, "what Live sends when a song opens is automated, before it has played (%d bytes more)", n); } }
+    m.reset(); pump(.3); CHECK(!loaded(), "unloaded");
+}
+
 // What is on the screen where the window lies: the menu is a window of its own, which the page knows nothing about
 static bool screen(const RECT& r, const std::string& file) {
     const int w = r.right - r.left, h = r.bottom - r.top; const HDC d = GetDC(nullptr), c = CreateCompatibleDC(d); const HBITMAP b = CreateCompatibleBitmap(d, w, h); const HGDIOBJ o = SelectObject(c, b); BitBlt(c, 0, 0, w, h, d, r.left, r.top, SRCCOPY | CAPTUREBLT); SelectObject(c, o); bool ok = false;
@@ -290,6 +331,6 @@ int main() {
     path = a[0]; dir = a[1]; const std::string what = a[2]; SetConsoleOutputCP(CP_UTF8); if (what != "unaware") SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); OleInitialize(nullptr); CreateDirectoryW(wide(dir).c_str(), nullptr);
     port = 20000 + (int)(GetCurrentProcessId() % 20000); SetEnvironmentVariableW(L"FO_TEST", L"1"); if (what == "aware" || what == "unaware") { shared(what == "unaware"); std::printf("%d failed\n", fails); return fails; }
     SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", (L"--remote-debugging-port=" + std::to_wstring(port)).c_str()); SetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", wide(dir + "\\data " + what).c_str());
-    if (what == "basics") basics(); else if (what == "sizes") sizes(); else if (what == "closing") closing(); else if (what == "many") many(); else if (what == "load") load(); else if (what == "picture") picture(); else if (what == "drag") drag(); else if (what == "corner") corner(); else if (what == "again" || what == "bighost") again(what == "bighost"); else if (what == "setups") setups(); else if (what == "octave") octave(); else return 2;
+    if (what == "basics") basics(); else if (what == "sizes") sizes(); else if (what == "closing") closing(); else if (what == "many") many(); else if (what == "load") load(); else if (what == "picture") picture(); else if (what == "drag") drag(); else if (what == "corner") corner(); else if (what == "again" || what == "bighost") again(what == "bighost"); else if (what == "setups") setups(); else if (what == "octave") octave(); else if (what == "led" || what == "ledlive") led(what == "ledlive"); else return 2;
     std::printf("%d failed\n", fails); return fails;
 }
