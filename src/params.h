@@ -99,10 +99,10 @@ inline double toNorm(const Def& d, double v) {
 
 // What the host sees, in the order of its list. Live fills a plugin's panel by itself only up to 64 parameters, and controllers
 // go through the list in banks of 8, so it is short and sorted by what belongs together. Everything else stays inside the plugin.
-constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qLevel, qPlace, qWidth, qSolo, qOn};
-constexpr int NHM = NUSER + (int)(sizeof HOST_MACROS / sizeof(int)), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // the user's macros come first. After these there are three more that only carry the pedal and the two wheels
+constexpr int HOST_MACROS[] = {mAlien, mMotion, mSwell, mDistance, mRoom, mGuard, mMix, mVolume}, HOST_PLAYER[] = {qPlace, qWidth, qSolo, qOn};
+constexpr int NHL = NUSER + NP, NHM = NHL + (int)(sizeof HOST_MACROS / sizeof(int)), NHOST = NHM + NP * (int)(sizeof HOST_PLAYER / sizeof(int));      // the first 16 are all that some controllers reach: the user's macros and the levels. After these there are three more that only carry the pedal and the two wheels
 constexpr int NLIST = NHOST + 3;
-inline int hosted(int k) { return k < NUSER ? mUser + k : k < NHM ? HOST_MACROS[k - NUSER] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
+inline int hosted(int k) { return k < NUSER ? mUser + k : k < NHL ? NM + (k - NUSER) * NQ + qLevel : k < NHM ? HOST_MACROS[k - NHL] : k < NHOST ? NM + (k - NHM) % NP * NQ + HOST_PLAYER[(k - NHM) / NP] : k == NHOST ? mSustain : k == NHOST + 1 ? mBend : mWheel; }
 inline int placeInList(int ix) { for (int k = 0; k < NHOST; k++) if (hosted(k) == ix) return k; return -1; }
 inline bool isHosted(int ix) { return placeInList(ix) >= 0; }
 inline bool isUser(int ix) { return ix >= mUser && ix < mUser + NUSER; }
