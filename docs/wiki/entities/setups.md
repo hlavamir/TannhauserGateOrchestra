@@ -13,6 +13,7 @@ history:
   - "2027-01-01 20:40 hlavamir"
   - "2027-01-01 22:39 hlavamir"
   - "2027-01-02 11:56 hlavamir"
+  - "2027-01-02 18:02 hlavamir"
 ---
 
 # Setups
@@ -41,7 +42,7 @@ history:
 | Pulsar | Arps at different note lengths against each other, the lowest one in the deep bass |
 | Tears in rain | Drops of glass and metal at free, uneven times over a dark pad |
 
-A setup changes the [players](player.md), the main knobs and the [macros](modulation.md). It leaves the [sound source](sound-source.md), Volume, Dry/Wet, Latch and other playing controls alone.
+A setup changes the [players](player.md), the main knobs and the [macros](modulation.md). It leaves the [sound source](sound-source.md), Volume, Dry/Wet, Latch and other playing controls alone, and everything the song automates, see [automation and setups](host-parameters.md).
 
 ## Habits
 

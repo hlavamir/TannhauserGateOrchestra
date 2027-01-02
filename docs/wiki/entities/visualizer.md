@@ -2,13 +2,14 @@
 title: "Visualizer"
 type: entity
 created: 2026-12-28
-modified: 2026-12-31
+modified: 2027-01-02
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
   - "2026-12-29 21:08 hlavamir"
   - "2026-12-31 11:37 hlavamir"
   - "2026-12-31 14:11 hlavamir"
+  - "2027-01-02 18:03 hlavamir"
 ---
 
 # Visualizer
@@ -48,6 +49,8 @@ A window is often left open while the work goes on elsewhere. So when nobody has
 - Only the picture slows down. Knobs, lit keys and the chord are still updated 30 times a second, because that costs little.
 - Afterglow and grain follow the clock, not the number of pictures, so the light moves at the same speed, only less smoothly.
 - There is no setting for it, and no quality levels. Smaller or simpler pictures were measured and save less than fewer pictures.
+
+The two lines of text at the bottom have a soft dark ground of their own, because a deep player can glow right behind them.
 
 ## In the code
 

@@ -59,7 +59,7 @@ static void calm(std::vector<char>& b) {
 
 struct Handler : IComponentHandler, IComponentHandler2 {      // counts what the plugin tells its host, and passes edits on like a host does
     std::map<ParamID, double> edits; std::vector<std::pair<ParamID, double>> queue; int begin = 0, end = 0, restarts = 0, titles = 0, dirty = 0;      // restarts: whatever is not only about the names of the macros
-    int32 flags = 0;
+    int32 flags = 0, offset = 0;      // offset: the sample at which the queue reaches the plugin
     tresult PLUGIN_API beginEdit(ParamID) override { begin++; return kResultOk; }
     tresult PLUGIN_API performEdit(ParamID i, ParamValue v) override { edits[i] = v; queue.push_back({i, v}); return kResultOk; }
     tresult PLUGIN_API endEdit(ParamID) override { end++; return kResultOk; }
@@ -109,7 +109,7 @@ struct Inst {
         float* ch[2] = {L, R}; AudioBusBuffers in, out; in.numChannels = out.numChannels = 2; in.silenceFlags = out.silenceFlags = 0; in.channelBuffers32 = out.channelBuffers32 = ch;
         EventList ev; std::vector<N> all = notes; for (auto& [n, on] : later) all.push_back({0, n, on}); later.clear(); for (auto& x : all) { Event e = {}; e.sampleOffset = x.at; e.type = x.on ? Event::kNoteOnEvent : Event::kNoteOffEvent; if (x.on) { e.noteOn.pitch = (int16)x.pitch; e.noteOn.velocity = .8f; e.noteOn.noteId = -1; } else { e.noteOff.pitch = (int16)x.pitch; e.noteOff.noteId = -1; } ev.addEvent(e); }
         ParameterChanges pc, po; for (auto& [id, v] : ps) { int32 i; if (auto* q = pc.addParameterData(id, i)) q->addPoint(0, v, i); }
-        for (auto& [id, v] : h.queue) { int32 i; if (auto* q = pc.addParameterData(id, i)) q->addPoint(0, v, i); } h.queue.clear();
+        for (auto& [id, v] : h.queue) { int32 i; if (auto* q = pc.addParameterData(id, i)) q->addPoint(h.offset, v, i); } h.queue.clear();
         { int32 i; IParamValueQueue* q = nullptr; for (auto& [s, v] : wheel) if (s >= at && s < at + n) { if (!q) q = pc.addParameterData(idOf(mBend), i); q->addPoint((int32)(s - at), std::round((v + 1) / 2 * 16383) / 16383, i); } }
         ProcessData d; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = n; d.numInputs = d.numOutputs = 1; d.inputs = &in; d.outputs = &out; d.inputEvents = &ev; d.inputParameterChanges = &pc; d.outputParameterChanges = &po; d.processContext = ctx; proc->process(d); at += n;
     }
@@ -198,6 +198,7 @@ static bool seen(NSWindow* w) {      // the plugin tells its page nothing while 
 #include "host_xl3.inc"
 #include "host_sourcewindow.inc"
 #include "host_modwindow.inc"
+#include "host_led.inc"
 static int withWindow(const std::string& what, VST3::Hosting::Module::Ptr m, const char* out) {      // -1: it is not one of these
     @autoreleasepool {
         if (what == "ui") return ui(m, @(out));
@@ -205,6 +206,7 @@ static int withWindow(const std::string& what, VST3::Hosting::Module::Ptr m, con
         if (what == "unit") return unitTest(m);
         if (what == "pictures") return pictures(m, @(out));
         if (what == "sourcewindow") return sourceWindow(m, @(out));
+        if (what == "ledwindow") return ledWindow(m, !std::strcmp(out, "live"));
         if (what == "modwindow") return modWindow(m, @(out));
         if (what == "resize") return resize(m, @(out));
         if (what == "latch") return latchTest(m);
@@ -216,6 +218,7 @@ static int withWindow(const std::string& what, VST3::Hosting::Module::Ptr m, con
 
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
+    if (argc > 3 && !std::strcmp(argv[3], "live")) setenv("FO_LIVE", "1", 1);
     const std::string what = argv[1]; const char* more = argc > 3 ? argv[3] : "";
 #ifdef __OBJC__
     if (what != "unit") setenv("FO_TEST", what == "pictures" ? "1" : "xl3", 1);      // links do not open the browser, and a pretend Launch Control instead of real MIDI ports. Not in the pictures

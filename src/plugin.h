@@ -44,6 +44,7 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     double shown(int ix) { return toPlain(def(ix), getParamNormalized(idOf(ix))); }
     void edit(const std::vector<std::pair<int, double>>& changes, bool bulk, const std::string& name);
     void touch(bool down);
+    bool isLed(int ix) const { const int k = placeInList(ix); return k >= 0 && led.load() >> k & 1; }      // the song's automation moves it
     struct Assigned { int ix, place; Link s; };          // one source on one knob
     void assign(const std::vector<Assigned>& changes, bool all);      // all: these and no others
     std::vector<Assigned> assigned(); uint32_t assignments() const { return mver.load(); }      // the second one changes whenever they do
@@ -80,6 +81,15 @@ class Plugin : public Steinberg::Vst::SingleComponentEffect, public Steinberg::V
     std::atomic<double> pv[NPAR]; std::atomic<uint32_t> pver{1}; std::atomic<Link> slots[NPAR][NSLOT]; std::atomic<uint32_t> mver{1}; std::atomic<float> srcNow[NSRC]; std::atomic<double> lfoNow[NLFO];
     std::atomic<float> telemetry[NP * TELE], level{0}; std::atomic<uint64_t> latch[2], current[2]; std::atomic<bool> midiSeen{false}, linger{false}, let{false};
     std::atomic<uint32_t> shaping{0};      // one bit per player whose filters the mouse is changing: what the host says about its place is old news then
+    // What the song automates stays with the song when a whole setup arrives. The plugin can't ask the host, so it remembers what the song has moved. One bit per place in the host's list.
+    // Live 12 tells more: automation comes at its exact sample, a hand on a knob always at the first one of a buffer. And when a song opens, it sends the automated ones and no others
+    const bool live = inLive(); double stood = NAN;      // stood: where the song was in the last buffer, audio side
+    // When Live is told that values have changed, it switches off all automation of the plugin, even where nothing is different. When told that titles have changed, it reads the values too, and the automation stays
+    void readAgain() { if (componentHandler) componentHandler->restartComponent(live ? Steinberg::Vst::kParamTitlesChanged : Steinberg::Vst::kParamValuesChanged); }
+    std::atomic<uint64_t> led{0}; std::atomic<double> ours[NHOST], oursAt[NHOST];      // the last value that came from here, and when. The host sends it back a little later
+    static_assert(NHOST <= 64);
+    void byHand(int ix, double norm) { if (const int k = placeInList(ix); k >= 0) { ours[k] = norm; oursAt[k] = uptime(); led &= ~(1ull << k); } }
+    void allOurs() { for (int k = 0; k < NHOST; k++) { ours[k] = toNorm(def(hosted(k)), pv[hosted(k)]); oursAt[k] = -1e9; } }
     // interface side
     std::mutex nameLock; std::string name = "Full orchestra"; std::array<std::string, NUSER> names; std::atomic<uint32_t> uver{1};
     struct Stored { bool any = false; double v[NPAR]; std::string name, path; std::vector<Assigned> mod; std::array<std::string, NUSER> names; } kept;      // under nameLock

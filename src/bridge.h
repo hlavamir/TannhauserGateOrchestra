@@ -40,7 +40,7 @@ class Bridge {
         if (m["set"]) {
             const auto v = m["set"].numbers(); std::vector<std::pair<int, double>> c; for (size_t i = 0; i + 1 < v.size(); i += 2) c.push_back({(int)v[i], v[i + 1]});
             plug->edit(c, m["bulk"].yes(), m["name"].s);
-            for (auto& x : c) if (x.first >= 0 && x.first < NPAR) known[x.first] = plug->shown(x.first);      // the page already shows these
+            for (auto& x : c) if (x.first >= 0 && x.first < NPAR) { const double v = plug->shown(x.first); known[x.first] = std::fabs(v - x.second) <= 1e-6 * std::max(1., std::fabs(v)) ? v : x.second; }      // the page already shows these, unless the plugin kept a value of its own
         }
         if (m["mod"]) {
             const auto v = m["mod"].numbers(); std::vector<Plugin::Assigned> c; for (size_t i = 0; i + 3 < v.size(); i += 4) c.push_back({(int)v[i], (int)v[i + 1], {(int32_t)v[i + 2], (float)v[i + 3]}});

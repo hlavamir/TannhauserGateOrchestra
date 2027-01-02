@@ -178,6 +178,10 @@ function drawGrid(g, d) {
   g.font = SMALL; g.fillStyle = 'rgba(230,223,206,.6)'; g.textAlign = 'right'; for (const f of OCTAVES) g.fillText(f, L - 10, snap(fy(f)));
   const under = U + 16; g.fillText('Hz', L - 10, under); g.textAlign = 'left'; g.fillText('Left', L, under); g.textAlign = 'center'; g.fillText('Centre', M, under); g.textAlign = 'right'; g.fillText('Right', R, under);
 }
+function note(t, side, x, y, color) {      // a deep player can glow right behind it, so the text brings a dark ground that fades out at the ends
+  g.textAlign = side; const w = g.measureText(t).width, l = side === 'left' ? x : x - w, k = g.createLinearGradient(l - 14, 0, l + w + 14, 0), e = 14 / (w + 28);
+  for (const [p, a] of [[0, 0], [e, .72], [1 - e, .72], [1, 0]]) k.addColorStop(p, `rgba(12,12,12,${a})`); g.fillStyle = k; g.fillRect(l - 14, y - 9, w + 28, 18); g.fillStyle = color; g.fillText(t, x, y);
+}
 function frame() {
   { const now = performance.now(); step = Math.min(8, (now - drawn) * .06); drawn = now; }      // time since the last picture, in sixtieths of a second
   if (dirty) { dirty = false; persist(); }
@@ -200,8 +204,8 @@ function frame() {
   for (let a = 0; a < tags.length; a++) for (let b = 0; b < a; b++) if (Math.abs(tags[a].x - tags[b].x) < 22 && Math.abs(tags[a].y - tags[b].y) < 22) tags[a].y = tags[b].y + 23;
   for (const t of tags) { const hot = t.i === sel || t.i === hov; g.globalAlpha = t.a ? 1 : .35; g.fillStyle = hot ? '#e6dfce' : 'rgba(12,12,12,.62)'; g.strokeStyle = 'rgba(230,223,206,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(t.x, t.y, 9.5, 0, 7); g.fill(); g.stroke(); g.fillStyle = hot ? '#111' : '#e6dfce'; g.textAlign = 'center'; g.fillText(t.i + 1, t.x, t.y + .5); g.globalAlpha = 1; }
   tagPos = tags;
-  { const i = hov >= 0 ? hov : sel, p = S.players[i]; g.textAlign = 'left'; g.fillStyle = '#e6dfce'; g.fillText(`${i + 1}  ${nameOf(p)},  ${hz(p.hp)} to ${hz(p.lp)}`, px(-1) + 10, U - 12); }
-  if (worst > 1.5) { g.textAlign = 'right'; g.fillStyle = '#d9a62b'; g.fillText(`Space guard easing overlaps, up to ${worst.toFixed(0)} dB`, px(1) - 10, U - 12); }
+  { const i = hov >= 0 ? hov : sel, p = S.players[i]; note(`${i + 1}  ${nameOf(p)},  ${hz(p.hp)} to ${hz(p.lp)}`, 'left', px(-1) + 10, U - 12, '#e6dfce'); }
+  if (worst > 1.5) { note(`Space guard easing overlaps, up to ${worst.toFixed(0)} dB`, 'right', px(1) - 10, U - 12, '#d9a62b'); }
   if (rep) meters.forEach((m, i) => { const v = lim(loud(i), 0, 1).toFixed(2); if (v !== m.v) { m.v = v; m.style.transform = `scaleX(${v})`; } });
   eachFrame(); next();
 }

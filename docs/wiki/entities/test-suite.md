@@ -2,7 +2,7 @@
 title: "Test suite"
 type: entity
 created: 2026-12-28
-modified: 2027-01-01
+modified: 2027-01-02
 schema_version: "1.4.0"
 history:
   - "2026-12-28 20:46 hlavamir"
@@ -13,6 +13,7 @@ history:
   - "2026-12-31 14:57 hlavamir"
   - "2026-12-31 16:56 hlavamir"
   - "2027-01-01 22:39 hlavamir"
+  - "2027-01-02 18:03 hlavamir"
 ---
 
 # Test suite
@@ -37,6 +38,7 @@ Commands are in [DEVELOPMENT.md](../../DEVELOPMENT.md#commands). This page says 
 | `host mod` and `lfo` | Does [modulation](modulation.md) move what it should, is it saved, and does the window draw the shapes the engine plays? |
 | `host presets` | Are all [setups](setups.md) equally loud, do they have deep bass wherever one plays, and does every one of their macros change something one can hear? |
 | `host modwindow` | Does drag and drop work, and the Delete key? |
+| `host ledwindow` | Does a setup leave automation alone? Once in a host like the standard describes, once in one that acts like Live |
 | `clicks` and `fluid` | Are there clicks? Do chord changes and short gaps stay continuous? |
 | `compare` | Do the C++ and the JavaScript engine give the same samples? |
 | `host old` | Do songs from an older version open and sound the same? |

@@ -2,6 +2,11 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 14. [Fix] Setups switch off automation in Live
+
+**Closed:** 2027-01-02. Released with 1.9.8.
+Live switches off a plugin's automation when it hears that values have changed. Now it hears of titles only and reads the values by itself. What the song automates keeps its value. See [host parameters](../wiki/entities/host-parameters.md).
+
 ### 13. [Feature] Absolute octave
 
 **Closed:** 2027-01-02. Released with 1.9.7.

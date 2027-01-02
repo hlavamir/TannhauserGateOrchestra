@@ -40,5 +40,9 @@ MainThread::~MainThread() { Main& m = state(); { std::lock_guard<std::mutex> l(m
 
 bool onMainThread() { Main& m = state(); std::lock_guard<std::mutex> l(m.lock); return m.thread == GetCurrentThreadId(); }
 void runOnMain(void (*f)(void*), void* v) { Main& m = state(); std::lock_guard<std::mutex> l(m.lock); m.jobs.push_back({f, v}); if (m.window) PostMessageW(m.window, WAKE, 0, 0); }
+bool inLive() {      // by the name of its program: "Ableton Live 12 Suite.exe"
+    static const bool is = [] { if (GetEnvironmentVariableW(L"FO_LIVE", nullptr, 0)) return true; wchar_t p[2048] = {}; GetModuleFileNameW(nullptr, p, 2047); const wchar_t* n = wcsrchr(p, L'\\'); return _wcsnicmp(n ? n + 1 : p, L"Ableton Live", 12) == 0; }();
+    return is;
+}
 double uptime() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 }  // namespace fo
