@@ -17,6 +17,7 @@ history:
   - "2027-01-01 22:16 hlavamir"
   - "2027-01-01 22:39 hlavamir"
   - "2027-01-02 18:02 hlavamir"
+  - "2027-01-02 18:28 hlavamir"
 ---
 
 # Host parameters and controllers
@@ -28,8 +29,8 @@ history:
 | Places | What |
 |---|---|
 | 1 to 8 | The eight macros of the user, see [modulation](modulation.md) |
-| 9 to 16 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
-| 17 to 24 | Level of players 1 to 8 |
+| 9 to 16 | Level of players 1 to 8 |
+| 17 to 24 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
 | 25 to 32 | Up/Down of players 1 to 8 |
 | 33 to 40 | Width of players 1 to 8 |
 | 41 to 48 | Solo of players 1 to 8 |
@@ -39,7 +40,7 @@ Three more entries carry the sustain pedal, the pitch wheel and the modulation w
 
 **Why so few.** Ableton Live fills a plugin's panel by itself only up to 64 parameters. With more, the panel starts empty and every control has to be added by hand. The plugin has over 300, so it shows the ones that are played, and stays below that even if Live counts the three for pedal and wheels.
 
-**Why this order.** Controllers go through the list in banks of eight. So every bank is one row that belongs together. The first two are the most important ones, because some controllers reach no more than 16: the macros, which do what the chosen [setup](setups.md) has made for them, then the main knobs.
+**Why this order.** Controllers go through the list in banks of eight. So every bank is one row that belongs together. The first two are the most important ones, because some controllers reach no more than 16: the macros, which do what the chosen [setup](setups.md) has made for them, then the levels of the players. The Launch Control XL 3 is one of them in its DAW mode: its two upper rows are the macros and the levels.
 
 **The order is only a list.** Every parameter has an id of its own that never changes, and hosts save automation under it. So the list can be sorted anew without harm to saved songs.
 
@@ -55,7 +56,7 @@ A [setup](setups.md) gives almost every parameter a new value, and the user may 
 
 **What is left alone.** An automated parameter keeps its value when a setup arrives, or the sound would jump until the automation moves it again. A plugin can't ask its host what is automated, so this one remembers what the song has moved: changes while the song plays, or when it is put somewhere else while it stands still. What comes back from the plugin's own window doesn't count, and a hand in the window ends it. The list is part of the [saved state](parameters-and-saved-state.md).
 
-**Live tells more.** Its automation arrives at any sample of a buffer, but a knob moved by hand at the first one. And when a song opens, the first buffer carries the automated parameters and no others. So in Live the plugin knows them before the song has played, and a knob that is turned while it plays isn't taken for automation. In other hosts it is, and then a setup leaves that parameter where it is. That a controller mapped in Live behaves like a knob there is assumed, not tried.
+**Live tells more.** Its automation arrives at any sample of a buffer, but a knob moved by hand at the first one. And when a song opens, the first buffer carries the automated parameters and no others. So in Live the plugin knows them before the song has played, and a knob that is turned while it plays isn't taken for automation. In other hosts it is, and then a setup leaves that parameter where it is. A controller behaves like a knob there: a macro turned with one goes back to rest with the next setup, tried on 2027-01-02.
 
 ## Up/Down
 
@@ -88,5 +89,6 @@ Live saves MIDI mappings with the song only, not with a rack or a device. A temp
 ## History
 
 - 2027-01-01: the eight macros were added at the end, and moved to the beginning a few hours later. Before that the main knobs were 1 to 8 and the levels 9 to 16.
+- 2027-01-02: the levels are 9 to 16 again, and the main knobs 17 to 24. The day before they had changed places, which took the levels away from controllers that reach 16. Live keeps the old order inside sets that are already saved.
 - 2026-12-31: the list took over the layout of the direct connection to a [Launch Control XL 3](launch-control.md), which is now off by default.
 - 2026-12-27 → 2026-12-31: the host saw all parameters.

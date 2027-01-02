@@ -121,8 +121,8 @@ Your music software sees 56 controls, in this order:
 | Controls | Does |
 |---|---|
 | 1-8 | Your macros, under the names you gave them |
-| 9-16 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
-| 17-24 | Level of players 1-8 |
+| 9-16 | Level of players 1-8 |
+| 17-24 | Alien, Motion, Attack, Distance, Room length, Space guard, Dry/Wet, Volume |
 | 25-32 | Up/Down of players 1-8: shifts the high-pass and low-pass together, so the player sounds darker or brighter |
 | 33-40 | Stereo width of players 1-8 |
 | 41-48 | Solo players 1-8 |

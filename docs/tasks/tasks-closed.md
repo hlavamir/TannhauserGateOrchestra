@@ -2,6 +2,11 @@
 
 Done. See also: [ideas](ideas.md), [opened](tasks-opened.md), [in progress](tasks-in-progress.md).
 
+### 15. [Fix] Levels within reach of controllers again
+
+**Closed:** 2027-01-02. Released with 1.9.9.
+The host lists the macros, then the levels, then the main knobs. Since 1.9.6 the levels came third, out of reach for controllers that stop at 16. See [host parameters](../wiki/entities/host-parameters.md).
+
 ### 14. [Fix] Setups switch off automation in Live
 
 **Closed:** 2027-01-02. Released with 1.9.8.

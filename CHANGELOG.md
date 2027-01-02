@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.9 (2027-01-02)
+
+- Your music software lists the levels of the eight players right after your macros again, and the main knobs after them. So controllers that reach 16 controls, like the Launch Control XL 3 in DAW Control mode, have the macros on the first row and the levels on the second. Automation in saved songs stays as it is. Songs you have already saved may keep the old order.
+
 ## 1.9.8 (2027-01-02)
 
 - Choosing a setup in Ableton Live no longer switches off your automation. What your song automates stays as your song has it, and everything else changes with the setup. The same goes for Surprise me, Restore, and changing a macro between unipolar and bipolar. Also, the text in the picture of the players stays readable in front of a loud, deep player, and on Windows 11 the window opens faster.
